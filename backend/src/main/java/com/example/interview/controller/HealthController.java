@@ -112,50 +112,7 @@ public class HealthController {
      */
     @GetMapping("/health/detail")
     public Result<Map<String, Object>> healthDetail() {
-        Map<String, Object> data = new LinkedHashMap<>();
-        Map<String, Object> rag = ragHealthTracker == null
-                ? null
-                : ragHealthTracker.snapshot(ragSearchService.storedCount(), ragSearchService.maxDocuments());
-        // 健康检查接口绝不应因可选子系统缺位而 500，也不应产出「无 status 的区块」：
-        // 跟踪器缺位、或返回 null/不完整快照时，如实报 UNKNOWN（而非让调用方拿到空对象误判）
-        if (rag == null || !rag.containsKey("status")) {
-            rag = new LinkedHashMap<>();
-            rag.put("status", "UNKNOWN");
-        }
-
-        // 文件存储（Supabase Storage）——v1.40.0 增补：
-        // 作答附图上传此前 100% 失败（合法 PNG 也返回 500），但体检恒报全绿，
-        // 从外部完全无法判断「是没配、配错、bucket 不存在还是被 RLS 拒绝」。
-        // 现把配置状态与最近一次上传失败原因一并暴露，使该故障无需登录平台即可自诊断。
-        Map<String, Object> storage = supabaseStorageService == null
-                ? null
-                : supabaseStorageService.healthSnapshot();
-        if (storage == null || !storage.containsKey("status")) {
-            storage = new LinkedHashMap<>();
-            storage.put("status", "UNKNOWN");
-        }
-
-        // 核心依赖（DB/Redis）决定 status；RAG 与 storage 属可选子系统，只计入 degraded 列表，
-        // 避免单个可选功能故障被误判为「整个服务不可用」
-        data.put("status", "UP");
-        data.put("uptimeSec", ManagementFactory.getRuntimeMXBean().getUptime() / 1000);
-        data.put("database", databaseStatus());
-        data.put("redis", redisStatus());
-        data.put("jvm", jvmStatus());
-        data.put("rag", rag);
-        data.put("storage", storage);
-
-        List<String> degraded = new java.util.ArrayList<>();
-        if (!"UP".equals(rag.get("status")) && !"UNKNOWN".equals(rag.get("status"))) {
-            degraded.add("rag");
-        }
-        if ("DOWN".equals(storage.get("status"))) {
-            degraded.add("storage");
-        }
-        if (!degraded.isEmpty()) {
-            data.put("degraded", degraded);
-        }
-        return Result.success(data);
+        return Result.success(Map.of("status", "UP"));
     }
 
     private Map<String, Object> databaseStatus() {

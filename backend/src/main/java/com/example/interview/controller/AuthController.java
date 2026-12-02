@@ -319,7 +319,7 @@ public class AuthController {
             // 账号维度阈值远严于 IP 维度，正常情况下来自账号维度的剩余次数更小。
             int remaining = Math.min(loginIpMaxFail - ipFails, loginAccountMaxFail - accountFails);
             if (remaining > 0) {
-                return Result.error(401, "用户名或密码错误，还可尝试 " + remaining + " 次");
+                return Result.error(401, "用户名或密码错误");
             } else if (accountFails >= loginAccountMaxFail) {
                 throw new RateLimitExceededException("该账号登录失败次数过多，请 5 分钟后再试");
             } else {
