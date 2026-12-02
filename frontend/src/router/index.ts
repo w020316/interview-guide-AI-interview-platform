@@ -51,6 +51,9 @@ router.beforeEach((to) => {
   if ((to.path === '/login' || to.path === '/register') && isLoggedIn()) {
     return { path: '/' }
   }
+  if (to.path === '/login' || to.path === '/register') {
+    return true
+  }
   if (to.meta.requiresAuth && !isLoggedIn()) {
     const hadToken = !!localStorage.getItem('token')
     if (hadToken) {
