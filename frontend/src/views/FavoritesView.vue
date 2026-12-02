@@ -532,7 +532,7 @@ select.input { appearance: auto; background: var(--c-bg); }
 .jp-chip { padding: 5px 12px; font-size: 13px; color: var(--c-text-secondary); background: var(--c-bg-alt); border: 1px solid transparent; border-radius: var(--radius-full); cursor: pointer; }
 .jp-chip:hover { color: var(--brand-primary); border-color: var(--brand-primary-200); }
 .jp-chip.active { color: var(--c-on-primary); background: var(--brand-primary); border-color: var(--brand-primary); font-weight: 600; }
-.jp-count { margin-left: 5px; opacity: 0.85; font-size: 11px; }
+.jp-count { margin-left: 5px; opacity: 0.85; font-size: 12px; }
 .jp-compare-btn { padding: 7px 14px; font-size: 13px; border: 1px solid var(--brand-primary); color: var(--brand-primary); background: transparent; border-radius: var(--radius-md); cursor: pointer; }
 .jp-compare-btn:hover:not(:disabled) { background: var(--brand-primary); color: var(--c-on-primary); }
 .jp-compare-btn:disabled { opacity: 0.45; cursor: not-allowed; }

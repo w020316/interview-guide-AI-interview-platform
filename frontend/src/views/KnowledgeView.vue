@@ -1005,7 +1005,7 @@ function formatTime(t?: string) {
 .wrong-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-tertiary);
   margin-top: 4px;
 }

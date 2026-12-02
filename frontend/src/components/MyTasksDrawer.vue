@@ -307,7 +307,7 @@ watch(open, (v) => {
   flex: none;
   padding: 1px 8px;
   border-radius: var(--radius-full);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   background: var(--c-bg-alt);
@@ -332,7 +332,7 @@ watch(open, (v) => {
 .tk-meta {
   margin: 6px 0 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--c-text-tertiary);
 }

@@ -882,7 +882,7 @@ watch(mode, async () => {
   padding: 0 8px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-full);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-text-secondary);
   background: var(--c-bg-alt);
@@ -986,7 +986,7 @@ watch(mode, async () => {
 
 .dirty-flag {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-warning);
 }

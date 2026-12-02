@@ -702,7 +702,7 @@ const summaryText = computed(() => {
 }
 .cmp-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-text-tertiary);
   background: var(--c-surface);
@@ -890,7 +890,7 @@ const summaryText = computed(() => {
 }
 
 .score-unit {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-secondary);
   margin-top: 2px;
 }
@@ -1175,7 +1175,7 @@ const summaryText = computed(() => {
 }
 
 .score-value .score-unit {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-secondary);
 }
 
@@ -1351,7 +1351,7 @@ const summaryText = computed(() => {
   word-break: break-all;
   color: var(--c-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 640px) {

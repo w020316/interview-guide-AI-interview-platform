@@ -359,7 +359,7 @@ onUnmounted(release)
   border-radius: var(--radius-full);
   background: var(--brand-primary-light);
   color: var(--brand-primary-active);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -402,7 +402,7 @@ onUnmounted(release)
 
 .ri-chat-desc {
   margin: 6px 0 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--c-text-secondary);
   word-break: break-word;
@@ -430,7 +430,7 @@ onUnmounted(release)
 
 .ri-chat-note {
   margin: 8px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--c-text-tertiary);
 }
@@ -497,7 +497,7 @@ onUnmounted(release)
 
 .ri-shot-desc {
   margin: 6px 0 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--c-text-secondary);
 }
@@ -592,7 +592,7 @@ onUnmounted(release)
 }
 
 .ri-source-where {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--c-text-tertiary);
 }
@@ -605,7 +605,7 @@ onUnmounted(release)
 
 .ri-pick-note {
   margin: 8px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--c-text-quaternary);
 }

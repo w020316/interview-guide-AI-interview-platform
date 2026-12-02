@@ -470,7 +470,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   background: var(--brand-primary-light);
   color: var(--brand-primary-active);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.3px;
 }
@@ -592,7 +592,7 @@ onUnmounted(() => {
   border-radius: var(--radius-xs);
   background: var(--c-accent-soft);
   color: var(--c-accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 

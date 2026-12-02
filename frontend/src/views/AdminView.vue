@@ -964,7 +964,7 @@ onMounted(() => {
 .tab-badge {
   min-width: 18px;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-on-primary);
   background: var(--brand-primary);
@@ -1397,7 +1397,7 @@ onMounted(() => {
 .trend-bar.users { background: var(--brand-accent); }
 
 .trend-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-tertiary);
   white-space: nowrap;
 }

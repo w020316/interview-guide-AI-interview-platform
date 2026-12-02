@@ -293,7 +293,7 @@ function go(path: string) {
   border-radius: 50%;
   background: var(--c-warning);
   color: var(--c-surface);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;

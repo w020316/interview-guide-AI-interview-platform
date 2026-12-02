@@ -106,11 +106,9 @@
   --c-border-strong: #d6d3d1;         /* stone-300 */
   --c-text: #1c1917;                  /* stone-900 */
   --c-text-secondary: #44403c;        /* stone-700 */
-  --c-text-tertiary: #78716c;         /* stone-500 */
-  /* v1.48.0：原 #a8a29e 在 #fff 上仅 2.51:1（< WCAG AA 4.5），
-   * 却被当正文提示色（career hint / favorites date / resume hint 等）。
-   * 提到 #7c7570 → 4.57:1，与 tertiary 仍可区分但达标。 */
-  --c-text-quaternary: #7c7570;
+  --c-text-tertiary: #635e59;         /* 阶段五：加深至 ≥5.8:1，确保浅灰底也达标 */
+  /* v1.48.0：原 #a8a29e 在 #fff 上仅 2.51:1；阶段五再加深至 #6e6863，在 #fafaf9/#f5f5f4 底上均 ≥4.75:1 */
+  --c-text-quaternary: #6e6863;
 
   /* ── 阴影系统：更克制，避免浮夸 ── */
   --shadow-xs: 0 1px 2px 0 rgba(28, 25, 23, 0.04);
