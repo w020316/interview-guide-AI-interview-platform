@@ -1,0 +1,109 @@
+{
+  "scene": "B",
+  "steps": [
+    {
+      "id": "B1",
+      "name": "打开模拟面试页设置 3 题",
+      "ms": 1231,
+      "count": "3",
+      "vitals": {
+        "fcp": 92,
+        "lcp": 560,
+        "cls": 0.0052,
+        "inp": 0,
+        "ttfb": 3,
+        "domLoaded": 80,
+        "load": 81
+      }
+    },
+    {
+      "id": "B2",
+      "name": "AI 出题进入答题界面",
+      "ms": 30554,
+      "ok": true,
+      "question1": {
+        "progress": "第 1 / 3 题",
+        "category": "技术深度",
+        "difficulty": "EASY",
+        "question": "在Java开发中，HashMap和ConcurrentHashMap在高并发读写场景下的核心区别是什么？如果业务中需要实现一个带过期时间的线程安全本地缓存，你会如何设计其核心结构与并发控制策略？"
+      }
+    },
+    {
+      "id": "B3",
+      "name": "提交第 1 题并获 AI 评估",
+      "ms": 46871,
+      "ok": true,
+      "eval": {
+        "scores": [
+          "综合: 19",
+          "完整性: 15",
+          "准确性: 5",
+          "表达力: 40"
+        ],
+        "improvements": [
+          "第一步直接回题：用两三句话对比HashMap与ConcurrentHashMap的并发缺陷与锁策略差异（JDK7头插尾插问题、JDK8桶级synchronized+CAS读）",
+          "第二步针对带过期时间缓存给出可落地设计：以ConcurrentHashMap为底层容器，value封装为(value, expireAt)元组；get路径惰性判断是否过期；设置ScheduledExecutorService周期性扫描清理或引入时间轮主动驱逐；容量上限触发LFU淘汰",
+          "若引用Caffeine，需说明其内部结构：Window TinyLFU由Window Cache、Small LFU、Main LFU三段组成，配合频率草图（Count-Min Sketch）做准入过滤，过期由后台维护线程异步清理，读路径无全局锁",
+          "回答时先确认面试官问题的关键词再展开，避免被自身经验框架带偏；若不确定题意，可先复述理解再作答"
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "name": "跳过第 2 题进入第 3 题",
+      "question2": {
+        "progress": "第 2 / 3 题",
+        "question": "你负责的订单服务在618促销期间突然出现数据库连接池耗尽，大量接口响应超时甚至报Connection pool exhausted异常。请描述你的完整排查思路、使用的定位工具与最终优化方案。"
+      },
+      "question3": {
+        "progress": "第 3 / 3 题",
+        "question": "请深入分析JVM中G1与ZGC在垃圾收集原理上的核心差异，包括内存布局、标记-整理阶段、停顿时间特性。假设你的服务堆内存为64GB、业务要求P99停顿时间小于10ms，你会如何选型并进行具体调优？请说明关键参数与验证手段。",
+        "hasFinishButton": true
+      }
+    },
+    {
+      "id": "B5",
+      "name": "结束面试生成复盘报告",
+      "ms": 81,
+      "ok": true,
+      "report": {
+        "title": "模拟面试复盘报告",
+        "job": "Java 后端开发工程师",
+        "sub": "本场共 3 题 · 本次作答 1 · 历史已答 0 · 灵感参考 AI 面试工具",
+        "overall": "19 分",
+        "summary": "本轮共回答 1 题，综合得分 19 分（待加强）。你的表达力是相对优势，建议继续保持；准确性是当前短板，可针对性多加练习。针对短板高频改进点，在下一次练习时有意识地调整，稳扎稳打即可稳步提升。",
+        "dimCount": 4,
+        "dims": [
+          {
+            "name": "综合",
+            "val": "19"
+          },
+          {
+            "name": "完整性",
+            "val": "15"
+          },
+          {
+            "name": "准确性",
+            "val": "5"
+          },
+          {
+            "name": "表达力",
+            "val": "40"
+          }
+        ]
+      }
+    }
+  ],
+  "vitals": {
+    "/interview": {
+      "fcp": 92,
+      "lcp": 560,
+      "cls": 0.0052,
+      "inp": 0,
+      "ttfb": 3,
+      "domLoaded": 80,
+      "load": 81
+    }
+  },
+  "consoleErrors": []
+}

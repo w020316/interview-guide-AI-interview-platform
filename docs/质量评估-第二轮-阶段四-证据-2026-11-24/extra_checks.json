@@ -1,0 +1,169 @@
+{
+  "executedAt": "2026-12-01T03:40:59.682Z",
+  "inpSamples": {
+    "/login": {
+      "fcp": 512,
+      "lcp": 828,
+      "cls": 0,
+      "inp": 24,
+      "interactionCount": 6,
+      "ttfb": 7,
+      "load": 385
+    },
+    "/": {
+      "fcp": 308,
+      "lcp": 628,
+      "cls": 0,
+      "inp": null,
+      "interactionCount": 0,
+      "ttfb": 3,
+      "load": 288
+    },
+    "/resume": {
+      "fcp": 296,
+      "lcp": 612,
+      "cls": 0,
+      "inp": 176,
+      "interactionCount": 3,
+      "ttfb": 4,
+      "load": 279
+    },
+    "/interview": {
+      "fcp": 296,
+      "lcp": 596,
+      "cls": 0.0052,
+      "inp": 32,
+      "interactionCount": 6,
+      "ttfb": 3,
+      "load": 273
+    },
+    "/jobs": {
+      "fcp": 284,
+      "lcp": 600,
+      "cls": 0,
+      "inp": 24,
+      "interactionCount": 3,
+      "ttfb": 3,
+      "load": 266
+    },
+    "/applications": {
+      "fcp": 292,
+      "lcp": 640,
+      "cls": 0.0497,
+      "inp": 24,
+      "interactionCount": 4,
+      "ttfb": 3,
+      "load": 277
+    },
+    "/history": {
+      "fcp": 304,
+      "lcp": 388,
+      "cls": 0,
+      "inp": 32,
+      "interactionCount": 3,
+      "ttfb": 4,
+      "load": 285
+    }
+  },
+  "y01": {
+    "steps": [
+      "连接后端服务",
+      "分析历史成绩",
+      "AI 生成题目（通常 20 秒 – 2 分钟）",
+      "保存题目"
+    ],
+    "tip": "题目由 AI 生成，通常 20 秒 – 2 分钟，请保持页面打开，完成后自动进入答题"
+  },
+  "y02": {
+    "ongoingSid": "c9198030-e588-4b08-875f-5791ef82a906",
+    "historyInfo": {
+      "cardCount": 3,
+      "topCards": [
+        {
+          "title": "Java 后端（未完成续面测试）",
+          "status": "进行中",
+          "buttons": [
+            "继续作答",
+            "查看题目",
+            "复盘报告"
+          ]
+        },
+        {
+          "title": "Java 后端开发工程师",
+          "status": "已完成",
+          "buttons": [
+            "查看题目",
+            "复盘报告"
+          ]
+        },
+        {
+          "title": "Java 后端开发工程师",
+          "status": "进行中",
+          "buttons": [
+            "继续作答",
+            "查看题目",
+            "复盘报告"
+          ]
+        }
+      ]
+    },
+    "resumeBanner": {
+      "visible": true,
+      "text": "你有一次未完成的面试（Java 后端（未完成续面测试））继续作答"
+    }
+  },
+  "x04_375": {
+    "docOverflow": false,
+    "modalRect": {
+      "w": 335,
+      "h": 587,
+      "left": 20,
+      "top": 40
+    },
+    "maskRect": {
+      "w": 375,
+      "h": 667,
+      "top": 0
+    },
+    "scrollable": true,
+    "modalOverflowX": false
+  },
+  "aiLatency": [
+    {
+      "order": 1,
+      "kind": "短答",
+      "chars": 89,
+      "status": 200,
+      "code": 200,
+      "ms": 11351,
+      "score": 71
+    },
+    {
+      "order": 2,
+      "kind": "长答",
+      "chars": 543,
+      "status": 200,
+      "code": 200,
+      "ms": 23990,
+      "score": 79
+    },
+    {
+      "order": 3,
+      "kind": "短答",
+      "chars": 89,
+      "status": 200,
+      "code": 200,
+      "ms": 12215,
+      "score": 72
+    },
+    {
+      "order": 4,
+      "kind": "长答",
+      "chars": 543,
+      "status": 503,
+      "code": 503,
+      "ms": 50318,
+      "score": null
+    }
+  ]
+}

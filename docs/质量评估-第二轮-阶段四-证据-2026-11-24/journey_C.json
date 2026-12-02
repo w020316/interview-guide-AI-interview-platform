@@ -1,0 +1,88 @@
+{
+  "scene": "C",
+  "steps": [
+    {
+      "id": "C1",
+      "name": "打开招聘广场",
+      "ms": 380,
+      "jobCardsCount": 20,
+      "vitals": {
+        "fcp": 104,
+        "lcp": 104,
+        "cls": 0,
+        "inp": 0,
+        "ttfb": 3,
+        "domLoaded": 82,
+        "load": 83
+      }
+    },
+    {
+      "id": "C2",
+      "name": "点击卡片收藏",
+      "ms": 1428
+    },
+    {
+      "id": "C3",
+      "name": "打开岗位详情",
+      "ms": 466,
+      "detail": {
+        "title": "Circuit Validation Engineer - New College Graduate 2027",
+        "company": "NVIDIA · 面议",
+        "hasAddToPlan": true
+      }
+    },
+    {
+      "id": "C4",
+      "name": "加入投递计划",
+      "ms": 833,
+      "btnText": "已加入投递计划",
+      "hasBoardLink": true
+    },
+    {
+      "id": "C5",
+      "name": "查看投递看板",
+      "ms": 935,
+      "board": {
+        "total": "1",
+        "stats": [
+          "投递总数: 1",
+          "待投递: 1",
+          "已投递: 0",
+          "已查看: 0",
+          "有回复: 0"
+        ],
+        "hasFunnel": true
+      },
+      "vitals": {
+        "fcp": 136,
+        "lcp": 600,
+        "cls": 0.0497,
+        "inp": 0,
+        "ttfb": 3,
+        "domLoaded": 116,
+        "load": 118
+      }
+    }
+  ],
+  "vitals": {
+    "/jobs": {
+      "fcp": 104,
+      "lcp": 104,
+      "cls": 0,
+      "inp": 0,
+      "ttfb": 3,
+      "domLoaded": 82,
+      "load": 83
+    },
+    "/applications": {
+      "fcp": 136,
+      "lcp": 600,
+      "cls": 0.0497,
+      "inp": 0,
+      "ttfb": 3,
+      "domLoaded": 116,
+      "load": 118
+    }
+  },
+  "consoleErrors": []
+}
