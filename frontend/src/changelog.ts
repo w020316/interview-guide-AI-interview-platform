@@ -128,7 +128,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '从微信导入简历时，取件向导把「微信聊天里的 PDF」提为主按钮：聊天里点开 PDF → 右上角 ⋯ 存一次到手机 → 回来直接选，不用再翻下载目录', level: 'user' },
       { text: '存文件的指引按系统给准确菜单名：iOS 是「存储到「文件」」+「浏览 → 我的 iPhone / iCloud」，安卓 / 鸿蒙是「保存到手机」+「下载 / 文件管理」；不想保存仍可用截图提取', level: 'user' },
       { text: '在微信内置浏览器里打开本页时，顶部提示「选择文件通常只给相册」，引导从右上角 ⋯ 跳到系统浏览器；点微信卡片也不再打开没有意义的微信官网，留在本页给截图通道', level: 'user' },
-      { text: '前端：平台步骤与取件位置支持按 iOS / Android 分流（resolvePlatformSteps / resolvePickWhere），补对应用例', level: 'tech' },
     ],
   },
   {
@@ -138,8 +137,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '手机端从招聘 App 取简历不再要求先导出、再下载保存：在 App 里分屏截图（截屏自动进相册），回到本页点「选择截图，AI 直接提取」，一次可选 1–5 张，多页简历合并识别后再分析', level: 'user' },
       { text: '取件向导把「截图提取」提为主路径，PDF 选择降为次路径；界面上直接说明截图不用下载保存，并如实标注「网页无法直接读取其他 App 的文件」的边界', level: 'user' },
-      { text: '后端：新增 POST /api/resume/upload-images，1–5 张截图依次 OCR 合并（合计 ≤10MB），只做一次分析与入库；任一截图识别失败整体失败，不静默丢页；限流清单三处同步', level: 'tech' },
-      { text: '前端：相册入口支持多选，新增 validateScreenshotBatch（张数/格式/合计大小校验）与多图上传进度；识别结果被模型上限截断时如实提示；补充前后端用例', level: 'tech' },
     ],
   },
   {
@@ -149,8 +146,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '手机端点「在 App 中打开」后会立即出现取件向导：列出在对应 App 里导出简历 PDF 的 3 个步骤；切回浏览器时面板仍在，不会再出现「跳进了 App、回来就没反应」', level: 'user' },
       { text: '导出后可以按「微信文件传输助手 / 手机文件·下载 / WPS 云文档 / 其他位置」选择 PDF 在哪，再打开系统文件选择器；没有 PDF 导出入口时，向导里也能一键改用截图识别', level: 'user' },
-      { text: '前端：新增 ResumeIntakeSheet 取件向导与 RESUME_PICK_SOURCES、各平台 steps 数据；唤起时同步打开面板，交棒完成或 visibility 恢复后切到就绪态；位置列表只影响选择器里的寻找提示，不宣称网页能直连第三方 App 取文件', level: 'tech' },
-      { text: '测试：新增 ResumeIntakeSheet 用例 5 例；扩展 resumeIntake（平台步骤、位置清单、文案边界）与 ResumePlatformImport（面板出现、交棒后就绪、位置选择、截图兜底）用例', level: 'tech' },
     ],
   },
   {
@@ -162,9 +157,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '已拿到平台分享链接时可直接导入 PDF：勾选授权确认后，由后台抓取公开链接并解析分析；需要登录才能打开的分享页会明确提示改用导出后上传', level: 'user' },
       { text: '上传时显示真实进度：先校验文件，再显示已上传的字节数，最后进入 AI 解析；无法确定的阶段用进度条表示「进行中」，不编造百分比', level: 'user' },
       { text: '非 PDF 或「改了后缀的假 PDF」会在上传前被拦下，并指出具体文件名与原因；改后缀的文件不再等到后端解析失败才发现', level: 'user' },
-      { text: '后端：新增 POST /api/resume/import-pdf-url。SSRF 校验复用 SsrUrlValidator 并禁止跟随重定向；10MB 限额同时按 Content-Length 与流式读取执行；校验 %PDF- 文件头后交给 PDFBox，与本地上传共用 20 页 / 10 万字上限；接口同时登记到 AiRateLimitFilter 常量与 application.yml 两处 AI 限流清单', level: 'tech' },
-      { text: '前端：新增 utils/resumeIntake（文件分类、PDF 深校验、进度换算、平台清单、唤起决策）与 ResumePlatformImport 组件；主上传区用 onUploadProgress 显示真实字节进度，校验与解析阶段使用不确定态；App 唤起沿用三信号交棒监听，不断言「未安装」，应用内浏览器直接走网页版', level: 'tech' },
-      { text: '测试：RemotePdfFetcherTest 7 例（含重定向 / 403 / HTML 分享页 / 假 PDF / 超限）、ResumeParseService PDF 解析 5 例、ResumeController 导入链路 6 例；前端 resumeIntake 14 例 + ResumePlatformImport 10 例', level: 'tech' },
     ],
   },
   {
@@ -176,9 +168,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '每次从海外来源收录的数量也调低了，海外分栏不会一次性被灌满', level: 'user' },
       { text: '国内岗位不受影响——国内分栏的展示、数量和筛选都与之前一致', level: 'user' },
       { text: '此前已从这三个来源收录的岗位不会再出现在国内分栏里', level: 'user' },
-      { text: '后端：删除 ArbeitnowJobProvider（欧洲本地岗，对国内求职者基本无用）、JobicyJobProvider、HimalayasJobProvider 三个海外源；海外公开 API 的单轮入库配额由 15 降到 10', level: 'tech' },
-      { text: '后端：已入库的历史岗位在服务启动时自动置为无效（只下架、不物理删除，数据与申请链接都保留，需要时可回滚恢复；运维脚本见 scripts/sql/2026-10-29-retire-overseas-job-sources.sql）。为什么必须这么做：适配器删掉后这三个平台名不再属于后端声明的海外源清单，而国内分栏的判据是「平台名不在海外清单里」——不处理的话，它们会以「国内岗位」的身份继续出现在国内分栏里，比不显示错得更离谱，且要等 60 天陈旧下架才会自然消失。清理是幂等的，可用 app.job-agent.retired-cleanup-enabled=false 关闭（恢复某个源时这是第一步，否则改回 active 的行会在下次重启时被再次下架）', level: 'tech' },
-      { text: '后端：科技公司官方板改为跨公司轮转取数——此前按板顺序拼接，单板最多 12 条而单源配额只有 10，配额收紧后第一家公司就能吃满，另外 7 家永远进不了库。现在每轮先每家公司各取 1 条再取第 2 条，8 家公司在 10 条配额内全部有代表，板内顺序保持不变', level: 'tech' },
     ],
   },
   {
@@ -191,15 +180,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '来源徽章如实区分：英伟达、思科标为「官方接口」，电鸭社区标为「社区发帖」——后者由社区用户自行发布，建议点开原始链接核实', level: 'user' },
       { text: '企业没有公开的薪资、学历、截止时间，数据里保持为空、不推算；页面沿用既有展示约定', level: 'user' },
       { text: '新增岗位按页轮转、每次只更新一小批，列表不会被一次性灌满；旧岗位只要企业还在招就会持续保留', level: 'user' },
-      { text: '后端：新增 AbstractWorkdayJobProvider（Workday 站点通用基类）与 NvidiaJobProvider / CiscoJobProvider / EleduckJobProvider。China facet 由首次请求自动发现并缓存，租户改版无需改代码；找不到国家级 facet 时退回 searchText 兜底 + 地点文本过滤，宁可漏掉「多地点」岗位也不把海外岗位混进国内栏', level: 'tech' },
-      { text: '后端：修复电鸭薪资提取正则——此前要求两端各带 K（15K-25K），而社区最常见的写法「15-25K」会被整条丢弃导致薪资静默变空；同时补上 en dash（23K–32K）这种排版变体，区间右端仍强制要求 K，避免把「2027-2028 届」误判成薪资', level: 'tech' },
-      { text: '后端：电鸭的入库过滤补齐——实测第一页 25 条里混着平台自己的「用户举报，涉海外诈骗套路，公开警示」帖与「预算2000元」外包接单需求，原实现会把它们当岗位推荐给用户；现按关键词一票否决。同时实习判定改用词边界（Internal / International 不再被判成实习），职位类型识别不出时留空而不是兜底猜「技术」', level: 'tech' },
-      { text: '配置：电鸭默认每轮抓 3 页而不是 1 页。本源的刷新节奏由 minRefreshIntervalMs() 决定，是 6 小时一轮（不是调度器的 1 小时）；410 页用 1 页/轮需要 102 天，超过 60 天的下架窗口，会让岗位在「下架 → 重新抓到 → 复活」之间循环、约四成时间看不到', level: 'tech' },
-      { text: '后端：电鸭补三道数据质量闸门——① 深页返回的 2021/2022 年陈年帖按发布时间过滤（这些帖 closed 仍是 false，过期逻辑管不到）；② city 标签为「海外」的帖子直接丢弃，不混进国内分栏；③ 公司名抽取拒绝含数字或波浪号的候选串，避免把「急~12K-15K」当企业名', level: 'tech' },
-      { text: '后端：详情接口全部失败时抛错而不是记 success——原先每条只打一行 warn，健康表照样记 20 条成功，管理后台绿灯而所有 JD 正文都是 null，「源挂了」和「源正常但没正文」无法区分。单条失败仍降级，样本量低于 3 条不熔断', level: 'tech' },
-      { text: '后端：修复职位类型与去重的两处误判——职位类型里「design 」和裸「ux/ui」会把 ASIC Design Engineer 判成设计岗、把 Luxury/Auxiliary 判成设计（真实 245 条里设计桶有 61% 是硬件岗）；去重键补上地点，否则同一职位跨城市挂多个会被折叠（NVIDIA 因此每轮丢约 4.5% 岗位）', level: 'tech' },
-      { text: '测试：WorkdayJobProviderTest（10）/ EleduckJobProviderTest（11）覆盖 facet 发现、多地点归一、详情失败降级、页数推导与游标轮转、以及缺失字段不编造', level: 'tech' },
-      { text: '测试：JobPagesConfigTest 的 provider 清单此前靠手工维护，新增源忘了加进去时守卫对它就完全不生效。现加一条扫描源码目录的断言，凡带 pagesPerRefresh 配置字段却未进清单的类一律判红（已实测：临时移除一家后立即报红并点名）', level: 'tech' },
     ],
   },
   {
@@ -212,9 +192,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '新增岗位按页轮转、每次只更新一小批，列表不会被一次性灌满；旧岗位只要企业还在招就会持续保留', level: 'user' },
       { text: '企业没有公开的薪资、学历、截止时间，数据里保持为空、不推算；页面沿用既有展示约定：薪资未知显示「面议」，截止未知显示「长期有效」', level: 'user' },
       { text: '来源徽章修正：腾讯招聘、亚马逊中国、美团招聘、网易招聘统一标为「官方接口」（此前腾讯、亚马逊显示为「其他来源」）', level: 'user' },
-      { text: '后端：新增 MeituanJobProvider / NeteaseJobProvider（POST 公开接口，页数由 totalCount / pages 动态推导，游标轮转，单轮 50 条）；基类补 fetchRawPost，超时与失败语义与 GET 一致', level: 'tech' },
-      { text: '后端：修复 pages-per-refresh 配置键名不匹配（代码读 app.jobs.*、配置在 app.job-agent.*），此前该配置与同名环境变量从未生效；新增 JobPagesConfigTest 把 @Value 键与 application.yml 对撞，防止再次静默失效', level: 'tech' },
-      { text: '测试：两份 Provider 单测覆盖真实响应解析、不编造缺失字段、页数推导、游标轮转与异常结构；JobAgent/OpenApi 既有测试不受影响', level: 'tech' },
     ],
   },
   {
@@ -227,10 +204,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '投递看板新增「漏斗洞察」：把已投出 → 被查看 → 有回复 → 进面试 → 拿 Offer 五段人数与逐段转化率放在一起，并指出流失最多的一步', level: 'user' },
       { text: '新增「平均首次回音」：单独记录对方第一次回音的时间，给出平均天数与中位数；没有足够样本时显示「—」并注明样本量，不会把缺失数据当成 0 天', level: 'user' },
       { text: '新增「静默投递」统计：已投出超过 7 天仍无回音的投递有多少条，方便集中跟进', level: 'user' },
-      { text: '后端：PromptSanitizer 在截断前剥离零宽字符、BOM、双向控制符、变体选择符与 HTML 注释，并扩展中英文注入句式识别，防止不可见字符把指令拆开绕过净化', level: 'tech' },
-      { text: '后端：job_application 新增 first_reply_at 列（首次进入有回复/面试/Offer/淘汰时写一次），存量行不回填——拿最近回复时间冒充首次回音会得出「越活跃响应越快」的假结论', level: 'tech' },
-      { text: '后端：/api/application/board 新增 funnelStages / response / silentCount / silent 字段，转化率分母为上一阶段人数，除数为 0 时返回 null 而非 0', level: 'tech' },
-      { text: '前端：新增 utils/jobPostingScan 与 utils/applicationInsights 纯函数（形状兜底 + 缺失保持 null）及 JobPostingScanBlock / ApplicationInsightsCard 组件，样本不足 3 条时不展示流失结论', level: 'tech' },
     ],
   },
   {
@@ -243,9 +216,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '新增「谈薪助手」：被问期望薪资、拿到 offer 要不要接、被压价怎么回，三种场景分别给出判断依据、可以直接照着说的话术，以及对方施压时的应对问答', level: 'user' },
       { text: '谈薪助手的涨幅、年薪折算、与期望的差距都按你自己填的金额算；没填的数字留空显示「—」，不会被当成 0，也不提供任何市场薪资行情数字', level: 'user' },
       { text: '求职工具菜单新增「谈薪助手」入口（登录后可见），页面里也能对三种场景随时切换', level: 'user' },
-      { text: '后端：新增 ResumeExportCheckService（PDFBox 纯本地规则，7 项检查，10 页 / 10MB 上限，加密与损坏文件明确拒绝，报告不回显邮箱与手机号）', level: 'tech' },
-      { text: '后端：新增 SalaryCoachService（三场景提示词写死「禁止输出市场数据 / 禁止编造事实」，金额在服务端 round1 计算，缺数据返回 null）；/api/career/salary 同步进 AI 限流清单（application.yml + 常量 + 审计测试三处一致）', level: 'tech' },
-      { text: '前端：utils/exportCheck 与 utils/salary 做形状兜底（结论只降不升、缺失数据保持 null），新增 64 条用例覆盖归一层与两个页面的关键交互', level: 'tech' },
     ],
   },
   {
@@ -259,9 +229,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '快速切换筛选条件时，列表、投递看板、收藏、错题本、日程不会再被前一次请求的结果覆盖', level: 'user' },
       { text: '投递通知确认时，「状态已更新」与「加入面试日历」分开提示：日历没写进去不再连累状态更新', level: 'user' },
       { text: '智能体回答在生成过程中即时刷新（纯文本），结束后再统一排版为 Markdown；网络中途断开会明确提示「回答可能不完整」', level: 'user' },
-      { text: '修复智能体会话切换竞态：慢网下点开会话后立刻发消息，消息会落进刚点开的会话，不再串到上一个会话', level: 'tech' },
-      { text: '前端：新增 utils/latestRequest 请求守卫、utils/passwordPolicy 与后端 PasswordPolicy 同规则镜像、utils/safeRedirect 站内跳转白名单，均带单测', level: 'tech' },
-      { text: '后端：出题角色句改用短岗位名（完整 JD 单列【目标岗位】段）；评分入参补业务级截断（题 500 / 参考 1500 / 回答 3000）；岗位分类 prompt 的第三方标题/企业名过注入净化并压平换行', level: 'tech' },
     ],
   },
   {
@@ -271,9 +238,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '招聘广场：平台精选岗位不再显示一个我们编造的截止日期，改为「以企业官网为准」——具体时间请以企业官网发布的信息为准', level: 'user' },
       { text: '招聘广场：招聘类型角标（秋招/社招/实习…）的数字现在与点进去能看到的条数一致，不再把已截止的岗位算进去', level: 'user' },
-      { text: '后端：327 条内置岗位数据移除硬编码 deadline（247 条原为编造值），refresh 后存量行同步清空；种子文件 LocalDate.of 归零', level: 'tech' },
-      { text: '后端：countByRecruitType* 与 overseasCount 增加「未截止」口径（active 且 deadline 为空或 ≥ 今天），与列表 hideExpired 严格一致；meta 缓存改为最晚次日 00:00 失效，避免跨天残留旧计数', level: 'tech' },
-      { text: '前端：删除 JobsView 中重复的 deadlineText/deadlineClass 实现，列表卡片与详情抽屉统一走 jobFreshness（新增 kind 参数）', level: 'tech' },
     ],
   },
   {
@@ -461,7 +425,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '**为什么这么改**：实测下来，同一份简历的总分会在 65~75 之间波动，而同档内容的改进对分数几乎无感——盯分数涨跌既不稳定也不可靠。改为「逐条改问题清单」后，每次分析你都能看到具体少了哪些问题', level: 'user' },
       { text: '**新增三类自动检查条目**，无需 AI、直接从你的简历原文算出来，并入「含金量」维度的清单最前面：① 全文没有量化数据（如 120ms、85%、3倍）时会提醒你补上性能 / 规模 / 占比类指标；② 「参与 / 配合 / 协助 / 了解」多于「主导 / 设计 / 独立」等强动词时会提醒你换成实际做过的事；③ 出现「了解……等」「相关技术」这类含糊表述时会提醒你改成「具体技术 + 用它做过什么 + 量级」', level: 'user' },
       { text: '**文案口径调整**：界面不再出现「改完看分数变化」这类承诺——现在告诉你的是：按维度问题清单逐条修改，改完重新分析，对比问题清单少了哪些', level: 'user' },
-      { text: '前端：规则化条目收口在纯函数模块 `resumeChecklist`（量化计数排除年份、资历年限「N 年经验」与「N 年内」时长框架的误计），31 条用例锁定正例 / 反例 / 空文本边界；总分在简历历史详情弹窗中原样保留，导出与分享链路未动', level: 'tech' },
     ],
   },
   {
@@ -470,10 +433,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.72.0 · 总分改成「算出来的」',
     items: [
       { text: '简历总分以前是 AI 单独拍一个整数，和四个维度的分数并没有真正挂钩——所以会出现「改了一大段，分数一动不动」。现在总分**由四个维度加权算出来**：含金量 40%、岗位匹配 30%、表述清晰 20%、意向匹配 10%。好处很直接：你能看出是哪个维度拖着总分，改那一项，总分就会动', level: 'user' },
-      { text: '实测效果：一份简历删掉全部量化数字，总分从 85 掉到 82（改前是一分不动）；反过来给弱简历补上量化数字，总分从 70 升到 72（改前是**反而降 5 分**）', level: 'tech' },
       { text: '**一个如实说明的副作用**：结构混乱但其它三项不错的简历，总分仍会偏高（清晰度只占 20% 权重，拉不动总分）。如果你认为「结构烂应该一票否决」，这里需要加短板权重——需要你定，我没有擅自加', level: 'user' },
-      { text: '实现：新增 `ScoreAggregator`（纯函数 + 9 条单测）。维度名用**包含**匹配而非全等，容忍模型措辞漂移；缺失维度按命中权重重归一（不把缺失当 0 分）；越界分先钳 0~100；一个维度都识别不了就保留模型原值（不猜）。聚合放在**写缓存之前**，并把 `ANALYSIS_VERSION` 递增到 v3，避免旧口径结果被命中', level: 'tech' },
-      { text: '**没修好的部分（必须说清）**：「主导降级为参与」「技术栈模糊化」两个变体改后仍是 85 分。查原始返回发现根因不在聚合层——模型对这两份给出的维度分**逐项完全相同**（85/88/80/85），聚合只能忠实反映维度分，造不出不存在的差异。下一步应改成「每个维度必须先引用简历原文证据再打分」', level: 'tech' },
     ],
   },
   {
@@ -482,8 +442,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.71.3 · 修掉「明明改了却看不到变化」',
     items: [
       { text: '我们更新简历分析的判断逻辑之后，如果你在**半小时内**分析过同一份简历，再点一次拿到的仍是旧结果——看起来就像"改了没生效"。现在每次更新逻辑都会让旧缓存失效，你看到的一定是当前版本的分析', level: 'user' },
-      { text: '实现：缓存键原为 `前缀 + userId + sha256(简历文本+岗位)`，现在加入 `PROMPT_VERSION` 段。这是本项目反复出现的失效模式（改了行为但被缓存挡住），用「prompt 有实质改动必须递增版本号」的约定收口', level: 'tech' },
-      { text: '新增 `ResumeAnalysisCacheKeyTest` 4 条：键必须以 `resume:analysis:v2:` 开头、**必须不等于旧格式**（这条是关键回归）、同输入稳定、user/文本/岗位任一变化即换键。抽出 `buildCacheKey` 纯函数以便直接测，不走 Spring 上下文', level: 'tech' },
     ],
   },
   {
@@ -493,8 +451,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '修掉一类**误报**：以前如果简历开头写「3 年经验」、而工作经历分段加起来其实是 3 年多，AI 可能判成「时间线矛盾」让你去核实——你很可能信了它、把对的改成错的。现在它会**先把各段起止时间加起来再判断**，相差不到 1 年就视为一致', level: 'user' },
       { text: 'AI 不再评价你的学历。之前会出现「专科背景可考虑专升本」这类话——事实没错，但作为产品主动给的建议并不合适，而且不是你现在就能改到简历上的东西。现在只提**能立刻动手改**的建议', level: 'user' },
-      { text: '实现：`ResumeAnalysisService` 的 prompt 增加三条「判断约束」，置于评分要求之前——① 判定经验年限一致性前必须先累加各段起止时间，相差 ≤1 年视为一致；② 无法确定当前年月或缺起止时间时，不得输出「需核实」类怀疑判断、也不得据此扣分；③ 不评价学历/学校层次', level: 'tech' },
-      { text: '复验（3 份差异化简历，9 次真实模型调用）：改前 83/65/52 → 改后 **88/74/58**；「时间线矛盾」「专升本」两类表述均消失；**排序与差距未被破坏**（14 与 16，仍 ≥10）。分数整体上移是修掉了原本压在「表述清晰度」上的系统性低估，不是分数通胀', level: 'tech' },
     ],
   },
   {
@@ -503,9 +459,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.71.1 · 底层依赖安全补丁（无界面变化）',
     items: [
       { text: '这一版**没有新功能，界面和上次完全一样**——只升级了几个底层组件，用来修补已知的安全问题。如果你没感觉到任何变化，说明升级是平稳的', level: 'user' },
-      { text: '这一版只升级了 4 个底层依赖的补丁版本，**功能与界面没有任何变化**：Tomcat 10.1.42 → 10.1.61、PostgreSQL 驱动 42.7.7 → 42.7.14、Logback 1.5.18 → 1.5.38、Netty 4.1.122.Final → 4.1.139.Final。依据是 182 个依赖构件对 OSV 漏洞库的逐版本比对，本批消除 **36 条**已知漏洞（含 **7 条 critical**）', level: 'tech' },
-      { text: '为什么只做这四个：它们都能在**同一条大版本线内**修掉，属于「改版本属性 + 回归」级别，不涉及框架迁移。剩余的 Spring 家族漏洞在 3.3.x 线上没有修复版本（3.3.13 是 3.3 线最后一版，官方 EOL 已 16 个月），必须升到 4.1.x 才能解决 —— 那是独立的迁移排期，不混在补丁里做', level: 'tech' },
-      { text: '验证：1298 用例全绿、覆盖率 LINE 86.25% / BRANCH 71.40% 不变；另按 Dockerfile 真实打包，打开 jar 的 `BOOT-INF/lib` 确认四个版本确实进了产物（防「改了 pom 但产物没变」）', level: 'tech' },
     ],
   },
   {
@@ -515,9 +468,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '知识库新增「快速检索」：输入关键词，直接列出库里最相似的几段原文，并标出相似度。它**不生成回答**，所以既快、也不消耗 AI 额度', level: 'user' },
       { text: '两个模式怎么选：想确认「知识库里到底有没有这个知识点」，用检索看原文；想要一段组织好的解释，用「RAG 问答」', level: 'user' },
-      { text: '实现：接上 `GET /api/knowledge/search` —— 也是「有实现、没界面」的既有接口。注意它的 `data` 是一段 **JSON 字符串**而非数组，直接 `length` 会拿到字符数、直接遍历会按字符遍历，都是静默错；新增 `utils/knowledgeSearch.ts` 做归一', level: 'tech' },
-      { text: '相似度只认 `similarity`（= 1 - distance）。后端的历史字段 `score` 取值其实是 **distance**（越小越相似），语义相反 —— 这是 v1.34.1 的 P2-10 踩过的坑，前端不该再各处理一遍；两个字段都没有时显示「—」而不是 0', level: 'tech' },
-      { text: '测试：`knowledgeSearch.test.ts` 13 条 —— 字符串/已解析数组/非法 JSON/null 四种入参、只有 distance 时的 1-d 兜底、负 distance 钳到 0、优先 similarity 不被 score 误导、空内容条目过滤、以及 `formatSimilarity` 的 null→「—」与越界钳制', level: 'tech' },
     ],
   },
   {
@@ -527,9 +477,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '故事库每张卡片多了「编辑」：标题、情境、任务、行动、结果、证据、能力标签、目标赛道都能直接改，改完点保存即可。此前想调一句措辞只能先删掉再重新提炼——连带把已经做过的六项质检结果一起丢掉', level: 'user' },
       { text: '已有的质检结果会保留（换个说法不等于结论失效）；改完内容如果想重新判定，点「练习 / 质检」再测一次就行', level: 'user' },
-      { text: '实现：接上 `StoryBankService.update()` —— 这个方法**早就写好了却没有任何调用方**，是标准的死代码；新增 `PUT /api/story-bank/{id}`。采用部分更新语义（只覆盖 body 里非 null 的字段），否则前端只传一个字段就会把 STAR 其余层清空', level: 'tech' },
-      { text: '顺带修掉它的错误语义：此前故事不存在抛 `BusinessException`，全局映射成 **503「服务不可用」**，把「故事没了/不是你的」误报成「服务挂了」。改为 `ResourceNotFoundException` → 404 —— 与 v1.48.0 修 delete 的 P1-05 同一原因，当时只修了 delete、漏了 update', level: 'tech' },
-      { text: '测试：`StoryUpdateServiceTest` 4 条（只传 action 其余不变 / 空白标题不覆盖 / 标题 trim / 不存在 404 且不落库）+ `StoryUpdateControllerTest` 2 条（路径与 404 映射）。重点在「部分更新」——这是死代码首次被验证的语义', level: 'tech' },
     ],
   },
   {
@@ -539,9 +486,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '面试历史里每一场现在都能删除：卡片右侧有个垃圾桶图标，点一下确认即可。删除会连带清掉那场的题目、你的回答与评分。此前练了几十场之后历史列表只能一直往前堆', level: 'user' },
       { text: '收藏夹里已经收藏的题目**不受影响**。这一点是刻意的：收藏是题目的快照，不是面试的一部分，删练习不该动你的收藏', level: 'user' },
-      { text: '实现：新增 `DELETE /api/session/{sessionId}`。关键点 —— `interview_question.session_id` 是**没有外键的 VARCHAR**，删会话不会自动级联，必须显式删题目；否则会留下永远读不到、却仍进入统计口径的孤儿数据（错题本、平均分、题目汇总都按 session_id 关联）', level: 'tech' },
-      { text: '刻意不删 `favorite_question`：该表整条保存题目、参考答案与我的回答，语义是「收藏夹」而不是会话子表。连带清空属于破坏用户资产，所以只让 `session_id` 悬空（该列本就可空）', level: 'tech' },
-      { text: '测试：`SessionDeleteServiceTest` 4 条（本人删 / 无题目也能删 / 删他人 403 且不动数据 / 不存在 404）+ `SessionDeleteControllerTest` 3 条。越权那条断言的是「HTTP 200 + 业务码 403」这一本项目既有形态 —— 若按真 403 断言，正确实现反而会被判成 bug', level: 'tech' },
     ],
   },
   {
@@ -551,8 +495,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '简历分析历史现在可以删除了：每张卡片右侧多了一个垃圾桶图标，点了会先确认一次。此前只能一直往前堆，分析了几十份之后列表没法收拾，只能靠「最新的排最前」硬扛', level: 'user' },
       { text: '如果这份简历已经用来练过模拟面试，第一次删除会被拦下来并告诉你关联了几场。要继续删需要再确认一次——因为会同时清掉那些面试记录（含题目和评分）。多这一道不是为了烦你，是为了别让一次误点把真正的面试复盘清掉', level: 'user' },
-      { text: '实现：新增 `DELETE /api/resume/{id}?cascade=false`。关键约束 —— `interview_session.resume_id` 是一条**没有 ON DELETE 子句的普通外键**，直接删简历会撞外键约束、对用户表现为 500。所以服务层先查引用：被引用且未要求级联 → `ConflictException` → 409（文案带会话数量）；级联时在同一事务内按「题目 → 会话 → 简历」顺序删，顺序反了会立刻撞外键', level: 'tech' },
-      { text: '测试：`ResumeDeleteServiceTest` 5 条 —— 无引用直接删 / 有引用拒绝**且一份数据都不动** / 级联顺序用 `InOrder` 断言 / 不存在 404 / 删他人 403；`ResumeDeleteControllerTest` 4 条覆盖路径、`cascade` 透传与 409/404 映射。级联那条**不能只断言「删成功」**：顺序写反同样会"删成功"的假象不存在，但会抛外键异常，所以必须锁顺序', level: 'tech' },
     ],
   },
   {
@@ -561,9 +503,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.67.1 · 修正改密接口的未登录判定',
     items: [
       { text: '修一处权限判定的疏漏：未登录状态下直接调用改密接口，此前会得到「新密码长度需 6-64 字符」这种莫名其妙的提示，现在会明确要求先登录。正常从界面操作不会遇到，但接口语义不该含糊', level: 'user' },
-      { text: '根因：Spring Security 的匿名令牌 `AnonymousAuthenticationToken` 的 `isAuthenticated()` **恒为 true**，principal 是字符串 `anonymousUser`。控制器只判了 `principal != null`，于是匿名请求被当成已登录用户放行到业务校验', level: 'tech' },
-      { text: '修复：`SecurityConfig` 把 `/api/auth/change-password` 声明为 `authenticated()` 且**必须放在 `/api/auth/**` 的 permitAll 之前**（与 P2-07 给 `/api/auth/me` 的处置同一范式）；控制器再加一层纵深防御——拒绝匿名令牌与非数字 principal（JWT 的 subject 恒为数字 id）', level: 'tech' },
-      { text: '为什么单测没抓到：`@WebMvcTest` 切片排除了 Security 过滤器，**不会产生匿名令牌**，所以「未认证 → 503」在切片里是绿的，线上却是 400。本次补了 2 条直接用 `AnonymousAuthenticationToken` 构造登录态的用例，并做了变异验证：把校验改回旧逻辑后，**恰好这 2 条变红**、其余 15 条不受影响', level: 'tech' },
     ],
   },
   {
@@ -573,9 +512,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '个人中心新增「账号安全」：填上原密码与新密码就能改，改完需要用新密码重新登录一次。此前账号只有一个设定密码的时机——注册那一刻，之后既改不了、也没有找回通道；一旦忘记，简历记录、投递台账、面试复盘、故事库全都取不回来', level: 'user' },
       { text: '三条限制是有意为之：新密码 6-64 位、不能与原密码相同、两次输入必须一致。另外连续试错会被限流——这不是为了难为你，而是防止有人拿到你的登录状态后反复猜原密码', level: 'user' },
-      { text: '实现：新增 `POST /api/auth/change-password`（凭原密码），按用户 5 次/小时限流（`app.auth.change-password-limit-per-hour`）；新密码复用注册时同一套 `PasswordPolicy`，避免「改密」成为绕过弱口令校验的后门', level: 'tech' },
-      { text: '安全：改密成功后吊销当前 token（jti 进黑名单）。把 logout 里的吊销逻辑抽成 `revokeCurrentToken()` 供两处共用，避免两份实现日后漂移。⚠️ 已知局限：**其他设备**上已签发的 token 仍存活至自然过期——全局吊销需要给 `users` 加 `tokenVersion` 字段，本轮未做', level: 'tech' },
-      { text: '测试：`AuthChangePasswordTest` 6 条 —— 成功落库的是新哈希 / 原密码错且**不落库** / 新密码过短 / 与旧密码相同 / 旧 token 被吊销 / 超限 429。「不落库」用 `verify(never())` 断言，专防「先写库再报错」这种顺序错误', level: 'tech' },
     ],
   },
   {
@@ -585,9 +521,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '「岗位分析」生成的求职信预览、「简历优化」生成的优化后简历预览，此前是另一套排版：标题大小不一致，求职信的一级标题还会变成宋体大字，而且段落之间会莫名多出空行。现在这两处与智能体回答、知识问答使用同一套排版标准，标题层级、段落间距、列表样式都一致，超长链接也不会撑破卡片', level: 'user' },
       { text: '顺带修掉两个观感问题：优化简历预览里的小标题原本比大标题更抢眼（暗色主题下尤其明显），现在层级恢复正常；文档里的加粗也不再整段染成绿色', level: 'user' },
-      { text: '实现：新增 `.md-body.is-document` 文档修饰类（定义在 `styles/markdown.css`），承载「成品文档」版式 —— 行高 1.8、h1 品牌色下划线、h2 品牌色左竖条、h3 收敛为正文级。`JobAnalysisView` 与 `ResumeView` 的本地 `:deep` 全部移入该修饰类；门禁里的 `MD_ALLOWED_VIEWS` 白名单随之**撤销**，「views 里不得自写 markdown 元素样式」现在是零例外', level: 'tech' },
-      { text: '修复：`JobAnalysisView` 的求职信预览容器上有 `white-space: pre-wrap`，而 markdown-it 输出的 HTML 在块级元素之间本来就有换行符 → 每个块边界（`</p>\\n<p>`、`</h1>\\n<p>`、`</li>\\n<li>`）都多渲染出一个**额外空行**，段落与标题间距被翻倍且不可控。已删除该属性（段内硬换行若确实需要，那是 `utils/markdown.ts` 的 breaks 选项职责，不该由容器承担）', level: 'tech' },
-      { text: '测试：新增 1 条守卫（两个修饰类 `is-compact` / `is-document` 必须在唯一来源里定义），并把「views 不得自写 markdown 元素样式」改为零例外。至此前端全部 5 个 `v-html="renderMarkdown(...)"` 落点都收敛到单一来源', level: 'tech' },
     ],
   },
   {
@@ -599,8 +532,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '回答里的各级小标题此前是浏览器默认样式（字号大小不一、上下间距随意），以「#」开头的一级标题还会被渲染成宋体大字，与全站风格割裂。现在标题统一为无衬线、按 20 / 18 / 16 / 15 的阶梯排布，层级一眼可辨；同时补齐了引用块、代码块、分隔线、加粗与列表的样式', level: 'user' },
       { text: '智能体的回答气泡此前只占 76% 宽度，长回答被压成窄条；现在助手的回答可以用满宽度（一句话寒暄仍会自然收缩到内容宽，不会显得空荡），你自己发的话保持 76% 以便与回答区分', level: 'user' },
       { text: '修复：暗色主题下回答气泡与聊天区的底色是同一个颜色，气泡边界完全看不出来；行内代码的底色此前是写死的半透明黑，暗色下与气泡同色、等于没有底色。现在气泡改用更亮的表面色并带描边，行内代码用品牌色，两种主题下都清晰可辨', level: 'user' },
-      { text: '实现：新增 `styles/markdown.css` 作为 AI 正文排版的**唯一来源**（`.md-body`）。此前 `renderMarkdown()` 被 5 个视图调用，markdown 元素样式却各写一套 —— InterviewView 24 条、KnowledgeView 6 条、AgentView 仅 5 条，且**全站都没有表格样式**。现收敛为单一来源 + `is-compact` 紧凑变体（面试页 240px 的 AI 提示流沿用紧凑档，避免字号变大后可见内容被挤掉）', level: 'tech' },
-      { text: '测试：`designGuards.test.ts` 新增 5 条守卫 —— 唯一来源存在且已被引入 / 视图不得再自写 markdown 元素样式（白名单仅求职信与简历两个**文档预览**）/ 元素覆盖完整性 / 表格必须自带不溢出契约 / 渲染区不得写死颜色（专治 `rgba(0,0,0,α)` 这个「亮度门禁放行纯黑」的盲区）。顺带修掉 `BaseTag` 关闭按钮 hover 的写死半透明黑（暗色下没有 hover 反馈），改用 `color-mix(in srgb, currentColor …)`', level: 'tech' },
     ],
   },
   {
@@ -609,10 +540,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.18 · 修复「页面长时间开着，回来时什么都用不了」',
     items: [
       { text: '修复：登录后一直不关页面，隔一段时间再回到这个页面时，会出现「看着还是登录状态，但每个操作都没反应或报错」的情况；而且被送回登录页时没有任何说明，让人分不清是自己被登出还是系统坏了。现在只要回到页面，系统会立刻重新确认登录状态：已失效就明确提示「登录已过期，请重新登录」，重新登录后还能回到你原来待的那个页面；任何操作遇到登录失效，也都会给出同样的明确说明，不再无声地跳走', level: 'user' },
-      { text: '实现：新增 `utils/sessionGuard.ts`，监听 `visibilitychange`（可见）与 `window.focus`，调用纯函数 `evaluateSessionRecovery()` 判定后清会话并带 `redirect` 跳登录；在 `main.ts` 与既有 `installWakeRecovery` 并列安装。补齐此前三条兜底路径（`auth.ts` 仅启动时清理、请求拦截器需有请求、路由守卫需有跳转）都依赖「动作」才触发的结构性缺口', level: 'tech' },
-      { text: '实现：新增无依赖模块 `utils/sessionExpiry.ts`，统一「会话失效 → 跳登录」约定（`LOGIN_PATH` / `SESSION_EXPIRED_FLAG` / `buildSessionExpiredLoginUrl`）；`api/index.ts` 的请求拦截器（本地 token 失效）与响应拦截器（401）两条跳转路径改为复用同一构造函数 —— 此前这两处跳转**都不带 `expired=1`**，正是「回到登录页却毫无说明」的来源。刻意独立成模块而非并入 `sessionGuard.ts`，避免 `api` 间接 import element-plus 而把依赖拽进主包', level: 'tech' },
-      { text: '⚠️ 归因更正：本次**不是**「24h 凭证在几小时内过期」。线上 `app.jwt.expiration-ms` 实测 86400000（已用线上签发的真实 token 解码复核 `exp - iat = 86400s`，`render.yaml` 与 `application.yml` 默认值一致），同日「中午登录 → 下午回来」不可能过期。真正兜住的是「页面长期开着、会话在页面之外失效」：离开超 24h、在别处登出（`jti` 进黑名单）、`JWT_SECRET` 轮换、账号被禁用、localStorage 被清 —— 后几种本地 token 看着完全合法，只有服务端会拒绝。旧注释与本条初稿的错误结论已一并改正', level: 'tech' },
-      { text: '测试：新增 `utils/sessionGuard.test.ts` 21 条 + `utils/sessionExpiry.test.ts` 8 条；`api/index.test.ts` 两处跳转断言由 `/login?redirect=` 收紧为 `/login?expired=1&redirect=`（锁住「必须带说明标记」）。另：登录页提示条的样式被 v1.66.5 设计门禁拦下 —— 初版写成 `var(--c-warning-text, #b45309)` 这类「**未定义令牌 + 写死兜底**」，兜底会静默生效、暗色下直接破版；已改用明暗双主题均有定义的 `--c-warning` / `--c-warning-light` / `--c-warning-border`，并去掉圆角的死兜底', level: 'tech' },
     ],
   },
   {
@@ -621,7 +548,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.17 · 手机上的输入框也补到 44 像素（与按钮一致）',
     items: [
       { text: '手机上的输入框（AI 设置、岗位导入、知识问答、简历导入等所有表单）此前高度只有 42 像素，略低于触控友好标准（44 像素）；现与按钮一起补足到 44 像素。小号输入框保持不变（用在密集行内，硬加高会把版式撑散）', level: 'user' },
-      { text: '实现：`BaseInput` 的 md / lg 两个尺寸在 ≤768px 补 `min-height:44px`（真机实测 md 原为 42px）。与上一版 `BaseButton`（41→44）同一裁决，共用组件级改动：全站 10 处消费全部是默认 md，均受影响', level: 'tech' },
     ],
   },
   {
@@ -630,8 +556,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.16 · 修「AI 设置」三个输入框完全没有样式的问题',
     items: [
       { text: '个人中心的「AI 设置（自持 Key）」卡片里，端点 / 模型名 / API Key 三个输入框此前**没有任何样式**——看起来像没做完的裸框，手机上也极难点中。根因是它们用了一个**属于另一个页面**的样式类（跨组件不生效，是个「死类」）。现改用全站统一的输入框组件，外观与其它表单一致', level: 'user' },
-      { text: '实现：ProfileView 的 3 处裸 `<input class="filter-input">` → 设计系统 `BaseInput`（md 尺寸高 45px，同时满足触控 ≥44px 契约）；并清掉那个跨组件死类（该文件里 `filter-input` 现 0 命中）', level: 'tech' },
-      { text: '过程亮点：本轮「补 import」出现过一次漏落盘，被 QA 的**运行时渲染探针**在提交前拦下（`Failed to resolve component: BaseInput`——单测/类型检查/构建四条全绿也照样漏）。已就「给未 import 的组件加门禁」产出实测方案', level: 'tech' },
     ],
   },
   {
@@ -640,8 +564,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.15 · 手机上的主按钮更好按了（高度补到 44 像素）',
     items: [
       { text: '窄屏下的主按钮此前高度只有 41 像素，略低于触控友好标准（44 像素），拇指容易点偏；现补足到 44 像素。**小号按钮保持原样**——它用在密集列表行里，强行加高会把列表撑散', level: 'user' },
-      { text: '实现：`BaseButton` 的 md / lg 两个尺寸在 ≤768px 补 `min-height:44px`（md 原为 41 = 字号14×行高1.5 + 内边距9×2 + 描边2）。共用组件级改动：全站 19 文件 85 处按钮中约 41 处（md/lg）受影响，sm 的 44 处不受影响', level: 'tech' },
-      { text: '按 QA 独立验证结论：`min-height` 只改高度不改宽度，因此不会引发按钮行横向换行，最坏是整行纵向 +3px', level: 'tech' },
     ],
   },
   {
@@ -650,7 +572,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.14 · 最后几个「字符当图标」换成了矢量图标',
     items: [
       { text: '报告面板、首页演示区、个人中心的星标，以及简历历史里的警示图标，此前用的是 ★ / ⚠ 这类字符（不同设备字体不同、粗细不一），现统一换成与全站一致的矢量（SVG）图标——缩放与换色都跟随主题', level: 'user' },
-      { text: '保留项（已说明）：列表项的项目符号（`li::before` 的 `content`）属 CSS 装饰符，改成 SVG 需要给每个列表项插入元素，收益不抵改动面，按设计审计的「人工清单」档保留', level: 'tech' },
     ],
   },
   {
@@ -660,8 +581,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '全站的「空状态」图标（还没有收藏、暂无记录、加载失败等）统一成同一种形态：44×44 的圆角小方块 + 品牌浅底 + 品牌描边，图标居中。此前各页各写一套（尺寸 32/40/48 不等、有的圆有的方、颜色有灰有绿有黄），同一个应用里能数出七八种样子', level: 'user' },
       { text: '「加载失败」这类**错误态**统一走红色系（此前有的是琥珀色警告色），与「暂无数据」区分开；「暂无数据」一律品牌色', level: 'user' },
-      { text: '新增守卫：禁止自建 `*-empty-icon` 类名，空态图标只能用全局 `.empty-icon-wrap` —— 本次一次就清出 3 个自建类（ProgressView / TodoPanel / EmptyChart），没有门禁必然再漂', level: 'tech' },
-      { text: '规则与例外已登记进 `DESIGN.md`：中性空态一律品牌色，错误态用 `is-warn`（danger 系）', level: 'tech' },
     ],
   },
   {
@@ -671,7 +590,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '投递看板的「待跟进」现在会针对每条投递说清「为什么 + 下一步」——例如「已投递 12 天无回复 → 主动跟进一次」，并代拟好一段可直接发送的跟进消息，点「复制跟进消息」粘贴即可（系统只给素材，不替你发）', level: 'user' },
       { text: '建议按状态与时间给出：待投递 → 尽快投；已投递 ≥7 天 → 可跟进一次；≥14 天 → 建议同时把精力分给别的岗位；对方已回复 → 尽快回信；面试后 ≥3 天 → 致谢并询问结果；收到 Offer → 确认回复截止与入职材料。已淘汰 / 已放弃不再提示', level: 'user' },
-      { text: '纯本地规则（utils/followUpAdvice.ts），零网络零 AI；新增 13 条单测覆盖各分支与时间边界（7 / 14 天）', level: 'tech' },
     ],
   },
   {
@@ -680,7 +598,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.11 · AI 处理中可离开页面，完成后右下角通知你',
     items: [
       { text: 'AI 出题、作答评分、简历分析、岗位分析等长耗时操作（通常 7–19 秒，偶尔更久）现在会在右下角显示「进行中 + 已用秒数」；你可以直接切去别的页面继续做事，处理完成后右下角给出通知，点「去看看」即可回到结果页', level: 'user' },
-      { text: '实现方式：在 api 拦截器层按 URL 统一托管 AI 任务（utils/aiTasks.ts + components/AiTaskCenter.vue），各视图零改动；智能体对话 / RAG 问答等高频就地交互不纳入，避免通知刷屏', level: 'tech' },
     ],
   },
   {
@@ -689,8 +606,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.10 · 招聘广场默认隐藏「已截止」岗位，先看到能投的',
     items: [
       { text: '招聘广场现在默认不显示已截止的岗位，并新增「隐藏已截止」开关（默认勾选）；取消勾选可查看全部岗位（已截止的仍排在最后）。此前已截止的岗位会占着列表尾部，翻页时容易点到投不了的岗位', level: 'user' },
-      { text: '过滤在后端查询层完成（而不是前端逐页隐藏）——保证「共 N 条」与实际可见条数一致，不会出现翻到最后一页却是空的', level: 'tech' },
-      { text: '岗位列表已具备的排序不变：在招 → 长期有效 → 已截止沉底；简历匹配结果按匹配分降序', level: 'tech' },
     ],
   },
   {
@@ -699,8 +614,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.9 · 中等宽度下页面更早切成单列，各页表现统一',
     items: [
       { text: '招聘情报、学习中心的双列布局与管理后台图表区，在中等宽度（平板竖屏 / 窄窗口）下会更早地收成单列；此前各页的切换宽度不一致（720 / 900 / 600），同一档位在不同页面表现不同', level: 'user' },
-      { text: '断点收敛到登记的标准档：720→768、900→960、600→640（均为「折叠更早发生」的保守方向，不引入横向溢出）', level: 'tech' },
-      { text: '新增守卫：@media 断点只能取登记档位 {480,640,768,960,1023,1180}，min-width 只取 {1024}；断点此前无门禁，正是「9 种断点并存」的根因', level: 'tech' },
     ],
   },
   {
@@ -709,7 +622,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.8 · 各页面的内容宽度统一了，跨页面切换时不再左右跳',
     items: [
       { text: '招聘广场、模拟面试、学习中心、个人中心、投递看板、错题本、收藏、首页等页面的内容宽度统一到规范的两档（宽页面 1080 / 阅读列 900）—— 此前同一个应用里并存 8 种宽度，跨页面切换时内容会左右「跳一下」', level: 'user' },
-      { text: '新增守卫：页面容器与宽布局的宽度只能取 900 / 1080（外壳 1280）—— 这套宽度此前已手工收敛过一次、之后又漂了回去，现在用门禁锁住', level: 'tech' },
     ],
   },
   {
@@ -718,7 +630,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.7 · 修正「未完成面试」提示：只提示真正能继续的面试',
     items: [
       { text: '上一版新增的「继续作答」入口，此前可能指向一个还没有题目的会话 —— 点进去只会提示「暂无题目」再弹回来。现在只提示真正能继续的面试', level: 'user' },
-      { text: '判定「可继续」不再只看会话状态，还会确认该会话确实有题目（真实站点验证时发现存在「进行中但没有题目」的会话）', level: 'tech' },
     ],
   },
   {
@@ -729,7 +640,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '面试历史里，「进行中」的会话新增「继续作答」按钮，可以直接回到答题现场', level: 'user' },
       { text: '从断点继续：会直接跳到第一道还没作答的题 —— 此前无论从哪个入口恢复，都会回到第 1 题、已答过的题要重答一遍', level: 'user' },
       { text: '面试设置页若发现你有未完成的面试，会在顶部提示并提供「继续作答」入口 —— 此前未完成的面试在界面上无处可去', level: 'user' },
-      { text: '断点定位与「可继续」判定抽成纯函数并加单测（覆盖跳题、全部答完、0 分算已答等边界）', level: 'tech' },
     ],
   },
   {
@@ -738,8 +648,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.66.5 · 卡片与标签的圆角统一到一套取值，界面细节更整齐',
     items: [
       { text: '界面里卡片、标签、按钮的圆角统一到设计规范的一套取值 —— 此前同一个界面里混用了 2 / 4 / 6 / 10 / 14 像素等好几种圆角，现在收敛成整齐的一套', level: 'user' },
-      { text: '清理了 16 处「令牌已定义却仍写死浅色兜底」的写法：这类兜底永远不会生效，但一旦令牌被改名就会在暗色主题下静默变成浅色块（正是此前修过的那类看不见文字的问题）', level: 'tech' },
-      { text: '新增两条设计守卫：圆角必须走 --radius-* 令牌；var() 引用的令牌已定义时不得再写兜底值', level: 'tech' },
     ],
   },
   {
@@ -749,7 +657,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '页面顶部现在会提示「有新版本可用」并给出「立即刷新」按钮 —— 此前更新入口只在页脚，很容易被忽略，浏览器于是长期停留在旧版本', level: 'user' },
       { text: '提示只提醒、不自动刷新，不会打断正在进行的模拟面试作答', level: 'user' },
-      { text: '新版本横幅与离线横幅位置一致；两主题下的配色由既有的对比度门禁保证可读', level: 'tech' },
     ],
   },
   {
@@ -760,7 +667,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '管理后台的页面标题字号与其它页面统一了（此前偏小），统计数字也改用与全站一致的等宽字体，数字对齐更整齐', level: 'user' },
       { text: '错题本的「低于 50 / 60 / 70 分」筛选按钮，样式与招聘广场的筛选按钮统一 —— 此前是另一套偏小的写法，看起来像两个不同的控件', level: 'user' },
       { text: '收藏列表的卡片现在按空格键也能展开 / 收起（此前只有回车键有效），键盘操作更顺手', level: 'user' },
-      { text: '新增两条设计守卫：页面级标题字号统一为 28px；可点击的非按钮元素必须同时支持回车与空格键', level: 'tech' },
     ],
   },
   {
@@ -974,7 +880,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.54.1 · Hacker News 数据源已就绪',
     items: [
       { text: '招聘广场：Hacker News「Who is hiring?」数据源现已正常入库（**25 个岗位**）——上一版本该源因接口参数问题未拉到数据，现已修复', level: 'user' },
-      { text: '后端：Algolia API 的作者过滤改用 tag 语法（author_whoishiring），评论文本改读 comment_text 字段', level: 'tech' },
     ],
   },
   {
@@ -985,7 +890,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '定位更新：本平台**不只服务秋招**——现在覆盖全时段、全行业的岗位：公开招聘数据源持续滚动更新（社招/远程为主），内置校招/实习/兼职/服务业等精选数据全量保留，任何季节打开都有岗位可投', level: 'user' },
       { text: '招聘广场：新增两个公开招聘数据源——**Hacker News「Who is hiring?」**（每月一帖，全球初创与技术岗）与 **We Work Remotely**（技术/设计/产品/市场/客服等全行业远程岗），岗位供给继续扩充', level: 'user' },
       { text: '首页：文案更新为「全时段全行业」的求职工作台，不再局限秋招场景', level: 'user' },
-      { text: '后端：新增两个公开招聘数据源适配器——HN「Who is hiring?」（Algolia 官方 API，两步拉取：最新一期帖 → 最新 25 条评论）与 WeWorkRemotely（官方 RSS，JDK 内置 DOM 解析 + XXE 防护）；基类抽出 fetchRaw 供多步数据源复用 HTTP 管道；parse(JsonNode) 改为默认抛 UnsupportedOperationException（覆写 fetch 的源无需实现）', level: 'tech' },
     ],
   },
   {
@@ -994,7 +898,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.53.0 · 可以用你自己的 AI Key 了',
     items: [
       { text: '个人中心：新增「AI 设置（自持 Key）」——配置你自己的 OpenAI 兼容端点与 Key（智谱、DeepSeek 等均可）后，AI 功能将消耗你自己的额度，不再受平台免费档速率限制。支持一键连通测试、随时清除；Key 以 AES-256-GCM 加密存储，接口只回显掩码。不配置则行为与以前完全一致', level: 'user' },
-      { text: '后端：新增按用户路由的 ChatModel 包装层——配置了自持 Key 的用户走其自有 OpenAI 兼容端点，其余回落平台降级链；自持 Key 的调用失败不静默回落平台链（避免静默消耗平台额度），转为明确的 503 提示；baseUrl 强制 https 且拒绝私网地址（SSRF 防护）', level: 'tech' },
     ],
   },
   {
@@ -1003,7 +906,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.52.0 · 岗位匹配更准了（不再被关键词子串干扰）',
     items: [
       { text: '简历匹配推荐：技能命中改为**按词匹配**——以前「JavaScript」会被误认成「Java」、「Redis」会顺带命中「ES」，现在只有真正独立的技能才会命中。匹配分会因此变化，但更真实', level: 'user' },
-      { text: '后端：技能命中器重构为单一来源（ASCII 词用词边界正则、中文词用子串），并新增词边界回归测试（JavaScript 简历不得误报 Java 技能）', level: 'tech' },
     ],
   },
   {
@@ -1012,7 +914,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.51.1 · 短板列表去掉重复项',
     items: [
       { text: '简历匹配推荐：短板列表里同一技术不再出现两个名字（例如 Postgres 与 PostgreSQL、ES 与 Elasticsearch 只保留更具体的那个），列表更干净、更可读', level: 'user' },
-      { text: '后端：短板判定改为对称的子串匹配——JD 要求的技能只要在简历文本中出现过（哪怕名字更短/更长）就不再列为短板，避免同一技术被误报', level: 'tech' },
     ],
   },
   {
@@ -1021,7 +922,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.51.0 · 岗位匹配会告诉你「差什么」',
     items: [
       { text: '简历匹配推荐：以前只显示「匹配多少分」和命中的技能，现在还会**明确列出短板**——这个岗位明确要求、但你简历里没有的技能（比如缺 Kafka、Redis），最多展示 4 项。知道自己差什么，比只看分数更有用', level: 'user' },
-      { text: '后端：岗位匹配结果新增 missingSkills（JD 明确要求但简历没有的技能）——规则推导、零 AI 调用，与简历优化「未具备只能进 missingKeywords 待补」的不编造原则同源；JD 没提的技能不会被列入', level: 'tech' },
     ],
   },
   {
@@ -1031,7 +931,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '投递看板：新增「**渠道效果**」——按来源（招聘平台 / 内推 / 自行导入等）分别统计你投出去的回复率与面试率，一眼看出哪个渠道更有回音，把精力往那边多放一些', level: 'user' },
       { text: '投递看板：还没投出过的渠道，回复率显示为「—」而不是 0% —— 「还没开始投」和「投了没人理」是两件事，不混在一起（没有渠道标注的老记录会归到「未标注」，不会被丢掉）', level: 'user' },
-      { text: '后端：投递看板新增按渠道聚合（byChannel）；顺带把「阶段判定」抽成与转化漏斗共用的单一来源，避免同一口径在两处各写一份而漂移；并移除重构后失效的 countFrom 死代码', level: 'tech' },
     ],
   },
   {
@@ -1040,8 +939,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.49.1 · 重复的面试日程不再被重复创建',
     items: [
       { text: '面试日历：标题与面试时间完全相同的日程，系统不再重复创建第二条，而是明确提示「已存在」，你可以核对后改时间再存——手工新增和「粘贴通知自动建日程」两条入口都已生效', level: 'user' },
-      { text: '后端：日历创建补「同标题 + 同时刻」去重（写库前判定 → HTTP 409 + 明确文案，被拒绝时零写入）；原先散在前端的两套本地预检收敛为后端一次判定，竞态窗口与「同一口径多处维护」一并消除', level: 'tech' },
-      { text: '前端：新增 utils/httpError.ts 作为「HTTP 409 判定」的单一来源，备份流程里私有的同类判别改为委托调用，避免状态码判定随使用点增多而各自漂移', level: 'tech' },
     ],
   },
   {
@@ -1057,9 +954,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '投递看板：新增**整本导入**——可以把已有的投递记录表（Excel 或 CSV 文件）一次性导进来，系统会先做一遍校验并给你一份预览，确认后才写入，避免半截数据进库；错误行会明确告诉你错在哪', level: 'user' },
       { text: '岗位准备度：新增「准备度检测」——针对某个岗位，综合你的简历匹配度、知识掌握情况给出一份准备度评估和待补强项，告诉你离拿下这个岗位还差在哪', level: 'user' },
       { text: '岗位收藏：新增**偏好四档**——收藏岗位时可以标出自己的偏好等级（例如「很想去 / 可以考虑 / 再看看 / 已放弃」），并支持按偏好筛选、在 2~4 个岗位之间做横向对比，方便在多个 offer 间取舍', level: 'user' },
-      { text: '前端：设计门禁扩展——把「业务文件不得写死颜色 hex」「禁用 var(--font-serif)」两条之外，补充了新的扫描范围与白名单校验，并把违规判定做成可自证的测试（注入违规 → 门禁必须失败）', level: 'tech' },
-      { text: '前端：为「粘贴邮件文本解析」新增**零网络静态守卫测试**——断言解析模块不得出现任何网络调用（fetch / axios / WebSocket 等），确保它在纯本地完成解析，杜绝误发原文到外部；守卫已用「注入一行 fetch → 必须失败」反向自证', level: 'tech' },
-      { text: '前端：把「Excel 导入」用的解析库改为**懒加载拆分**——主包不再内联该库，只有真正点「整本导入」时才按需下载，首屏体积不受影响（主包约 160 kB，解析库被拆为独立小 chunk）', level: 'tech' },
     ],
   },
   {
@@ -1075,13 +969,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '表单：填错时不再只是「边框变红」——现在会给出**具体的错误说明**，读屏软件也能正确念出是哪个字段错了', level: 'user' },
       { text: '深色模式：修好了三处「颜色不跟着主题变」的地方——语义标签在深色下不再有一圈刺眼的白边；最浅的那档说明文字对比度提到达标（以前偏灰看不清）；登录页左侧的品牌色块在深色下不再反而更亮', level: 'user' },
       { text: '知识库：答对/答错统计里的「0 道错题」不再用**危险红**显示（0 是好事）', level: 'user' },
-      { text: '前端：评分配色从写死的 hex 改为语义令牌 `--score-excellent/good/pass/fail`（原先深色下品牌墨绿会提亮、而蓝/红完全不变，是写死色的铁证；「良好」档回归品牌墨绿）；删除零调用的 `getScoreBg` 死代码；同步修正 `score.test.ts` 里锁死写死值的断言', level: 'tech' },
-      { text: '前端：新增 `designGuards` 门禁两条——「业务文件不得写死颜色 hex」（含例外白名单与逐条理由）与「除 variables.css 外禁用 var(--font-serif)」；已用注入 hex 的方式反向验证门禁确实会失败', level: 'tech' },
-      { text: '前端：BaseTag 四变体边框令牌化（原写死浅色，深色下边框对比是同页正常标签的 6~11 倍）；`--c-text-quaternary` 对比度由 2.51:1 / 3.49:1 提到 4.57:1 / 4.56:1；管理后台环形图配色去掉紫与蓝改墨绿单色系；新增 EmptyChart 统一三处空态；导航配置从 App.vue 抽到 navigation.ts 以便单测', level: 'tech' },
-      { text: '后端：新增按厂商的 **RPM 令牌桶** `AiRateLimiter`（Agnes 15 / NVIDIA 30 / 智谱走并发闸门，阈值可配）。此前 `AiConcurrencyGuard` 只限并发不限 RPM —— 实测 30 并发会打到 14/30 成功、16 次 429', level: 'tech' },
-      { text: '后端：AI 降级链按错误码分流 —— 智谱 **1302**（账户限流）与 Agnes **429** 退避后重试本节点，智谱 **1305**（平台过载）立即换下一节点；此前一律「换下一节点」，1302/429 场景处理不当', level: 'tech' },
-      { text: '后端：统一「资源不存在」语义为 **HTTP 404 + code 404**（原先三套并存：HTTP 404 / HTTP 200+code404 / **HTTP 503+code503**），涉及 6 个端点；动手前已核查前端全部走 getErrMessage 读 message，不判 status/code，故不影响线上', level: 'tech' },
-      { text: '后端：修复日期腐烂测试 `campusSeed_dataIntegrity`（种子截止日期 2026-09-30 已过期导致每天必红），改为「不早于数据集基准日 + 上界 3 年」，保留脏数据捕获意图', level: 'tech' },
     ],
   },
   {
@@ -1095,11 +982,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '面试日历：日程状态只接受「待面试 / 已完成 / 已取消」三个值，填错会明确提示，不会再把你写的奇怪值原样存进去', level: 'user' },
       { text: '接口健壮性：请求里字段类型写错时（比如本该是文字却传了数字），现在会返回明确的「类型错误」提示，而不是笼统的「服务器内部错误」', level: 'user' },
       { text: '换了个更好记的网址：新入口 https://offergo.pages.dev（原长网址仍然可用）', level: 'user' },
-      { text: '后端：兜底 JSON 去掉 overallScore:0 并加 AI_PARSE_FAILED 标记（兜底值必须语义中立）；简历分析链路补契约校验 + 重试一次 + 仍失败抛 BusinessException→503，不再把解析失败的脏数据当成功结果落库', level: 'tech' },
-      { text: '后端：题目汇总/分类统计在「无评分样本」时返回 null（原为 .orElse(0.0)，把「没数据」表达成「0 分」），并同步改为 null-safe 排序', level: 'tech' },
-      { text: '后端：新增 RequestFieldUtil，区分「字段缺失」与「类型错误」，请求体字段类型不符统一返回 400（原先 4 处无条件强转会抛 ClassCastException→500）', level: 'tech' },
-      { text: '后端：日历 status 增加枚举白名单校验（create + update），非法值返回 400 而非原样落库', level: 'tech' },
-      { text: '运维：CORS 白名单默认值由精确域名改为通配 https://*.pages.dev——Cloudflare Pages 不支持重命名项目，换域名只能新建项目，写死精确域名会让新前端全站 403', level: 'tech' },
     ],
   },
   {
@@ -1110,8 +992,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '简历分析：手机上现在可以把简历**截图**直接传上来——在任何 App 里打开简历截一张图，回到本页点「选择相册截图」，系统会自动把图片里的文字认出来再做分析。这是手机上唯一在任何 App 里都做得到的取件方式', level: 'user' },
       { text: '简历分析：取件区不再给一排点进去是厂商首页的「网页版」入口（那些入口承诺「直达取件」，实际要你自己在首页里找），改成三条在任何环境下都能用的通道：选择本机文件 / 选择相册截图 / 从剪贴板粘贴，并附上一份「各 App 里怎么把简历拿出来」的真实操作说明', level: 'user' },
       { text: '简历分析：微信「文件传输助手」的网页版确实只能在电脑上用，现在只提供「复制地址到电脑打开」，不再给你一个手机上点不开的链接', level: 'user' },
-      { text: '后端：新增简历图片识别服务（智谱 glm-4v-flash 免费视觉模型，实测 4.14s、关键字段全部命中）；上传接口按**文件头魔数**判定图片类型并复用图片白名单，声明类型与内容不一致时拒绝；长简历被模型输出上限截断时会如实告知，不静默截断', level: 'tech' },
-      { text: '后端：AI 降级链新增第三家厂商兜底（NVIDIA build.nvidia.com 的 gpt-oss-20b）——实测并发 3/3 成功、社区 RPM 约 40，比现有智谱兜底档更可靠；密钥需在部署面板注入，未配置时该节点自动跳过', level: 'tech' },
     ],
   },
   {
@@ -1120,7 +1000,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.44.3 · 附图上传不再依赖人工配置存储',
     items: [
       { text: '模拟面试：作答附图上传现在会在首次使用时自动准备好所需的存储空间，不再需要人工在后台先建好才能用', level: 'user' },
-      { text: '后端：Supabase Storage 增加幂等建桶——首次上传前调用管理接口创建 bucket（声明 public），已存在时按 409 视为成功；健康检查新增 bucketReady 字段便于区分「桶没建」与「密钥/权限问题」', level: 'tech' },
     ],
   },
   {
@@ -1129,7 +1008,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.44.2 · 作答附图上传的鉴权方式修正',
     items: [
       { text: '模拟面试：修正作答附图上传失败的问题——向存储服务发送鉴权信息的方式与新版密钥格式不兼容，导致图片始终上传不成功。现已同时兼容新旧两种密钥格式', level: 'user' },
-      { text: '后端：Supabase Storage 请求补上 apikey 头；新版密钥（sb_ 前缀）不再放进 Authorization——它不是 JWS，会被上游判 Invalid Compact JWS（这正是线上附图上传 100% 失败的直接原因）', level: 'tech' },
     ],
   },
   {
@@ -1157,9 +1035,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '模拟面试：从「面试历史」继续面试时，答题页会显示本场面试的目标岗位；此前整页都没有这个信息，答到一半会忘记自己在面什么岗位', level: 'user' },
       { text: '模拟面试：复盘报告抬头会带上本场岗位名，转发给他人时能看出这是面什么岗位的报告（分享卡片与导出 PDF 一直有，只有报告本体漏了）', level: 'user' },
       { text: '管理后台：系统指标里没有样本的项现在统一显示「—」，不再出现「P95 耗时 0 毫秒」这种与旁边「平均耗时 8659 毫秒」自相矛盾的读数；AI 耗时分布改为由服务端自己统计，不再依赖一个在线上读不出值的底层行为', level: 'user' },
-      { text: '运维：修复作答附图上传始终失败的问题——部署环境里存储地址末尾多了一个换行符，导致上传请求打向一个不存在的主机名。现已对存储地址与密钥统一做清洗，配置检查与真实请求使用同一个值', level: 'tech' },
-      { text: '运维：修复 AI 兜底模型「配了却等于没配」——该模型默认开启思考模式，返回的正文是空的，系统会自动跳过它继续降级，于是每次主模型故障都要白撞一次；现在显式关闭思考模式，兜底才真正生效（实测从「4.25 秒后拿到空内容」变成「1.38 秒拿到正常内容」）', level: 'tech' },
-      { text: '运维可观测：存储健康状态此前只看「配置填没填」，即使上传全部失败也显示正常。现在最近一次上传失败会如实反映为「降级」，运维不必再靠猜', level: 'tech' },
     ],
   },
   {
@@ -1170,7 +1045,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '首页：准备度演示卡不再对所有人展示同一套硬编码分数——未登录时明确标注「示例」；已登录用户展示自己最新一次简历评估的真实分数与维度（还没有评估记录则显示空态与引导，而不是虚构的「击败 78% 求职者」「面试题已就绪」）', level: 'user' },
       { text: '管理后台：岗位列表默认收窄到「国内岗位」——此前海外远程源批量导入后按导入时间倒序，首屏整屏都是海外岗位，容易误以为国内数据丢失；可一键切换海外/全部', level: 'user' },
       { text: '管理后台：系统指标的「缓存」区块新增 RAG 检索缓存的命中/未命中/命中率——该缓存此前只在内部计数，指标页永远显示 0/0，优化效果无法被观测', level: 'user' },
-      { text: '运维：修复「知识库文档数」重启漂移——文档计数是进程内累加值，重启后只回补预置知识的数量，用户导入的部分全部漏计，容量上限检查因此形同虚设；现改为启动及播种后直接以向量库真实行数校准', level: 'tech' },
     ],
   },
   {
@@ -1179,7 +1053,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.42.1 · 管理后台图例补全',
     items: [
       { text: '管理后台：数据总览「招聘类型分布」的图例里，有一个类型显示的是原始英文标识（PART_TIME）而不是中文；现已补为「兼职」，与招聘广场的口径一致', level: 'user' },
-      { text: '前端：把招聘类型的中文标签抽到独立模块并导出取值清单，新增单测断言「后端所有取值都有中文标签」——这类漏配此前只会表现为界面上冒出一串英文，没有任何测试会拦下来', level: 'tech' },
     ],
   },
   {
@@ -1189,11 +1062,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '知识库：修复「知识库暂时不可用」的误报——此前若服务启动时恰好赶上向量服务处于冷启动，首次初始化失败后就不再重试，于是状态被永久标记为不可用（而实际上导入、检索都是正常的）。现在失败会自动按 1/5/15/60 分钟退避重试，恢复后状态随之转为可用', level: 'user' },
       { text: '管理后台：数据总览的「招聘类型分布」此前一直显示「暂无数据」，其实接口一直有数据（是页面判断写错了对象属性）。现已正常展示各类型的岗位数量与占比', level: 'user' },
-      { text: '运维可观测：系统指标的「P95 耗时」此前恒为 0（与平均耗时几十秒自相矛盾）——根因是指标库的耗时统计默认只覆盖 30 秒以内，而 AI 调用动辄 20~70 秒，超出的样本被直接丢弃。现已上调统计范围到 3 分钟', level: 'tech' },
-      { text: '安全：embedding 服务的共享令牌此前以明文写在公开仓库的部署配置里，实测外部可凭该令牌直接调用该服务。现已移出仓库改为平台上维护，并把服务的鉴权语义改为「未配置令牌即拒绝」（旧实现是「未配置则不校验」，误删变量会让服务对公网完全开放）', level: 'tech' },
-      { text: '安全：embedding 服务的令牌现支持逗号分隔多值，可用于零中断轮换（先同时接受新旧令牌 → 再切换调用方 → 最后移除旧令牌），过程中不会出现认证失败窗口', level: 'tech' },
-      { text: '配置：兜底模型 glm-4.5-flash 已于 2026-01-30 下线（请求被上游静默路由到 glm-4.7-flash，配置错误因此长期不可见），现改为显式指定 glm-4.7-flash', level: 'tech' },
-      { text: '文档：修正部署配置里关于向量服务的注释（原注释描述的是已弃用的另一套方案，且写着「维度必须 1024」，而实际是自托管模型的 512 维——照注释改会直接导致知识库不可用）', level: 'tech' },
     ],
   },
   {
@@ -1202,7 +1070,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: '版本 1.41.1 · 搜索框更早拦住不合规输入',
     items: [
       { text: '招聘广场：搜索词里含引号、分号等特殊符号时，现在会在请求发出之前直接提示「仅支持中英文、数字与常见符号」，不用再等请求被安全网关拦掉、看到一个看不懂的网络错误', level: 'user' },
-      { text: '运维可观测：线上复验发现边缘安全网关在应用之前就拦掉了这类查询串，后端入口校验对它们永远不会执行；因此把校验前移到前端（规则与后端一致），后端那道保留用于拦截能到达应用的非法字符（如分号、百分号）', level: 'tech' },
     ],
   },
   {
@@ -1217,11 +1084,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '复盘报告：「与历史成绩对比」不再对老用户显示「首次」——只有确实没有任何历史记录才算首次；历史数据读取失败时会如实说明，而不是谎称你是新手', level: 'user' },
       { text: '模拟面试：评分等待期间会显示已用时长，超过 15 秒提示「正在深度评估，请耐心等待」。AI 评分实测 11 秒到 1 分钟以上都有，此前只有按钮转圈，容易让人以为卡死而刷新页面、丢掉答题进度', level: 'user' },
       { text: '知识库：同一个问题的重复检索会直接命中缓存，不再每次都等知识库唤醒（首次检索仍可能需要 20–30 秒，界面已明确说明）', level: 'user' },
-      { text: '招聘广场：/api/jobs/meta 支持 overseas 参数，按分栏返回 recruitCounts；入口处对搜索关键词做白名单与长度校验（≤50 字符，仅中英文、数字与常见符号），从源头避免请求打到边缘安全网关', level: 'tech' },
-      { text: '管理后台：AdminService.banUser 增加「不能禁用自己」「不能禁用最后一个可用管理员」两道服务端校验（按 app.admin-usernames 统计可用管理员数）', level: 'tech' },
-      { text: '知识库：RagSearchService 对 (userId, topK, query) 加 10 分钟 TTL 缓存（含空结果），检索失败不写缓存；知识导入时主动清缓存，避免新知识 10 分钟内检索不到', level: 'tech' },
-      { text: '复盘报告：历史对比区分「真首次 / 有会话但趋势为空 / 加载失败」三态，不再把数据异常降级成「首次」', level: 'tech' },
-      { text: '网络层：401 与 403 语义分离——只有 401 才清 token 跳登录，403 保留会话仅提示；裸 Network Error 不再被当作后端冷启动信号（既不误报文案，也不再静默重放一次请求）', level: 'tech' },
     ],
   },
   {
@@ -1241,13 +1103,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '模拟面试：作答附图上传失败时的提示更明确——如果服务端还没配好图片存储会直接说明，不再统一回一句「请稍后重试」', level: 'user' },
       { text: '账号安全：登录失败锁定不再只看网络地址——此前换个网络就能对同一个账号无限次试密码；现在同一账号连续输错会被真正锁定 5 分钟', level: 'user' },
       { text: '知识库：修复简历始终无法进入知识库、导致 AI 出题时检索不到你简历内容的问题', level: 'user' },
-      { text: '模拟面试：评分结果新增结构校验，四维分数缺失或格式异常时不再当作成功下发（这正是「面板全显示 -」的根因）；校验失败自动重试一次，两次都失败才报错', level: 'tech' },
-      { text: '模拟面试：AI 评分提示词中「要求引用原句」与「禁止在字符串里用引号」两条规则自相矛盾，导致约三分之一的响应 JSON 被引号击穿；现已统一为「引用一律用书名号」', level: 'tech' },
-      { text: '模拟面试：修复题目入库的请求体契约不匹配（AI 返回的 keyPoints 是数组，接口却只接受字符串），这是答题记录全部丢失的根因；新增回归测试锁定', level: 'tech' },
-      { text: '登录安全：登录失败计数由「仅按 IP」改为「IP + 账号」双维度，账号维度不随 IP 轮换重置；同时新增 app.security.trusted-proxy-prefixes 配置，供反向代理部署下恢复真实客户端 IP 解析', level: 'tech' },
-      { text: '知识库：修复简历向量化文档 ID 长度超出数据库 uuid 列上限（拼接后约 58 字符）导致「UUID string too large」入库失败的问题，改为派生 36 字符确定性 UUID，保留「同简历覆盖」语义', level: 'tech' },
-      { text: '运维可观测：/api/health/detail 新增 storage 区块（配置状态 + 最近一次上传失败原因）并计入 degraded；此前作答附图 100% 失败却体检全绿，从外部无法区分「没配 / 配错 / bucket 不存在」', level: 'tech' },
-      { text: '运维可观测：修正 Storage 占位符告警的检测字符串与配置默认值不一致的问题（原检测 placeholder.supabase.co，而 base 配置默认值是 your-project.supabase.co，非 prod profile 下告警永不触发）', level: 'tech' },
     ],
   },
   {
@@ -1265,12 +1120,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '全站观感：卡片与小标题不再使用衬线字体（此前在 Windows 与多数安卓设备上会退化成宋体，小字号下发虚、显旧），标题层级改由字重与字距建立；数字与得分统一等宽显示，列表更整齐', level: 'user' },
       { text: '全站观感：修复暗色主题下部分区块仍是浅底深字、像贴了块补丁的问题（收藏按钮、截止提醒横幅、能力分层标签、解析告警等）', level: 'user' },
       { text: '全站观感：补齐按钮的按下反馈与锚点平滑滚动，点起来更有实感', level: 'user' },
-      { text: '前端：字体拆为展示级衬线 / 界面级无衬线 / 等宽数字三级，批量迁移 36 处内联字体声明；新增 text-wrap: balance 防标题孤字、tabular-nums 数字对齐', level: 'tech' },
-      { text: '前端：新增 utils/appLaunch.ts，用 visibilitychange / pagehide / blur 三信号判断 App 是否交棒成功（原实现只看 visibilityState，在 iOS 系统确认框、部分 Android ROM 与宿主 WebView 下必然误报），配套 17 条单元测试', level: 'tech' },
-      { text: '后端：公开招聘 API 增加单源单轮入库配额 25 条，避免五个海外源一次灌入数百条英文岗位淹没国内岗位', level: 'tech' },
-      { text: '后端：新增 SeedDomesticSocialJobProvider 种子数据源（社招精选），并同步更新种子数据一致性测试', level: 'tech' },
-      { text: '后端：修复 /api/info 的版本号写死为 1.0.0、不读配置的问题——此前它与 /actuator/info 报出两个不同版本号，与「版本号需和 changelog.ts 同步」的约定相悖；配套用例原先断言的正是那个写死值，等于把 bug 一起锁进了测试', level: 'tech' },
-      { text: '验证：后端 883 个用例全过（BUILD SUCCESS）、前端 313 个用例全过、类型检查 0 错误、生产构建通过', level: 'tech' },
     ]
   },
   {
@@ -1280,10 +1129,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '登录体验：修复长时间未使用后打开网站，登录会长时间无响应、连续两次都进不去的问题——等待期间现在会显示真实进度，超时后可直接「继续等待」，不必再刷新页面把已等待的时间全部作废', level: 'user' },
       { text: '登录体验：等待提示改为如实说明（免费实例冷启动通常 5-6 分钟），不再让用户在 2 分钟后误以为程序坏了，也不再在服务只是启动较慢时提示「请检查网络」', level: 'user' },
-      { text: '运维：保活主力由 GitHub Actions 定时任务改为 Cloudflare Worker 定时触发——实测 GitHub 的定时任务被降级到 3~6 小时才跑一次，导致后端几乎一直处于休眠状态（脚本 scripts/keepalive-worker.mjs，步骤 docs/keepalive-setup.md）', level: 'tech' },
-      { text: '前端：冷启动唤醒预算 150s → 480s、单次探测超时 20s → 45s（实例启动期间请求会被挂起，20s 超时会反复中断探测）；新增 1s 进度心跳，避免等待数字长时间不动；「继续等待」改为追加预算而非清零重来', level: 'tech' },
-      { text: '前端：探测判定收紧——边缘节点 502/503/504 且响应体不是业务 JSON 时不再视为已就绪，避免把「尚未启动」误判为就绪后紧接着登录秒失败', level: 'tech' },
-      { text: '验证：前端 291 个用例全过、类型检查 0 错误、生产构建通过', level: 'tech' },
     ]
   },
   {
@@ -1299,15 +1144,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '智能体：岗位回答会标注每条岗位的招聘类型与数据来源，并明确说明「在你给的条件范围内没找到」而不是笼统地说没有岗位', level: 'user' },
       { text: '智能体：修复偶发地把内部调用指令整段显示成回答的问题（此前会看到形如 {"action": "searchJobs"} 的原始 JSON）', level: 'user' },
       { text: '管理后台：新增数据源拉取失败告警，某个数据源挂掉时总览页会直接列出是哪个源、什么原因、连续失败几次；数据源页新增「最近拉取」列', level: 'user' },
-      { text: '后端：新增 JobSourceHealthRegistry 记录每个数据源的最近一次拉取结果（成败/条数/耗时/错误摘要/连续失败次数）', level: 'tech' },
-      { text: '后端：修复 open-api-enabled=false 只影响后台展示、实际仍会请求海外 API 的问题（刷新前补 isEnabled 判断）', level: 'tech' },
-      { text: '后端：公开 API 数据源失败时改为抛异常交由调度层统一登记，使「源挂了」与「源正常但没岗位」可被区分；并按 6 小时冷却节流，避免高频打扰上游', level: 'tech' },
-      { text: '后端：JobPlatformAdapter 新增 overseas() 与 minRefreshIntervalMs() 声明；检索新增 overseas 条件（IN / NOT IN 适配器声明的海外源清单），旧 10 参数签名保留兼容', level: 'tech' },
-      { text: '后端：JsonRepairUtil 支持 Python 字面量（True/False/None → true/false/null），只匹配值位置以免误伤字符串文案；AgentService 增加「疑似动作载荷但解析失败」防御，避免原始 JSON 被当回答推送', level: 'tech' },
-      { text: '后端：智能体 searchJobs 新增 overseas 参数并默认只查国内；fallbackToLocalJobs 口径对齐', level: 'tech' },
-      { text: '验证：本地启动 embedding + 后端跑通 39 项 AI 端到端断言（简历分析/优化、出题、评估、RAG、SSE、智能体岗位检索防编造）', level: 'tech' },
-      { text: '后端：新增 Jobicy / Himalayas 两个公开数据源适配器，以及秋招精选2027（60 条）、兼职专区（36 条）两个种子数据源', level: 'tech' },
-      { text: '测试：后端新增数据源健康、海外分栏、种子数据一致性与两个新 API 源解析用例，前端类型检查与构建通过', level: 'tech' },
     ]
   },
   {
@@ -1324,13 +1160,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '管理后台：新增「数据源」页，可查看每个数据源是否正常、贡献了多少岗位、最近一次更新是什么时候，某个渠道不再默默失效', level: 'user' },
       { text: '管理后台：数据总览新增数据源分布、招聘类型分布与近 7 天新增趋势图，岗位管理的筛选条件新增来源、招聘类型、有效/失效', level: 'user' },
       { text: '管理后台：界面配色统一到全站设计规范，深色模式下文字不再看不清', level: 'user' },
-      { text: '后端：新增公开招聘数据源适配器体系（AbstractOpenApiJobProvider + RemoteOK / Remotive / Arbeitnow），含失败隔离、列长裁剪、HTML 转纯文本；可用 app.job-agent.open-api-enabled 一键关闭', level: 'tech' },
-      { text: '后端：新增行业精选（53 条）与服务精选（43 条）种子数据源，覆盖实体产业与服务/公共部门，补齐此前完全缺位的行业方向', level: 'tech' },
-      { text: '后端：新增 GET /api/admin/sources 数据源健康接口；GET /api/admin/jobs 支持 source / recruitType / active 筛选；GET /api/admin/overview 返回 sourceDist / recruitDist / trend', level: 'tech' },
-      { text: '后端：聚合统计刻意不在 SQL 中按天分组（DATE() 在 H2 与 PostgreSQL 写法不一致，易「本地绿、线上红」），改为取回时间戳后 Java 侧归组', level: 'tech' },
-      { text: '前端：App.vue 导航重构——自定义 dropdown（hover/点击/ESC/外部点击/键盘可达）+ ≤960px 分组抽屉；导航滚动浮起阴影', level: 'tech' },
-      { text: '前端：AdminView 全面改用设计 token，新增 conic-gradient 环形图与纯 CSS 条形图、柱状趋势图（不引入图表库）', level: 'tech' },
-      { text: '测试：后端用例新增数据源/总览分布与趋势断言，前端 286 例全绿', level: 'tech' },
     ]
   },
   {
@@ -1344,12 +1173,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '知识问答：修复「AI 问答」始终提示「参考资料中没有相关内容」的问题——现在内置了覆盖 Java、Spring、数据库、Redis、网络、算法、系统设计的面试知识库，提问会自动引用相关资料作答', level: 'user' },
       { text: '知识问答：内置题库为所有账号共享，新注册用户无需自行导入即可直接使用', level: 'user' },
       { text: '稳定性：AI 服务临时不可用时给出更清晰的提示，不再是一句笼统的报错', level: 'user' },
-      { text: 'AI 故障诊断：降级链全失败时日志输出可诊断的一手原因（如「Invalid token」「insufficient balance」「model not found」），替代理先前无信息量的「Error while extracting response」', level: 'tech' },
-      { text: '后端：新增共享知识库播种器（KnowledgeSeedInitializer），启动时把预置知识以 shared=true 写入向量库，受向量库容量上限保护，失败不阻断启动', level: 'tech' },
-      { text: '后端：新增 app.rag.seed-enabled 开关（默认 true），可关闭启动播种', level: 'tech' },
-      { text: '前端：更新弹窗按内容分级展示，技术类条目（架构/依赖/测试/内部实现）不再打扰普通用户', level: 'tech' },
-      { text: '测试：新增共享知识库播种 6 例、AI 失败诊断 5 例回归用例，后端 620 → 631 例全绿', level: 'tech' },
-      { text: '验证：真实 Edge（153.0.4234.32）真机复测登录/会话/多设备/AI 全链路', level: 'tech' },
     ]
   },
   {
@@ -1359,12 +1182,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       { text: '登录体验：修复长时间闲置后首次打开网站时，后端预热在真实浏览器中完全失效、导致登录白等的问题', level: 'user' },
       { text: '登录体验：修复上条带来的「点登录后要等 2 分钟以上才发出请求」，现在会立即或在服务就绪后马上登录', level: 'user' },
-      { text: '修复：预热探测在跨域下触发浏览器预检被拦截，导致实例已就绪却仍判定为未启动', level: 'tech' },
-      { text: '修复：预热探测改走 URL 时间戳参数实现缓存失效，不再携带任何自定义请求头', level: 'tech' },
-      { text: '修复：探测改用「任何 HTTP 响应即视为实例已唤醒」（含 4xx/5xx），仅网络层错误才判定未就绪', level: 'tech' },
-      { text: '后端：CORS 允许请求头白名单补充 Cache-Control 作为防御性兜底', level: 'tech' },
-      { text: '测试：前端 262 → 263 例全绿', level: 'tech' },
-      { text: '验证：真机复测——修复前 80s 内重试 23 次全失败，修复后仅 1 次探测（184ms）即就绪', level: 'tech' },
     ]
   },
   {
@@ -1377,12 +1194,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '登录体验：等待服务就绪时展示实时进度，不再出现「点了登录没反应」', level: 'user' },
       { text: '登录体验：服务刚启动完成时的临时错误现在可读且会自动重试', level: 'user' },
       { text: '稳定性：AI 服务未配置时不再导致整个网站（含登录）无法打开', level: 'user' },
-      { text: '修复：幂等 GET 请求在冷启动/超时后自动唤醒并重放一次，长闲置后打开页面不再直接报错', level: 'tech' },
-      { text: '修复：非幂等与 AI 请求不再被静默重放，避免网络抖动造成双份 AI 推理与重复入库', level: 'tech' },
-      { text: '修复：Supabase Storage / Redis 配置缺失不再阻断启动，仅对应能力降级并在启动日志告警', level: 'tech' },
-      { text: '修复：Embedding 密钥与降级链密钥不在空白字符清洗清单内，粘贴带入换行会导致该提供方全部 401', level: 'tech' },
-      { text: '新增：Embedding 提供方与向量维度一致性启动体检，误配时打印可操作的告警', level: 'tech' },
-      { text: '测试：后端 616 → 620 例、前端 262 例全绿', level: 'tech' },
     ]
   },
   {
