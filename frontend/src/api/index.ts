@@ -277,15 +277,16 @@ api.interceptors.response.use(
     //   此前两者同等处理：一旦出现带 CORS 头的 403（网关策略调整、同源反向代理、
     //   或后端权限 403 直连同源路径），用户会被静默登出并丢失当前操作上下文。
     if (error.response?.status === 401) {
-      // 登录页不跳转（避免循环），其他页面清除 auth 并跳登录
-      // v1.66.18：同样带 `expired=1`，让「为什么回到登录页」永远有解释（见 sessionExpiry.ts）。
-      // 这条兜底覆盖「本地 token 看着合法、服务端已拒绝」的情形（异地登出 / 密钥轮换 / 账号禁用），
-      // 也是本版本修复「回到页面后所有功能都用不了」的最后一道网。
+      const hadToken = !!localStorage.getItem('token')
       if (window.location.pathname !== '/login') {
-        clearAuth()
-        window.location.href = buildSessionExpiredLoginUrl(currentRelativeUrl())
+        if (hadToken) {
+          clearAuth()
+          window.location.href = buildSessionExpiredLoginUrl(currentRelativeUrl())
+        } else if (!window.location.pathname.startsWith('/jobs')) {
+          window.location.href = `/login?redirect=${encodeURIComponent(currentRelativeUrl())}`
+        }
       }
-      finishAiTask(aiTaskId, false, '登录已过期')
+      finishAiTask(aiTaskId, false, hadToken ? '登录已过期' : '请先登录')
       return Promise.reject(error)
     }
 
