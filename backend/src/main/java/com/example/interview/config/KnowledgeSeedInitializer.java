@@ -287,7 +287,7 @@ public class KnowledgeSeedInitializer implements ApplicationRunner {
             doSeed();
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
-                    ragSearchService.search("Java", 1);
+                    ragSearchService.search("Java", 1, null);
                 } catch (Exception ignored) {
                 }
             });
