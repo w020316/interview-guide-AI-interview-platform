@@ -85,9 +85,20 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.90.4'
+export const CURRENT_VERSION = '1.91.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.91.0',
+    date: '2026-12-02',
+    title: '版本 1.91.0 · 登录找回密码与体验细节优化',
+    items: [
+      { text: '登录页新增「忘记密码？」入口，可通过用户名与注册邮箱核验重置密码', level: 'user' },
+      { text: '停留在当前结果页时不再弹出任务完成浮窗，避免遮挡核心内容', level: 'user' },
+      { text: '作答评分遇到服务短暂繁忙时自动重试一次并保留作答内容', level: 'user' },
+      { text: '优化全站次要文字对比度与最小字阶，阅读更清晰', level: 'user' },
+    ],
+  },
   {
     version: '1.90.4',
     date: '2026-11-15',
