@@ -118,7 +118,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 // 系统信息公开（轻量探活；深度体检在 /api/health/detail，走 anyRequest 认证）
                 .requestMatchers("/api/info", "/api/health").permitAll()
-                // 招聘广场只读浏览公开
+                // 招聘广场只读浏览公开（个人收藏列表仍需认证）
+                .requestMatchers("/api/jobs/favorite", "/api/jobs/favorite/**").authenticated()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
                 // Swagger UI & OpenAPI 公开
                 .requestMatchers(

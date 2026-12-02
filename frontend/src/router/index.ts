@@ -52,6 +52,11 @@ router.beforeEach((to) => {
     return { path: '/' }
   }
   if (to.meta.requiresAuth && !isLoggedIn()) {
+    const hadToken = !!localStorage.getItem('token')
+    if (hadToken) {
+      localStorage.removeItem('token')
+      return { path: '/login', query: { expired: '1', redirect: to.fullPath } }
+    }
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   // v1.31.4：管理后台仅 ROLE_ADMIN 可访问
