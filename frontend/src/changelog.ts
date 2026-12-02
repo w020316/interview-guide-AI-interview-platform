@@ -85,9 +85,19 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.91.1'
+export const CURRENT_VERSION = '1.91.2'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.91.2',
+    date: '2026-12-02',
+    title: '版本 1.91.2 · 招聘广场免登录浏览与性能优化',
+    items: [
+      { text: '招聘广场支持免登录直接浏览岗位列表与详情，访客不再被误提示登录过期', level: 'user' },
+      { text: '优化知识库首次检索速度，启动时自动预热向量检索模型', level: 'user' },
+      { text: '优化组件库按需加载，大幅减小首屏资源体积', level: 'user' },
+    ],
+  },
   {
     version: '1.91.1',
     date: '2026-12-02',
