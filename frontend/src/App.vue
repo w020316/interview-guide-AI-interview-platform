@@ -74,10 +74,9 @@
               >{{ taskBadgeCount }}</span>
             </router-link>
 
-            <span v-if="authState.token" class="nav-divider" aria-hidden="true" />
+            <span class="nav-divider" aria-hidden="true" />
 
             <div
-              v-if="authState.token"
               class="nav-dropdown"
               @mouseenter="onEnter('tools')"
               @mouseleave="onLeave"

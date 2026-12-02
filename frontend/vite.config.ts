@@ -75,10 +75,6 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       sourcemap: false,
       chunkSizeWarningLimit: 1000,
-      modulePreload: {
-        resolveDependencies: (_filename, deps) =>
-          deps.filter((dep) => !dep.includes('element-plus')),
-      },
       rollupOptions: {
         output: {
           // v1.32.0：vite 8 / rolldown 仅支持函数式 manualChunks（对象形式已废弃）

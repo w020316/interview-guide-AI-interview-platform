@@ -143,7 +143,7 @@
               <input type="checkbox" v-model="rememberMe" />
               <span>记住用户名</span>
             </label>
-            <button type="button" class="link-btn" @click="activeTab = 'forgot'">忘记密码？</button>
+            <button type="button" class="link-btn" @click="ElMessage.info('当前暂未开通自助找回密码，请联系管理员重置密码')">忘记密码？</button>
           </div>
           <!-- 冷启动提示：由共享唤醒器状态驱动，展示实时进度 -->
           <div v-if="coldStartHint" class="cold-start-hint" role="status" aria-live="polite">
