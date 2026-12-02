@@ -1204,15 +1204,28 @@ async function submitAnswer() {
     //    M3：纯文本评分优先走异步任务中心；带附图必须走同步——异步队列等待会让
     //    服务端 10 分钟短时效签名 URL 过期，AI 抓不到图（见后端 InterviewTaskController）
     const evalBody = buildEvaluateBody(answered, answeredText, answeredImageUrl)
-    const data = answeredImageUrl
-      ? (await api.post('/api/interview/evaluate', evalBody) as unknown as string)
-      : await runServerTask({
-          createPath: '/api/tasks/interview/evaluate',
-          body: evalBody,
-          label: '作答评分',
-          route: '/interview',
-          fallback: () => api.post('/api/interview/evaluate', evalBody) as unknown as Promise<string>,
-        })
+    const execEval = () =>
+      answeredImageUrl
+        ? (api.post('/api/interview/evaluate', evalBody) as unknown as Promise<string>)
+        : runServerTask({
+            createPath: '/api/tasks/interview/evaluate',
+            body: evalBody,
+            label: '作答评分',
+            route: '/interview',
+            fallback: () => api.post('/api/interview/evaluate', evalBody) as unknown as Promise<string>,
+          })
+
+    let data: string
+    try {
+      data = await execEval()
+    } catch (firstErr: unknown) {
+      const status = (firstErr as { response?: { status?: number } })?.response?.status
+      const msg = getErrMessage(firstErr, '')
+      const is503 = status === 503 || msg.includes('503') || msg.includes('暂时不可用')
+      if (!is503) throw firstErr
+      await new Promise((r) => setTimeout(r, 1500))
+      data = await execEval()
+    }
     evalResult.value = safeParse<EvalResult>(data, {})
 
     // 维度明细（第三批 A）：以原始对象承载，**不在此处 `?? 0` 兜底**——
@@ -1266,7 +1279,13 @@ async function submitAnswer() {
     // 不再让顶部「AI 服务暂时不可用」与右下「作答评分失败」两条 Toast 重复出现。
     // 答案与附图保留在输入框里，重试直接复用，无需重新录入。
     evalFailed.value = true
-    evalFailMsg.value = getErrMessage(e, '评分失败')
+    const status = (e as { response?: { status?: number } })?.response?.status
+    const rawMsg = getErrMessage(e, '评分失败')
+    if (status === 503 || rawMsg.includes('503') || rawMsg.includes('暂时不可用')) {
+      evalFailMsg.value = 'AI 评估服务暂时繁忙（503），您的作答内容已保留，请稍后点击「重试评估」'
+    } else {
+      evalFailMsg.value = rawMsg
+    }
   } finally {
     stopEvalTimer()
     evalLoading.value = false
