@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { isLoggedIn, isAdmin } from '../auth'
+import { isLoggedIn, isAdmin, consumeBootExpired } from '../auth'
 
 const routes = [
   { path: '/',          component: () => import('../views/HomeView.vue'),      meta: { requiresAuth: false } },
@@ -47,7 +47,7 @@ const router = createRouter({
 
 // 路由守卫：未登录或 token 格式非法时跳转到 /login，并记录 redirect 参数
 router.beforeEach((to) => {
-  const hadToken = !!localStorage.getItem('token')
+  const hadToken = !!localStorage.getItem('token') || consumeBootExpired()
   // I6：已登录用户访问 /login 直接回首页，避免"已登录仍显示登录表单"的双状态
   if ((to.path === '/login' || to.path === '/register') && isLoggedIn()) {
     return { path: '/' }

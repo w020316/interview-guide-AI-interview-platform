@@ -50,10 +50,18 @@ function loadUsername(): string {
 }
 
 // 启动时清理被污染或已过期的 token
+let _bootExpired = false
 const _startupToken = safeGetItem('token') || ''
 if (_startupToken && !isTokenValid(_startupToken)) {
+  _bootExpired = true
   safeRemoveItem('token')
   safeRemoveItem('username')
+}
+
+export function consumeBootExpired(): boolean {
+  if (!_bootExpired) return false
+  _bootExpired = false
+  return true
 }
 
 export const authState = reactive({
