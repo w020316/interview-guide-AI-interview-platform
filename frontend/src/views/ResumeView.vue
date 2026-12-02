@@ -2139,7 +2139,7 @@ function formatDate() {
   background: transparent;
   border: none;
   color: var(--c-accent);
-  font-size: 11px;
+  font-size: 12px;
   width: auto;
   height: auto;
   top: 7px;

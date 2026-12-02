@@ -737,7 +737,7 @@ function logout() {
   background: var(--brand-primary);
   color: var(--c-on-primary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -1271,7 +1271,7 @@ function logout() {
   margin: -4px 0 -4px 8px;
   padding: 2px 10px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--brand-primary);
   background: var(--brand-primary-light);
@@ -1308,7 +1308,7 @@ function logout() {
   margin: -4px 0 -4px 8px;
   padding: 2px 10px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-warning);
   background: var(--c-bg-alt);

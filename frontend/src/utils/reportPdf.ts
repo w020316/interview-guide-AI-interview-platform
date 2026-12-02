@@ -156,7 +156,7 @@ export function buildReportHtml(p: ReportExportPayload): string {
   .q-cat { font-size: 12px; color: #374151; background: #f3f4f6; border-radius: 6px; padding: 1px 8px; }
   .q-score { font-size: 12px; font-weight: 600; margin-left: auto; }
   .q-text { font-size: 13px; color: #1f2937; }
-  .foot { margin-top: 28px; font-size: 11px; color: #9ca3af; text-align: center; }
+  .foot { margin-top: 28px; font-size: 12px; color: #9ca3af; text-align: center; }
   @media print { body { padding: 0; } }
 </style>
 </head>

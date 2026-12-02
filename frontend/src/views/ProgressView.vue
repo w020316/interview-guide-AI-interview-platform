@@ -570,7 +570,7 @@ onMounted(loadMain)
 .chart-wrap { width: 100%; }
 .line-chart { width: 100%; height: auto; display: block; }
 .chart-grid { stroke: var(--c-border); stroke-width: 1; stroke-dasharray: 3 4; }
-.chart-tick { font-family: var(--font-mono); font-size: 11px; fill: var(--c-text-tertiary); }
+.chart-tick { font-family: var(--font-mono); font-size: 12px; fill: var(--c-text-tertiary); }
 .chart-x-tick { font-family: var(--font-mono); font-size: 10px; fill: var(--c-text-tertiary); }
 .chart-area { fill: var(--brand-primary-100); opacity: 0.35; }
 .chart-line { fill: none; stroke: var(--brand-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -680,7 +680,7 @@ onMounted(loadMain)
 }
 .ri-toggle-hint {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-quaternary);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-sm);
