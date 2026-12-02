@@ -1,12 +1,10 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router/index'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
+import 'element-plus/es/components/message/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/variables.css'
 import './styles/markdown.css'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { initTheme } from './theme'
 import { prewarmBackend, installWakeRecovery } from './utils/backendWake'
 import { installSessionGuard } from './utils/sessionGuard'
@@ -73,7 +71,7 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 app.use(router)
-app.use(ElementPlus, { locale: zhCn })
+// Element Plus 已通过 unplugin-vue-components / unplugin-auto-import 按需引入
 // 列表增删/排序的自动过渡（MIT，2KB，自带 prefers-reduced-motion 判定）
 app.use(autoAnimatePlugin)
 app.mount('#app')

@@ -1,6 +1,9 @@
 /// <reference types="vitest" />
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => {
@@ -8,6 +11,12 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
+      AutoImport({
+        resolvers: [ElementPlusResolver()],
+      }),
+      Components({
+        resolvers: [ElementPlusResolver()],
+      }),
       // PWA（第三批 D）：三条硬条件——
       //   ① /api/** 必须 NetworkOnly（绝不缓存 API，离线请求直接失败走各页既有「加载失败 + 重试」）；
       //   ② registerType:'prompt'，新版本只提示不静默刷新（绝不打断作答）；
