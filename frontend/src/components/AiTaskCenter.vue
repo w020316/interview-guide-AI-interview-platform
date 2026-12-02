@@ -1,5 +1,5 @@
 <template>
-  <div v-if="running.length || done.length" class="ai-task-center" role="status" aria-live="polite">
+  <div v-if="running.length || visibleDone.length" class="ai-task-center" role="status" aria-live="polite">
     <!-- 进行中：可离开本页，完成后会在这里通知；服务端任务可主动取消 -->
     <div v-for="t in running" :key="t.id" class="ai-task ai-task-running">
       <span class="ai-task-spinner" aria-hidden="true"></span>
@@ -20,9 +20,9 @@
       </button>
     </div>
 
-    <!-- 完成通知 -->
+    <!-- 完成通知：用户已停留在目标结果页时不再弹出「去看看」浮窗，避免遮挡结果卡片 -->
     <div
-      v-for="t in done"
+      v-for="t in visibleDone"
       :key="t.id"
       class="ai-task ai-task-done"
       :class="t.ok ? 'is-ok' : 'is-fail'"
@@ -44,8 +44,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { AiTask } from '../utils/aiTasks'
 import { dismissAiTask, doneTasks, elapsedSeconds, pruneDoneTasks, runningTasks } from '../utils/aiTasks'
 import { cancelServerTask } from '../utils/serverTask'
@@ -57,9 +57,13 @@ import { cancelServerTask } from '../utils/serverTask'
  * （成功可一键「去看看」跳回结果页）。任务来源由 api 拦截器统一登记（见 utils/aiTasks.ts），
  * 各视图零改动。无任务时整块不渲染。
  */
+const route = useRoute()
 const router = useRouter()
 const running = runningTasks
 const done = doneTasks
+const visibleDone = computed(() =>
+  done.value.filter((t) => !(t.ok && t.route && route.path === t.route))
+)
 
 /** 每秒推进一次：刷新秒数 + 清理超期通知 */
 const tick = ref(Date.now())
