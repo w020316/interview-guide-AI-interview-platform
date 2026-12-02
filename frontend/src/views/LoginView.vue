@@ -282,7 +282,7 @@ import { validatePassword } from '../utils/passwordPolicy'
 
 const router = useRouter()
 const route = useRoute()
-const activeTab = ref<'login' | 'register' | 'forgot'>('login')
+const activeTab = ref<'login' | 'register' | 'forgot'>(route.path === '/register' ? 'register' : 'login')
 const loading = ref(false)
 const loginForm = ref({ username: '', password: '' })
 const regForm = ref({ username: '', password: '', email: '' })

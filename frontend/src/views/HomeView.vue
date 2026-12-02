@@ -12,7 +12,7 @@
     />
 
     <!-- Hero 区：左文右卡，不对称编辑式构图；ambient-glow 给平面背景一层极轻的径向光 -->
-    <section class="hero ambient-glow">
+    <section v-if="!loggedIn" class="hero ambient-glow">
       <div class="hero-grid">
         <div class="hero-copy">
           <div class="hero-badge fade-in-up">

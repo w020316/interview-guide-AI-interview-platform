@@ -178,7 +178,6 @@ export function ensureAwake(budgetMs: number = wakeConfig.budgetMs): Promise<boo
   const now = Date.now()
 
   if (inflight) {
-    deadlineAt = Math.max(deadlineAt, now + budgetMs)
     return inflight
   }
 

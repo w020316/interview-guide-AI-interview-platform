@@ -5,6 +5,7 @@ import { isLoggedIn, isAdmin } from '../auth'
 const routes = [
   { path: '/',          component: () => import('../views/HomeView.vue'),      meta: { requiresAuth: false } },
   { path: '/login',     component: () => import('../views/LoginView.vue'),     meta: { requiresAuth: false } },
+  { path: '/register',  component: () => import('../views/LoginView.vue'),     meta: { requiresAuth: false } },
   { path: '/resume',    component: () => import('../views/ResumeView.vue'),    meta: { requiresAuth: true  } },
   { path: '/resume/history', component: () => import('../views/ResumeHistoryView.vue'), meta: { requiresAuth: true } },
   // v1.67.0：简历工作台（模板库 + 结构化编辑器 + 打印导出）
@@ -47,7 +48,7 @@ const router = createRouter({
 // 路由守卫：未登录或 token 格式非法时跳转到 /login，并记录 redirect 参数
 router.beforeEach((to) => {
   // I6：已登录用户访问 /login 直接回首页，避免"已登录仍显示登录表单"的双状态
-  if (to.path === '/login' && isLoggedIn()) {
+  if ((to.path === '/login' || to.path === '/register') && isLoggedIn()) {
     return { path: '/' }
   }
   if (to.meta.requiresAuth && !isLoggedIn()) {

@@ -297,9 +297,7 @@
       <main class="main-content">
         <RouteErrorBoundary>
           <router-view v-slot="{ Component }">
-            <transition name="page" mode="out-in">
-              <component :is="Component" />
-            </transition>
+            <component :is="Component" />
           </router-view>
         </RouteErrorBoundary>
       </main>
