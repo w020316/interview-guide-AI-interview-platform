@@ -490,6 +490,47 @@ public class AuthController {
     }
 
     /**
+     * 忘记密码重置（登录页未登录态使用：通过用户名 + 注册绑定邮箱核验身份）
+     * Body: {"username":"alice","email":"a@b.com","newPassword":"..."}
+     */
+    @Operation(summary = "忘记密码重置")
+    @PostMapping("/reset-password")
+    public Result<Void> resetPassword(@RequestBody Map<String, String> req) {
+        String username = req.get("username");
+        String email = req.get("email");
+        String newPassword = req.get("newPassword");
+
+        if (username == null || username.isBlank() || email == null || email.isBlank()
+                || newPassword == null || newPassword.isBlank()) {
+            return Result.error(400, "请填写用户名、绑定邮箱和新密码");
+        }
+        String trimmedUsername = username.trim();
+        String trimmedEmail = email.trim();
+        if (trimmedUsername.length() > 64 || trimmedEmail.length() > 128) {
+            return Result.error(400, "参数长度超出限制");
+        }
+        if (newPassword.length() < 6 || newPassword.length() > 64) {
+            return Result.error(400, "新密码长度需在 6–64 位之间");
+        }
+
+        var user = userRepository.findByUsername(trimmedUsername).orElse(null);
+        if (user == null || user.getEmail() == null || !user.getEmail().equalsIgnoreCase(trimmedEmail)) {
+            return Result.error(400, "用户名或绑定邮箱不正确");
+        }
+        String weakReason = com.example.interview.util.PasswordPolicy.validate(newPassword, user.getUsername());
+        if (weakReason != null) {
+            return Result.error(400, weakReason);
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.saveAndFlush(user);
+        bumpTokenVersion(user.getId(), "重置密码");
+
+        log.info("用户 {} 通过邮箱核验重置密码成功，全部已签发 token 已失效（token_version+1）", user.getUsername());
+        return Result.success(null);
+    }
+
+    /**
      * 当前登录用户信息（v1.31.4 管理后台：前端据此展示管理员入口）
      * 返回 id / username / role（ROLE_ADMIN|ROLE_USER）/ banned
      */

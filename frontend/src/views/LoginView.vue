@@ -66,8 +66,8 @@
             </span>
             <span class="brand-text">AI 面试助手</span>
           </div>
-          <h2>{{ activeTab === 'login' ? '欢迎回来' : '创建账号' }}</h2>
-          <p>{{ activeTab === 'login' ? '登录后继续你的面试准备' : '注册后即可开始使用' }}</p>
+          <h2>{{ activeTab === 'login' ? '欢迎回来' : activeTab === 'register' ? '创建账号' : '找回密码' }}</h2>
+          <p>{{ activeTab === 'login' ? '登录后继续你的面试准备' : activeTab === 'register' ? '注册后即可开始使用' : '通过注册邮箱核验身份并重置密码' }}</p>
         </div>
 
         <div class="tab-switch">
@@ -138,11 +138,12 @@
                与卡片底部 auth-foot 的入口、以及顶部导航的「免费注册」构成
                同一意图的三处入口（taste-skill 的 DUPLICATE CTA INTENT 反模式）。
                表单选项行只保留「记住用户名」，注册入口收敛为底部一处。 -->
-          <div class="field-row">
+          <div class="field-row" style="justify-content: space-between; align-items: center;">
             <label class="remember-me">
               <input type="checkbox" v-model="rememberMe" />
               <span>记住用户名</span>
             </label>
+            <button type="button" class="link-btn" @click="activeTab = 'forgot'">忘记密码？</button>
           </div>
           <!-- 冷启动提示：由共享唤醒器状态驱动，展示实时进度 -->
           <div v-if="coldStartHint" class="cold-start-hint" role="status" aria-live="polite">
@@ -226,6 +227,37 @@
           </button>
         </form>
 
+        <form v-if="activeTab === 'forgot'" @submit.prevent="handleForgotReset" class="auth-form">
+          <div class="field">
+            <label>用户名</label>
+            <div class="input-wrap">
+              <input v-model="forgotForm.username" type="text" placeholder="请输入需要找回的用户名" autocomplete="username" />
+            </div>
+          </div>
+          <div class="field">
+            <label>注册邮箱</label>
+            <div class="input-wrap">
+              <input v-model="forgotForm.email" type="email" placeholder="请输入注册时绑定的邮箱" autocomplete="email" />
+            </div>
+          </div>
+          <div class="field">
+            <label>新密码（6–64 位）</label>
+            <div class="input-wrap">
+              <input v-model="forgotForm.newPassword" type="password" placeholder="请输入新密码" autocomplete="new-password" />
+            </div>
+          </div>
+          <div class="field">
+            <label>确认新密码</label>
+            <div class="input-wrap">
+              <input v-model="forgotForm.confirmPassword" type="password" placeholder="请再次输入新密码" autocomplete="new-password" />
+            </div>
+          </div>
+          <button type="submit" class="btn-submit" :disabled="loading">
+            <span v-if="loading" class="spinner"></span>
+            {{ loading ? '提交中...' : '重置密码' }}
+          </button>
+        </form>
+
         <p class="auth-foot">
           {{ activeTab === 'login' ? '还没有账号？' : '已有账号？' }}
           <button class="link-btn" @click="activeTab = activeTab === 'login' ? 'register' : 'login'">
@@ -250,10 +282,11 @@ import { validatePassword } from '../utils/passwordPolicy'
 
 const router = useRouter()
 const route = useRoute()
-const activeTab = ref('login')
+const activeTab = ref<'login' | 'register' | 'forgot'>('login')
 const loading = ref(false)
 const loginForm = ref({ username: '', password: '' })
 const regForm = ref({ username: '', password: '', email: '' })
+const forgotForm = ref({ username: '', email: '', newPassword: '', confirmPassword: '' })
 
 /**
  * 会话过期提示（v1.66.18）：由 utils/sessionGuard 跳转时带 `?expired=1`。
@@ -411,6 +444,43 @@ async function handleLogin() {
       ElMessage.error(msg)
     }
   } finally { loading.value = false }
+}
+
+async function handleForgotReset() {
+  lastError.value = ''
+  const { username, email, newPassword, confirmPassword } = forgotForm.value
+  if (!username.trim() || !email.trim() || !newPassword) {
+    lastError.value = '请填写用户名、注册邮箱和新密码'
+    return
+  }
+  if (newPassword !== confirmPassword) {
+    lastError.value = '两次输入的新密码不一致'
+    return
+  }
+  const weakReason = validatePassword(newPassword, username.trim())
+  if (weakReason) {
+    lastError.value = weakReason
+    return
+  }
+  loading.value = true
+  try {
+    await api.post('/api/auth/reset-password', {
+      username: username.trim(),
+      email: email.trim(),
+      newPassword,
+    })
+    ElMessage.success('密码重置成功，请使用新密码登录')
+    loginForm.value.username = username.trim()
+    loginForm.value.password = ''
+    forgotForm.value = { username: '', email: '', newPassword: '', confirmPassword: '' }
+    activeTab.value = 'login'
+  } catch (e: unknown) {
+    const msg = getErrMessage(e, '重置密码失败')
+    lastError.value = msg
+    ElMessage.error(msg)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function handleRegister() {
