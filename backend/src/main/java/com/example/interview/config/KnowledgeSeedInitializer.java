@@ -285,6 +285,12 @@ public class KnowledgeSeedInitializer implements ApplicationRunner {
         }
         try {
             doSeed();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    ragSearchService.search("Java", 1);
+                } catch (Exception ignored) {
+                }
+            });
         } catch (Exception e) {
             // 播种失败不阻断启动：embedding 未配置时知识库为空，但登录/面试等核心功能不受影响
             log.warn("共享知识库播种失败（将按退避重试，请检查 Embedding 配置）：{}", e.getMessage());
