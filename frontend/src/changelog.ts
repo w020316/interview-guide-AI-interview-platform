@@ -85,9 +85,20 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.91.0'
+export const CURRENT_VERSION = '1.91.1'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.91.1',
+    date: '2026-12-02',
+    title: '版本 1.91.1 · 安全性加固与首屏/深色模式修复',
+    items: [
+      { text: '修复深色模式与页面切换时的内容渲染空白问题，确保全站内容稳定可见', level: 'user' },
+      { text: '优化首屏资源加载，移除非必要的组件库预加载以提升首屏打开速度', level: 'user' },
+      { text: '支持直接访问 /register 进入注册页，已登录用户首页直达工作台', level: 'user' },
+      { text: '安全加固：暂时关闭未验证邮件的自助重置密码入口，如需重置请联系管理员', level: 'user' },
+    ],
+  },
   {
     version: '1.91.0',
     date: '2026-12-02',
