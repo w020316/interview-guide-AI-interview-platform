@@ -49,7 +49,8 @@ class AiKeySanitizerPostProcessorTest {
     void postProcess_cleansChainAndEmbeddingKeys() {
         Map<String, Object> dirty = new HashMap<>();
         dirty.put("AI_API_KEY", "sk-agnes\n");
-        dirty.put("AI_BAI_API_KEY", " sk-bai \r\n");
+        dirty.put("AI_NVIDIA_API_KEY", " nvapi-test \r\n");
+        dirty.put("AI_ZHIPU_API_KEY", "zhipu-test\n");
         dirty.put("AI_EMBEDDING_API_KEY", "sk-silicon\r");
         dirty.put("AI_EMBEDDING_BASE_URL", "https://api.siliconflow.cn/v1\n");
         dirty.put("spring.ai.openai.api-key", "sk-openai\n");
@@ -58,7 +59,8 @@ class AiKeySanitizerPostProcessorTest {
         run(env);
 
         assertThat(env.getProperty("AI_API_KEY")).isEqualTo("sk-agnes");
-        assertThat(env.getProperty("AI_BAI_API_KEY")).isEqualTo("sk-bai");
+        assertThat(env.getProperty("AI_NVIDIA_API_KEY")).isEqualTo("nvapi-test");
+        assertThat(env.getProperty("AI_ZHIPU_API_KEY")).isEqualTo("zhipu-test");
         assertThat(env.getProperty("AI_EMBEDDING_API_KEY")).isEqualTo("sk-silicon");
         assertThat(env.getProperty("AI_EMBEDDING_BASE_URL")).isEqualTo("https://api.siliconflow.cn/v1");
         assertThat(env.getProperty("spring.ai.openai.api-key")).isEqualTo("sk-openai");

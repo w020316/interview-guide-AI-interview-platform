@@ -34,7 +34,7 @@ spring:
       base-url: ${AI_BASE_URL:https://apihub.agnes-ai.com}
       chat:
         options:
-          model: ${AI_CHAT_MODEL:agnes-2.5-flash}
+          model: ${AI_CHAT_MODEL:agnes-3.0-flash}
           temperature: 0.7
       embedding:
         options:
@@ -89,9 +89,9 @@ app:
     # 清理时间（M4）：每日 03:00。成功/取消保留 7 天、失败 30 天（周期见 AiTaskService）
     cleanup-cron: ${APP_TASK_CENTER_CLEANUP_CRON:0 0 3 * * *}
   # 聊天模型降级链（Embedding 另走 app.ai.embedding / spring.ai.openai.*）
-  #   1. Agnes AI agnes-2.5-flash   主力，质量与稳定性双料第一（见下方 2026-09-20 横向评测）
-  #   2. 智谱 glm-4.7-flash         跨厂商兜底，200K 上下文
-  #   3. 智谱 glm-4-flash-250414    末位保险，实测最稳（并发 3/3 通过；原 glm-4-flash 已下线）
+  #   1. Agnes AI agnes-3.0-flash          主力（2026-12-03 实测 6/6、2.2~4.0s、直出 JSON）
+  #   2. NVIDIA nvidia/nemotron-3.5-bolt-e4b 跨厂商兜底（实测 3/3、2.8~4.8s）
+  #   3. 智谱 glm-4-flash-250414           末位保险（实测 3/3、3.9~6.5s）
   # api-key 为空的提供方自动跳过；任一节点返回空正文也会被判不可用并继续降级。
   #
   # ⚠️ 2026-09-26（第三轮 P1-02）修正两处长期误导：
@@ -183,87 +183,50 @@ app:
       # ══════════════════════════════════════════════════════════════════
       # 降级链（按顺序尝试，命中即返回）
       #
-      # 2026-09-20 选型原则修正：**免费模型中选质量最好的，而非最快的**。
-      # 依据：3 平台 × 多模型 × 2 个真实任务（岗位分析 / 简历评估）× 3 次取中位数
-      #       的横向评测（脚本 D:\xm\model_verdict.py，结果 model_verdict.json）。
+      # 2026-12-03 实测复核（脚本直连各厂商 /chat/completions，真实业务 JSON 任务）：
+      #   节点模型                          成功率   延迟          结论
+      #   agnes-3.0-flash                   6/6      2.2~4.0s      主力（直出 JSON、无 reasoning）
+      #   nvidia/nemotron-3.5-bolt-e4b      3/3      2.8~4.8s      跨厂商兜底
+      #   glm-4-flash-250414                3/3      3.9~6.5s      末位保险
       #
-      # ── 评测结果（质量总分 = 岗位分析分 + 简历评估分）─────────────────
-      #   模型                 总分   岗位分析      简历评估      稳定性   结论
-      #   agnes-2.5-flash      168   q96 /  5.6s  q72 /  9.3s   6/6     ★ 主力
-      #   glm-4.5-flash        161   q99 / 13.1s  q62 / 49.2s   6/6     ★ 兜底
-      #   agnes-3.0-flash      158   q96 /  4.3s  q62 /  7.6s   6/6
-      #   glm-4-flash-250414   155   q96 / 14.2s  q59 / 14.2s   6/6
-      #   glm-4-flash          154   q96 / 17.5s  q58 / 18.6s   6/6     ○ 末位保险
-      #   agnes-2.0-flash      101   q101/  5.3s  ✗ 失败        1/6     ✗ 免费档已限流
-      #
-      # ── 关键结论 ────────────────────────────────────────────────────
-      # 1. agnes-2.5-flash 质量与稳定性双料第一（简历评估 q72，比智谱最好的
-      #    q62 高 16%），且响应快 → 定为**主力**。
-      # 2. glm-4.5-flash 岗位分析质量最高（q99）但简历评估慢（49.2s）、
-      #    官方标注即将下线 → 作**跨厂商兜底**，不做主力。
-      # 3. agnes-2.0-flash 虽最快且岗位分析 q101，但触发
-      #    "You've reached the API rate limit for free users" → **必须剔除**，
-      #    放进链里只会让每次调用白撞一次墙。
-      # 4. 硅基流动全部模型（含 embedding）当前 402 余额不足 → 不可用，未入链。
-      # 4. 硅基流动全部模型（含 embedding）当前 402 余额不足 → 不可用，未入链。
-      # 5. glm-4.7-flash（200K 上下文最强）—— **2026-09-26 修正**：此前因
-      #    「429 访问量过大 + 需 thinking:disabled 才不返回空内容」被排除在链外；
-      #    现已在链内**并显式关闭思考模式**（thinking-disabled: true，实测 4.25s/空内容
-      #    → 1.38s/正常内容）。注意它并发能力仍弱（并发 3 只有 1 个成功、其余 429/1305），
-      #    因此放在兜底位置而非主力，且后面保留 glm-4-flash 作为可靠末端。
-      #
-      # ── 链路设计（质量递减，跨厂商容灾）──────────────────────────────
-      #   1) Agnes agnes-2.5-flash   质量最优，日常主力
-      #   2) NVIDIA gpt-oss-20b      跨厂商兜底（40 RPM、并发 3/3）
-      #   3) 智谱 glm-4.7-flash      次兜底，200K 上下文（已关思考）
-      #   4) 智谱 glm-4-flash        末位保险，实测并发 3/3 通过、1.76s
-      #
-      # ⚠️ 2026-10-03（第六轮 P1-05）顺位校正：NVIDIA 提到 glm-4.7-flash **之前**。
-      #   实测：NVIDIA openai/gpt-oss-20b 40 RPM、并发 3/3；智谱 glm-4.7-flash
-      #   并发 0/3（全部 1305 平台过载）+ 单发曾 71.12s 长尾。
-      #   主模型故障时 glm-4.7 大概率**再失败一次并拖慢降级**，故只适合更后位。
-      #   仅调顺序，未改动任何密钥/URL/模型名与 thinking-disabled 配置。
+      # ── 本轮剔除的失效/不稳定模型 ─────────────────────────────────────
+      #   · NVIDIA openai/gpt-oss-20b：**2026-11-18 已 EOL**，请求返回
+      #     HTTP 410 "model has reached its end of life and is no longer available"
+      #     —— 原兜底节点已完全失效，主模型故障时白丢一次机会。
+      #   · 智谱 glm-4.7-flash：3 次仅 1 次成功，其余 1305「该模型当前访问量过大」，
+      #     放在链中只会拖慢降级。
+      #   · Agnes agnes-2.5-pro / agnes-3.0-pro：403 insufficient_user_quota（免费档不可用）。
+      #   · 智谱 glm-4.5-flash（1305 不稳）、glm-5.3-flash / glm-5.4（始终思考，
+      #     当前账号 1113 余额不足）均不入链。
       #
       # api-key 为空的节点自动跳过；任一节点返回空正文也会被判不可用并继续降级。
       # ══════════════════════════════════════════════════════════════════
       - name: agnes-primary
         base-url: ${AI_BASE_URL:https://apihub.agnes-ai.com}
         api-key: ${AI_API_KEY:}
-        model: ${AI_CHAT_MODEL:agnes-2.5-flash}
+        model: ${AI_CHAT_MODEL:agnes-3.0-flash}
         temperature: ${AI_TEMPERATURE:0.7}
         # v1.48.0：Agnes 免费档实测 20 RPM，留余量设 15（第六轮 P1）
         rpm: ${AI_AGNES_RPM:15}
-      # ── NVIDIA build.nvidia.com（v1.46.0，第三家厂商）────────────────────
-      # 2026-10-01 实测（该 Key 下 81 个模型可选）：主力候选里只有 gpt-oss-20b 稳定可用，
-      # 其余要么超时要么极慢（glm-5.3-flash 85s、kimi-k3 180s、gemma-4-31b 超时、
-      # kimi-k2.6 404 无权限）。
-      # 为什么放这里：**并发 3/3 成功**（对照智谱 glm-4.7-flash 并发 0/3、全 1305 平台过载），
-      # 社区实测 RPM ≈40（对照 Agnes 免费档 10）→ 作为跨厂商兜底比智谱那档更可靠。
-      # 代价是慢（≈5.9s，比 Agnes 的 1.4s 慢 4 倍），所以排在主力之后。
-      # ⚠️ gpt-oss-20b 是**推理模型**：显式设小 max_tokens 会返回空正文（本链路不设 max_tokens，
-      #    走模型默认值，因此安全）；也**不要**给它加 thinking-disabled——该字段是智谱专有的。
+      # ── NVIDIA build.nvidia.com（跨厂商兜底）────────────────────────────
+      # 2026-12-03 复核：原 openai/gpt-oss-20b 已于 2026-11-18 EOL（HTTP 410），
+      # 现改用仍可用且最稳的 nvidia/nemotron-3.5-bolt-e4b（3/3、2.8~4.8s、JSON 正常）。
+      # 同批实测淘汰：google/gemma-3-12b-it（404 账号无权限）、
+      # minimaxai/minimax-m3.1-flash（偶发连接失败、21s）、
+      # stepfun-ai/step-5-preview（30s+）、z-ai/glm-5.3-flash（12~24s，仅作备选）。
       # ⚠️ api-key 需在部署侧注入（AI_NVIDIA_API_KEY）；为空时本节点自动跳过，不影响链路。
       - name: nvidia-fallback
         base-url: ${AI_NVIDIA_BASE_URL:https://integrate.api.nvidia.com/v1}
         api-key: ${AI_NVIDIA_API_KEY:}
-        model: ${AI_NVIDIA_MODEL:openai/gpt-oss-20b}
+        model: ${AI_NVIDIA_MODEL:nvidia/nemotron-3.5-bolt-e4b}
         temperature: ${AI_TEMPERATURE:0.7}
-        # v1.48.0：NVIDIA 实测约 40 RPM，留余量设 30（第六轮 P1）
+        # NVIDIA 实测约 40 RPM，留余量设 30
         rpm: ${AI_NVIDIA_RPM:30}
-      - name: zhipu-quality
-        base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
-        api-key: ${AI_ZHIPU_API_KEY:}
-        model: ${AI_ZHIPU_CHAT_MODEL:glm-4.7-flash}
-        temperature: ${AI_TEMPERATURE:0.7}
-        # 智谱限流以并发为核心，默认不设 RPM 上限（0 = 不限）；如需可经 AI_ZHIPU_RPM 开启。
-        # 两个智谱节点同 base-url，共用一个桶。
-        rpm: ${AI_ZHIPU_RPM:0}
-        # 智谱默认开思考模式 → content 为空 → 兜底节点被静默跳过（P1-02）
-        thinking-disabled: true
       # ⚠️ E-08（2026-10-30 阶段四实测）：末位模型原为 `glm-4-flash`，该模型已下线，
       #    实际返回 400 `1211 模型不存在` —— 等于最后一层兜底根本不存在，故障时白丢一次机会。
-      #    改用仍在售的 `glm-4-flash-250414`（2026-09-20 横评中实测 155 分 / 6-6 稳定）。
+      #    改用仍在售的 `glm-4-flash-250414`（2026-12-03 复测 3/3、3.9~6.5s）。
       #    换模型时如再遇 1211，说明该模型已下线，需同步更新此处与文档，不要只改环境变量。
+      #    注：glm-4.7-flash 已因 1305 过载（3 次仅 1 次成功）移出降级链。
       - name: zhipu-lastresort
         base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
         api-key: ${AI_ZHIPU_API_KEY:}

@@ -37,10 +37,10 @@ import java.util.Map;
 /**
  * Spring AI ChatClient 配置
  *
- * v1.22.0：聊天模型切换为多厂商降级链（app.ai.chain）：
- * 1. B.AI · GLM-5.3-Flash（主模型，免费额度，0 Credits）
- * 2. B.AI · Qwen3.8-Flash（次模型，免费额度，0 Credits）
- * 3. Agnes AI · agnes-2.5-flash（兜底，原主模型自动降为末位）
+ * v1.22.0：聊天模型切换为多厂商降级链（app.ai.chain），当前链路：
+ * 1. Agnes AI · agnes-3.0-flash（主力）
+ * 2. NVIDIA · nvidia/nemotron-3.5-bolt-e4b（跨厂商兜底）
+ * 3. 智谱 · glm-4-flash-250414（末位保险）
  *
  * v1.33.0（P1-03）：为每个提供方显式配置 HTTP 超时——此前未定制任何超时，一旦 AI 网关
  * 建连后挂起，同步调用永久阻塞，AiConcurrencyGuard 的 5 个许可被无限期占住。
@@ -150,7 +150,7 @@ public class AiConfig {
 
     /**
      * 多厂商降级链 ChatModel（主 Bean）
-     * - api-key 为空的提供方自动跳过（如未配置 AI_BAI_API_KEY 时落到 Agnes）
+     * - api-key 为空的提供方自动跳过（如未配置 AI_NVIDIA_API_KEY 时跳过该兜底节点）
      * - 标记 @Primary 避免与 spring.ai 自动装配的 OpenAiChatModel（Agnes，Embedding 用）注入歧义
      */
     @Bean
@@ -165,7 +165,7 @@ public class AiConfig {
             @Value("${app.ai.rate-limit.max-retries:2}") int rateLimitMaxRetries,
             @Value("${spring.ai.openai.base-url:https://apihub.agnes-ai.com}") String springAiBaseUrl,
             @Value("${spring.ai.openai.api-key:sk-placeholder}") String springAiApiKey,
-            @Value("${spring.ai.openai.chat.options.model:agnes-2.5-flash}") String springAiModel,
+            @Value("${spring.ai.openai.chat.options.model:agnes-3.0-flash}") String springAiModel,
             com.example.interview.service.UserAiKeyService userAiKeyService) {
         // 同步调用：连接 10s + 读超时兜底，保证闸门许可有限时间内释放。
         // P0-04：传输层换 JDK HttpClient，上游 401 时响应体不再被 HttpRetryException 吞掉。
@@ -257,7 +257,7 @@ public class AiConfig {
             delegates.add(buildSpringAiFallbackModel(
                     restClientBuilder, webClientBuilder, springAiBaseUrl, springAiApiKey, springAiModel));
             names.add("spring-ai-openai/" + (springAiModel == null || springAiModel.isBlank()
-                    ? "agnes-2.5-flash" : springAiModel.trim()));
+                    ? "agnes-3.0-flash" : springAiModel.trim()));
             rateLimitKeys.add(normalizeOpenAiBaseUrl(springAiBaseUrl));
         }
         AiRateLimiter rateLimiter = AiRateLimiter.disabled();
@@ -288,7 +288,7 @@ public class AiConfig {
                                                        String baseUrl, String apiKey, String model) {
         String useBaseUrl = normalizeOpenAiBaseUrl(baseUrl);
         String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
-        String useModel = (model == null || model.isBlank()) ? "agnes-2.5-flash" : model.trim();
+        String useModel = (model == null || model.isBlank()) ? "agnes-3.0-flash" : model.trim();
 
         OpenAiApi api = OpenAiApi.builder()
                 .baseUrl(useBaseUrl)

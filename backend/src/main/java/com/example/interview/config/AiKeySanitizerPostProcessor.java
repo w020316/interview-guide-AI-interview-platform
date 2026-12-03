@@ -21,9 +21,9 @@ import java.util.Map;
  *
  * <p>v1.33.1（2026-09-19）扩展：原清单只覆盖 {@code spring.ai.openai.*} 与 Agnes 三个变量，
  * 而 v1.22.0 起聊天模型已切换为 {@code app.ai.chain} 多厂商降级链，其密钥来自
- * {@code AI_BAI_API_KEY} / {@code AI_EMBEDDING_API_KEY} 等——这些在 render.yaml 中均为
+ * {@code AI_NVIDIA_API_KEY} / {@code AI_ZHIPU_API_KEY} 等——这些在 render.yaml 中均为
  * {@code sync: false}（需人工复制粘贴到控制台），恰恰是换行污染的高发场景。
- * 因此把全部 AI 相关变量纳入清理，否则「主模型因密钥带换行而 401 → 静默降级到 Agnes」
+ * 因此把全部 AI 相关变量纳入清理，否则「主模型因密钥带换行而 401 → 静默降级」
  * 会表现为「模型降级链配置了却不生效」，极难排查。</p>
  */
 public class AiKeySanitizerPostProcessor implements EnvironmentPostProcessor {
@@ -33,18 +33,23 @@ public class AiKeySanitizerPostProcessor implements EnvironmentPostProcessor {
             // ── Spring AI 自动装配（Embedding 仍走这里）──
             "spring.ai.openai.api-key",
             "spring.ai.openai.base-url",
-            // ── Agnes AI（兜底聊天模型 + 历史配置项）──
+            // ── Agnes AI（主力聊天模型）──
             "AI_API_KEY",
             "AI_BASE_URL",
             "AI_MODEL",
             "AI_CHAT_MODEL",
             "AI_EMBEDDING_MODEL",
-            // ── B.AI 降级链（v1.22.0 主/次模型）──
-            "AI_BAI_API_KEY",
-            "AI_BAI_BASE_URL",
-            "AI_BAI_CHAT_MODEL",
-            "AI_BAI_CHAT_MODEL_SECONDARY",
-            // ── Embedding 第三方提供方（v1.33.0 可插拔，如硅基流动 bge-m3）──
+            // ── NVIDIA（跨厂商兜底）──
+            "AI_NVIDIA_API_KEY",
+            "AI_NVIDIA_BASE_URL",
+            "AI_NVIDIA_MODEL",
+            // ── 智谱（末位兜底 + 简历图片识别）──
+            "AI_ZHIPU_API_KEY",
+            "AI_ZHIPU_BASE_URL",
+            "AI_ZHIPU_FALLBACK_MODEL",
+            "AI_VISION_BASE_URL",
+            "AI_VISION_MODEL",
+            // ── Embedding 第三方提供方（v1.33.0 可插拔，如自托管 bge-small-zh）──
             "AI_EMBEDDING_BASE_URL",
             "AI_EMBEDDING_API_KEY",
             "AI_EMBEDDING_DIMENSIONS",

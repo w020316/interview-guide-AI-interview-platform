@@ -4,8 +4,10 @@
 #
 # ── 2026-09-20 更新说明 ────────────────────────────────────────────────
 # 本次修正三处已失效配置：
-#   1. AI 降级链：原写 B.AI（glm-5.3-flash）已不可用，改为当前实测链路
-#      Agnes agnes-2.5-flash → 智谱 glm-4.5-flash → 智谱 glm-4-flash
+#   1. AI 降级链（2026-12-03 实测复核）：Agnes agnes-3.0-flash → NVIDIA
+#      nvidia/nemotron-3.5-bolt-e4b → 智谱 glm-4-flash-250414。
+#      原 NVIDIA openai/gpt-oss-20b 已于 2026-11-18 EOL（HTTP 410）；
+#      原智谱 glm-4.7-flash 实测 3 次仅 1 次成功（其余 1305 过载），均已移除。
 #   2. Embedding：原指 Agnes text-embedding-3-small，但 Agnes **无该通道**
 #      （503 model_not_found），导致 prod 知识库播种长期失败。改为阿里云百炼。
 #   3. 新增 RAG 自动补充知识相关开关（全行业覆盖依赖此机制）。
@@ -53,34 +55,26 @@ services:
         value: "true"
 
       # ══ 1. AI 对话降级链（app.ai.chain）════════════════════════════
-      # 主力：Agnes agnes-2.5-flash —— 质量与稳定性双料第一
+      # 主力：Agnes agnes-3.0-flash —— 2026-12-03 实测 6/6、2.2~4.0s、直出 JSON
       - key: AI_API_KEY
         sync: false
       - key: AI_BASE_URL
         value: https://apihub.agnes-ai.com
       - key: AI_CHAT_MODEL
-        value: agnes-2.5-flash
+        value: agnes-3.0-flash
 
-      # ── NVIDIA build.nvidia.com（v1.46.0，第三家厂商兜底）──────────────
-      # 实测（2026-10-01）该 Key 下 81 个模型可选，但稳定可用的只有 gpt-oss-20b；
-      # 并发 3/3（对照 glm-4.7-flash 的 1/3）、社区实测 RPM ≈40（对照 Agnes 免费档 10）。
-      # 代价是慢（≈5.9s）。api-key 为空时该节点自动跳过，不影响链路。
-      #
-      # ⚠️ 2026-10-03（第六轮 P1-05）降级链顺位校正依据（实测）：
-      #   · NVIDIA openai/gpt-oss-20b：**40 RPM、并发 3/3**，跨厂商兜底可靠；
-      #   · 智谱 glm-4.7-flash：**并发 0/3（全部 1305「平台服务过载」）**，
-      #     且单发曾出现 **71.12s** 长尾 —— 主模型故障时它大概率**再失败一次并拖慢降级**，
-      #     因此只适合放在 NVIDIA 之后（顺序由 backend/src/main/resources/application.yml
-      #     的 app.ai.chain 决定：agnes-primary → nvidia-fallback → zhipu-quality → zhipu-lastresort）。
-      #   · 本次**仅调顺序**，未改动任何密钥/URL/模型名，也未动 thinking-disabled 配置。
+      # ── NVIDIA build.nvidia.com（跨厂商兜底）────────────────────────────
+      # 2026-12-03 复核：原 openai/gpt-oss-20b 已于 2026-11-18 EOL（HTTP 410），
+      # 改用仍可用的 nvidia/nemotron-3.5-bolt-e4b（实测 3/3、2.8~4.8s）。
+      # api-key 为空时该节点自动跳过，不影响链路。
       # ⚠️ 密钥必须走 sync: false 在面板维护——本仓库是公开的，明文会泄露。
       - key: AI_NVIDIA_API_KEY
         sync: false
       - key: AI_NVIDIA_BASE_URL
         value: https://integrate.api.nvidia.com/v1
       - key: AI_NVIDIA_MODEL
-        value: openai/gpt-oss-20b
-      # 兜底 1：智谱 glm-4.5-flash —— 跨厂商容灾，岗位分析质量最高
+        value: nvidia/nemotron-3.5-bolt-e4b
+      # 末位保险：智谱 glm-4-flash-250414 —— 实测 3/3、3.9~6.5s
       - key: AI_ZHIPU_API_KEY
         sync: false
       - key: AI_ZHIPU_BASE_URL
@@ -95,14 +89,12 @@ services:
       #   跨厂商容灾退化为单点，且每次主模型故障都白撞一次（多 4.25s + 一次免费额度）。
       #   已在 application.yml 的智谱节点上配置 `thinking-disabled: true`（代码侧
       #   DisableThinkingInterceptor 注入 `thinking:{"type":"disabled"}`）。
-      #   实测：glm-4.7-flash 4.25s/空内容 → **1.38s/正常内容**。
-      #   另注：该模型并发能力弱（第六轮实测**并发 0/3 全部 1305 平台过载**，
-      #   单发曾 71.12s 长尾），因此放在 NVIDIA 之后、末端保留实测最稳的 glm-4-flash。
-      - key: AI_ZHIPU_CHAT_MODEL
-        value: glm-4.7-flash
-      # 兜底 2：智谱 glm-4-flash —— 末位保险（实测并发 3/3 通过、1.76s）
+      #
+      # ⚠️ 2026-12-03：glm-4.7-flash 实测 3 次仅 1 次成功（其余 1305「访问量过大」），
+      #   已整节点移出降级链；AI_ZHIPU_CHAT_MODEL 随之不再被引用，已删除。
+      #   末位模型固定为仍在售、实测稳定的 glm-4-flash-250414。
       - key: AI_ZHIPU_FALLBACK_MODEL
-        value: glm-4-flash
+        value: glm-4-flash-250414
 
       # 简历图片识别（截图 → 文本，v1.45.0）
       # 复用 AI_ZHIPU_API_KEY；glm-4v-flash 免费，实测 4.14s / 关键字段全命中。
