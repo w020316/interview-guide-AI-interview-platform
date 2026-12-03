@@ -74,7 +74,9 @@ services:
         value: https://integrate.api.nvidia.com/v1
       - key: AI_NVIDIA_MODEL
         value: nvidia/nemotron-3.5-bolt-e4b
-      # 末位保险：智谱 glm-4-flash-250414 —— 实测 3/3、3.9~6.5s
+      # 智谱质量优先尝试：glm-4.7-flash —— 免费模型里质量最好（同任务 85 分），
+      # 实测 3/5 成功、2.4~4.6s，约 40% 概率 1305 平台过载；1305 会立即降级到
+      # 下面的 250414，因此它只增加一次「更优答案」的机会，不承担最终可用性。
       - key: AI_ZHIPU_API_KEY
         sync: false
       - key: AI_ZHIPU_BASE_URL
@@ -90,14 +92,19 @@ services:
       #   已在 application.yml 的智谱节点上配置 `thinking-disabled: true`（代码侧
       #   DisableThinkingInterceptor 注入 `thinking:{"type":"disabled"}`）。
       #
-      # ⚠️ 2026-12-03：glm-4.7-flash 实测 3 次仅 1 次成功（其余 1305「访问量过大」），
-      #   已整节点移出降级链；AI_ZHIPU_CHAT_MODEL 随之不再被引用，已删除。
-      #   末位模型固定为仍在售、实测稳定的 glm-4-flash-250414。
+      # ⚠️ 2026-12-03 实测：glm-4.7-flash 质量 85 分（250414 为 60），但 3/5 成功
+      #   （其余 1305）；glm-4.5-flash 同为 3/5 且质量 75，故只保留 4.7-flash。
+      #   两个智谱节点共享同一 base-url / RPM 桶。
+      - key: AI_ZHIPU_CHAT_MODEL
+        value: glm-4.7-flash
+      # 稳定末位保险：glm-4-flash-250414 —— 实测 3/3、3.9~6.5s
       - key: AI_ZHIPU_FALLBACK_MODEL
         value: glm-4-flash-250414
 
       # 简历图片识别（截图 → 文本，v1.45.0）
-      # 复用 AI_ZHIPU_API_KEY；glm-4v-flash 免费，实测 4.14s / 关键字段全命中。
+      # 复用 AI_ZHIPU_API_KEY；glm-4v-flash 免费，2026-12-03 合成简历图实测 4.0s / 8/8 字段。
+      # 同批测试：glm-4.1v-thinking-flash 可用（8.7s、输出上限 16K），但慢一倍且带 reasoning；
+      # glm-4.6v-flash（128K/32K）规格最好但当前持续 1305 过载。故暂不替换默认视觉模型。
       # ⚠️ 该模型 max_tokens 上限 1024，长简历会被截断——代码会如实透出，不做静默截断。
       - key: AI_VISION_ENABLED
         value: "true"

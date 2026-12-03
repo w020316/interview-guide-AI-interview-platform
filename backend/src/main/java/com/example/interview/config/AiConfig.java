@@ -40,7 +40,8 @@ import java.util.Map;
  * v1.22.0：聊天模型切换为多厂商降级链（app.ai.chain），当前链路：
  * 1. Agnes AI · agnes-3.0-flash（主力）
  * 2. NVIDIA · nvidia/nemotron-3.5-bolt-e4b（跨厂商兜底）
- * 3. 智谱 · glm-4-flash-250414（末位保险）
+ * 3. 智谱 · glm-4.7-flash（质量优先尝试，1305 时自动降级）
+ * 4. 智谱 · glm-4-flash-250414（稳定末位保险）
  *
  * v1.33.0（P1-03）：为每个提供方显式配置 HTTP 超时——此前未定制任何超时，一旦 AI 网关
  * 建连后挂起，同步调用永久阻塞，AiConcurrencyGuard 的 5 个许可被无限期占住。

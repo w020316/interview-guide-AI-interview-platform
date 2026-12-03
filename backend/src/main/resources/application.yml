@@ -91,7 +91,8 @@ app:
   # 聊天模型降级链（Embedding 另走 app.ai.embedding / spring.ai.openai.*）
   #   1. Agnes AI agnes-3.0-flash          主力（2026-12-03 实测 6/6、2.2~4.0s、直出 JSON）
   #   2. NVIDIA nvidia/nemotron-3.5-bolt-e4b 跨厂商兜底（实测 3/3、2.8~4.8s）
-  #   3. 智谱 glm-4-flash-250414           末位保险（实测 3/3、3.9~6.5s）
+  #   3. 智谱 glm-4.7-flash                质量优先尝试（3/5 成功、2.4~4.6s；1305 时立即降级）
+  #   4. 智谱 glm-4-flash-250414           稳定末位保险（实测 3/3、3.9~6.5s）
   # api-key 为空的提供方自动跳过；任一节点返回空正文也会被判不可用并继续降级。
   #
   # ⚠️ 2026-09-26（第三轮 P1-02）修正两处长期误导：
@@ -187,17 +188,23 @@ app:
       #   节点模型                          成功率   延迟          结论
       #   agnes-3.0-flash                   6/6      2.2~4.0s      主力（直出 JSON、无 reasoning）
       #   nvidia/nemotron-3.5-bolt-e4b      3/3      2.8~4.8s      跨厂商兜底
-      #   glm-4-flash-250414                3/3      3.9~6.5s      末位保险
+      #   glm-4.7-flash                     3/5      2.4~4.6s      质量优先尝试（1305 时立即降级）
+      #   glm-4-flash-250414                3/3      3.9~6.5s      稳定末位保险
+      #
+      # ── 为什么 glm-4.7-flash 放在 250414 之前 ─────────────────────────
+      #   同一简历任务质量分 85（250414 为 60），但约 40% 概率返回 1305「访问量过大」。
+      #   1305 会被 FallbackChatModel 判为不可用并**立即降级**，所以它是「质量优先的
+      #   额外尝试」而非唯一末位：成功则质量更好，失败只多约 1.7s 就落到稳定的 250414。
+      #   两条路径都失败才会把错误抛给用户。
       #
       # ── 本轮剔除的失效/不稳定模型 ─────────────────────────────────────
       #   · NVIDIA openai/gpt-oss-20b：**2026-11-18 已 EOL**，请求返回
       #     HTTP 410 "model has reached its end of life and is no longer available"
       #     —— 原兜底节点已完全失效，主模型故障时白丢一次机会。
-      #   · 智谱 glm-4.7-flash：3 次仅 1 次成功，其余 1305「该模型当前访问量过大」，
-      #     放在链中只会拖慢降级。
+      #   · 智谱 glm-4.5-flash：同为免费模型，但实测同样 3/5（1305），质量分 75 低于
+      #     glm-4.7-flash，故不重复入链。
       #   · Agnes agnes-2.5-pro / agnes-3.0-pro：403 insufficient_user_quota（免费档不可用）。
-      #   · 智谱 glm-4.5-flash（1305 不稳）、glm-5.3-flash / glm-5.4（始终思考，
-      #     当前账号 1113 余额不足）均不入链。
+      #   · 智谱 glm-5.3-flash / glm-5.4：始终思考且当前账号 1113 余额不足，均不入链。
       #
       # api-key 为空的节点自动跳过；任一节点返回空正文也会被判不可用并继续降级。
       # ══════════════════════════════════════════════════════════════════
@@ -222,11 +229,23 @@ app:
         temperature: ${AI_TEMPERATURE:0.7}
         # NVIDIA 实测约 40 RPM，留余量设 30
         rpm: ${AI_NVIDIA_RPM:30}
+      # ── 智谱质量优先尝试（glm-4.7-flash，200K 上下文 / 128K 输出）────────────
+      # 免费模型里质量最好（同任务质量分 85），代价是约 40% 概率 1305 平台过载。
+      # 1305 会立即降级到下面的 250414，因此本节点只增加一次「更优答案」的机会，
+      # 不承担最终可用性；最终兜底仍是 250414。
+      - name: zhipu-quality
+        base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+        api-key: ${AI_ZHIPU_API_KEY:}
+        model: ${AI_ZHIPU_CHAT_MODEL:glm-4.7-flash}
+        temperature: ${AI_TEMPERATURE:0.7}
+        # 与下面的 lastresort 同 base-url，共用一个 RPM 桶；智谱默认不限 RPM。
+        rpm: ${AI_ZHIPU_RPM:0}
+        # 智谱默认开思考模式，不关会返回空正文并被静默跳过。
+        thinking-disabled: true
       # ⚠️ E-08（2026-10-30 阶段四实测）：末位模型原为 `glm-4-flash`，该模型已下线，
       #    实际返回 400 `1211 模型不存在` —— 等于最后一层兜底根本不存在，故障时白丢一次机会。
       #    改用仍在售的 `glm-4-flash-250414`（2026-12-03 复测 3/3、3.9~6.5s）。
       #    换模型时如再遇 1211，说明该模型已下线，需同步更新此处与文档，不要只改环境变量。
-      #    注：glm-4.7-flash 已因 1305 过载（3 次仅 1 次成功）移出降级链。
       - name: zhipu-lastresort
         base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
         api-key: ${AI_ZHIPU_API_KEY:}

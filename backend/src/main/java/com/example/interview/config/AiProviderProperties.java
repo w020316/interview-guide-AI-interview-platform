@@ -11,7 +11,8 @@ import java.util.List;
  * v1.22.0 起聊天模型切换为多厂商降级链，当前链路：
  * 1. Agnes AI · agnes-3.0-flash（主力）
  * 2. NVIDIA · nvidia/nemotron-3.5-bolt-e4b（跨厂商兜底）
- * 3. 智谱 · glm-4-flash-250414（末位保险）
+ * 3. 智谱 · glm-4.7-flash（质量优先尝试，1305 时自动降级）
+ * 4. 智谱 · glm-4-flash-250414（稳定末位保险）
  *
  * 链条中 api-key 为空的提供方会被跳过（如未配置 AI_NVIDIA_API_KEY 时跳过 NVIDIA 节点）。
  * Embedding 仍走 spring.ai.openai.*（Agnes，text-embedding-3-small），不受本链影响。
