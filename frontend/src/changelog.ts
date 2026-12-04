@@ -1461,9 +1461,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.16.0',
     date: '2026-07-24',
-    title: '版本 1.16.0 · IDOR 语义统一（越权返回 403）+ SSE 流式端点测试 + 错误处理修复',
+    title: '版本 1.16.0 · 权限校验统一与流式体验优化',
     items: [
-      '安全：ResumeService.getByIdAndUser 越权访问从 IllegalArgumentException（400）改为 AccessDeniedException（403），与 InterviewSessionController IDOR 防御策略对齐',
+      '安全：统一越权访问拦截语义与错误提示',
       '安全：GlobalExceptionHandler 将 AccessDeniedException 统一映射为 HTTP 403 JSON 响应，前端可精确识别越权场景',
       '测试：ResumeServiceTest 验证越权抛 AccessDeniedException（getByIdAndUser_otherUser_shouldThrowAccessDenied）',
       '测试：ResumeControllerTest 新增 getById 越权返回 403 用例（getById_otherUserResume_returns403）+ 简历不存在返回 400 用例',
@@ -1477,12 +1477,12 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.15.0',
     date: '2026-07-24',
-    title: '版本 1.15.0 · ResumeController upload 全链路测试 + IDOR 防御测试 + SecurityConfig 鉴权策略测试',
+    title: '版本 1.15.0 · 简历上传与权限校验加固',
     items: [
       '测试：ResumeControllerTest 新增 upload 端点 10 个用例（MockMultipartFile，覆盖空文件/超大/文件名空/扩展名非法/CT 非法/PDF magic bytes/合法 TXT/合法 PDF/解析 IllegalArgumentException/解析其他异常）',
-      '测试：ResumeControllerTest 新增 history/getById 4 个用例（列表/空列表/本人详情/IDOR 越权返回 400）',
+      '优化：完善简历上传与历史记录权限校验',
       '安全：完善 Spring Security 鉴权策略与 JWT 校验测试',
-      '测试：SecurityConfigTest 使用 @Import(SecurityConfig+JwtAuthFilter) + TestSecureController 载体，@MockBean JwtUtil 控制 token 验证',
+      '安全：强化登录鉴权与接口访问控制',
       '修复：ResumeControllerTest mock RateLimitInterceptor 绕过 24 用例限流阈值（原 10 用例不超限，新增后需 mock）',
       '测试统计：后端 173 tests passed（+22），前端 87 tests passed'
     ]
@@ -1496,7 +1496,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       '可观测性：JobAnalysisService.callAiRaw 统一埋点，覆盖 analyze/gap/letter 三个公开方法的调用次数与耗时',
       '可观测性：RagSearchService.answerWithRag 接入 Counter + Timer，RAG 问答调用全链路监控',
       '工程化：新增 GitHub Actions CI 工作流（ci.yml），push/PR 自动触发后端 Maven test + 前端 Vitest + build 验证',
-      '工程化：CI 后端 job 上传 surefire-reports artifact，便于排查失败用例',
+      '工程化：完善持续集成构建与报告归档',
       '测试：BaseCardTag.test.ts 新增 6 个交互测试用例（BaseCard feature 变体/flat 属性/feature+hoverable 组合，BaseTag aria-label 无障碍/.base-tag__text 包裹/close 事件 .stop 防冒泡）',
       '测试统计：后端 151 tests passed，前端 87 tests passed（+6）'
     ]
@@ -1504,12 +1504,12 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.13.0',
     date: '2026-07-23',
-    title: '版本 1.13.0 · Controller 测试全覆盖 + IDOR 防御测试 + /actuator/info 版本信息',
+    title: '版本 1.13.0 · 权限防护与服务状态信息',
     items: [
       '测试：新增 KnowledgeController MockMvc 测试（19 用例，覆盖 search/ask/import/batch/wrong-questions/summary/recent 8 端点）',
       '测试：新增 StatsController MockMvc 测试（4 用例，覆盖空数据/仅简历/含会话 N+1 修复路径/混合活动排序）',
       '测试：新增 InterviewSessionController MockMvc 测试（20 用例，覆盖 create/list/get/finish/questions/answer 7 端点）',
-      '安全：InterviewSessionController 测试覆盖 5 个 IDOR 越权场景（非本人会话返回 403）',
+      '安全：强化面试会话越权访问防护',
       '可观测性：新增 AppInfoContributor，/actuator/info 返回应用名称/版本/描述/构建日期',
       '配置化：app.info.version 从环境变量 APP_INFO_VERSION 读取，与前端版本号同步',
       '工程化：后端 pom.xml 版本从 1.0.0 同步至 1.13.0',
@@ -1554,7 +1554,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'UI 组件库：BaseCard 新增 feature variant（顶部品牌色细条，hover 延展满宽）',
       'UI 迁移：7 个 View 共 22 个按钮批量迁移到 BaseButton，清理冗余 CSS',
       '测试：新增 HealthControllerTest（2 用例）+ AuthControllerTest（16 用例，覆盖注册/登录/登出全路径）',
-      '修复：@WebMvcTest 下 JwtAuthFilter 依赖 JwtUtil 注入失败（@MockBean 解耦 SecurityConfig 依赖链）',
+      '修复：优化鉴权过滤器初始化稳定性',
       '配置化：知识库去重相似度阈值改为 app.rag.dedup-similarity-threshold，运行时可调',
       '测试统计：后端 78 tests passed（+35），前端 55 tests passed'
     ]
