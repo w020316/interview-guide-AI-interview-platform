@@ -49,6 +49,7 @@ public class JobApplicationService {
             JobApplicationEntity.STATUS_APPLIED,
             JobApplicationEntity.STATUS_VIEWED,
             JobApplicationEntity.STATUS_REPLIED,
+            JobApplicationEntity.STATUS_WRITTEN_TEST,
             JobApplicationEntity.STATUS_INTERVIEW,
             JobApplicationEntity.STATUS_OFFER,
             JobApplicationEntity.STATUS_REJECTED,
@@ -60,6 +61,7 @@ public class JobApplicationService {
             JobApplicationEntity.STATUS_APPLIED, "已投递",
             JobApplicationEntity.STATUS_VIEWED, "已查看",
             JobApplicationEntity.STATUS_REPLIED, "有回复",
+            JobApplicationEntity.STATUS_WRITTEN_TEST, "已笔试",
             JobApplicationEntity.STATUS_INTERVIEW, "面试中",
             JobApplicationEntity.STATUS_OFFER, "已拿 Offer",
             JobApplicationEntity.STATUS_REJECTED, "已淘汰",
@@ -380,18 +382,21 @@ public class JobApplicationService {
     /** 已投出及之后（不含草稿与已撤回） */
     private static final Set<String> SUBMITTED_STAGES = Set.of(
             JobApplicationEntity.STATUS_APPLIED, JobApplicationEntity.STATUS_VIEWED,
-            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_INTERVIEW,
+            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_WRITTEN_TEST,
+            JobApplicationEntity.STATUS_INTERVIEW,
             JobApplicationEntity.STATUS_OFFER, JobApplicationEntity.STATUS_REJECTED);
 
     /** 已查看及之后（含被拒——被拒必然已被看到） */
     private static final Set<String> VIEWED_STAGES = Set.of(
             JobApplicationEntity.STATUS_VIEWED, JobApplicationEntity.STATUS_REPLIED,
+            JobApplicationEntity.STATUS_WRITTEN_TEST,
             JobApplicationEntity.STATUS_INTERVIEW, JobApplicationEntity.STATUS_OFFER,
             JobApplicationEntity.STATUS_REJECTED);
 
     /** 有回复及之后 */
     private static final Set<String> REPLIED_STAGES = Set.of(
-            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_INTERVIEW,
+            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_WRITTEN_TEST,
+            JobApplicationEntity.STATUS_INTERVIEW,
             JobApplicationEntity.STATUS_OFFER);
 
     /** 进入面试及之后 */
@@ -405,7 +410,8 @@ public class JobApplicationService {
      * 排除 VIEWED —— 它衡量的是「简历被打开」，不是「对方回应」。
      */
     private static final Set<String> REPLY_STAGES = Set.of(
-            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_INTERVIEW,
+            JobApplicationEntity.STATUS_REPLIED, JobApplicationEntity.STATUS_WRITTEN_TEST,
+            JobApplicationEntity.STATUS_INTERVIEW,
             JobApplicationEntity.STATUS_OFFER, JobApplicationEntity.STATUS_REJECTED);
 
     /** 「静默投递」清单上限：洞察是概览，全量记录在下方台账里 */

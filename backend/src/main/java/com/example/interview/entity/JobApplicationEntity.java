@@ -54,6 +54,8 @@ public class JobApplicationEntity {
     public static final String STATUS_VIEWED = "VIEWED";
     /** 已收到回复/沟通中 */
     public static final String STATUS_REPLIED = "REPLIED";
+    /** 已参加笔试 */
+    public static final String STATUS_WRITTEN_TEST = "WRITTEN_TEST";
     /** 进入面试环节 */
     public static final String STATUS_INTERVIEW = "INTERVIEW";
     /** 已拿 Offer */

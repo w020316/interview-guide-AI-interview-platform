@@ -419,8 +419,10 @@ function wakeFailureMessage(): string {
 
 async function handleLogin() {
   if (loading.value) return // 防双触发：回车与表单 submit 同时触发时兜底
-  if (!loginForm.value.username || !loginForm.value.password)
+  if (!loginForm.value.username?.trim() || !loginForm.value.password) {
+    lastError.value = '请填写用户名和密码'
     return ElMessage.warning('请填写用户名和密码')
+  }
   loading.value = true
   lastError.value = ''
   try {

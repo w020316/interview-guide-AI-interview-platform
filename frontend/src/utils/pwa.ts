@@ -14,6 +14,17 @@
  */
 import { ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { CURRENT_VERSION } from '../changelog'
+
+const DISMISSED_VERSION_KEY = 'pwa_dismissed_version'
+
+function isDismissedForCurrentVersion(): boolean {
+  try {
+    return localStorage.getItem(DISMISSED_VERSION_KEY) === CURRENT_VERSION
+  } catch {
+    return false
+  }
+}
 
 /** 存在可用新版本（prompt 模式：仅提示，不自动刷新） */
 export const needRefresh = ref(false)
@@ -38,7 +49,7 @@ export function setupPwa(): void {
 
   const sw = useRegisterSW({
     onNeedRefresh() {
-      needRefresh.value = true
+      if (!isDismissedForCurrentVersion()) needRefresh.value = true
     },
     onOfflineReady() {
       offlineReady.value = true
@@ -46,7 +57,7 @@ export function setupPwa(): void {
   })
   // 将插件内部 ref 的变化同步到本模块公开 ref（onXxx 回调之外的双保险）
   watch(sw.needRefresh, (v) => {
-    needRefresh.value = v
+    needRefresh.value = v && !isDismissedForCurrentVersion()
   })
   watch(sw.offlineReady, (v) => {
     offlineReady.value = v
@@ -70,7 +81,12 @@ export function applyUpdate(): void {
   void updateServiceWorker?.(true)
 }
 
-/** 忽略本次版本更新（仅隐藏提示，不刷新） */
+/** 忽略本次版本更新（记住选择，同版本刷新不再反复弹出） */
 export function dismissUpdate(): void {
   needRefresh.value = false
+  try {
+    localStorage.setItem(DISMISSED_VERSION_KEY, CURRENT_VERSION)
+  } catch {
+    // 隐私模式等场景忽略存储异常
+  }
 }

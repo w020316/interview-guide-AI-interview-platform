@@ -200,7 +200,13 @@ async function openReport(s: Session) {
   const list = qMap.value[s.sessionId] || []
   const answered = list.filter((q) => q.evaluationScore != null)
   if (!answered.length) {
-    ElMessage.info('该会话暂无评分记录，无法生成复盘报告')
+    ElMessageBox.confirm('该会话暂无评分记录，是否回到答题现场继续完成这场面试？', '暂无复盘记录', {
+      confirmButtonText: '继续这场面试',
+      cancelButtonText: '取消',
+      type: 'info',
+    }).then(() => {
+      router.push({ path: '/interview', query: { resume: s.sessionId } })
+    }).catch(() => {})
     return
   }
   reportJobTitle.value = s.jobDescription || ''

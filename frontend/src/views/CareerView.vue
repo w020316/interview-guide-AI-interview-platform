@@ -23,7 +23,7 @@
       <div class="row">
         <input v-model="targetTrack" class="input" placeholder="期望方向（可选），如：Java 后端 / 数据分析 / 产品" />
         <BaseButton variant="gradient" :disabled="mining || !narrative.trim()" @click="doMine">
-          {{ mining ? '正在挖掘…' : '挖掘我的职业资产' }}
+          {{ mining ? '正在挖掘（预计 30–60 秒）…' : '挖掘我的职业资产' }}
         </BaseButton>
       </div>
       <div class="hint">提示：这是 AI 分析，首次调用可能因后端冷启动需要 1-2 分钟，请耐心等待。</div>

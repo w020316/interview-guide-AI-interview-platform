@@ -597,6 +597,7 @@ const statusOrder = [
   { key: 'APPLIED', label: '已投递' },
   { key: 'VIEWED', label: '已查看' },
   { key: 'REPLIED', label: '有回复' },
+  { key: 'WRITTEN_TEST', label: '已笔试' },
   { key: 'INTERVIEW', label: '面试中' },
   { key: 'OFFER', label: '已拿 Offer' },
   { key: 'REJECTED', label: '已淘汰' },
