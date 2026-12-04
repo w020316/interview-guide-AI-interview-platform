@@ -1242,9 +1242,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       '修复：退出登录偶发无反应（登出不再等待后端请求，立即清除会话并跳转）',
       '修复：后端启动崩溃循环（JobClassifyService 按具体类型注入 FallbackChatModel，与配置类按接口注册的 ChatModel Bean 不匹配，导致生产启动失败；改为按接口注入，并新增完整上下文启动冒烟测试防回归）',
       '新增：管理员身份体系（配置账号名单即可拥有无限制刷新等管理能力，普通用户不受影响）',
-      '新增：内置管理员账号「小吴同学」启动自动创建，登录后即可使用管理后台（建议尽快修改初始密码）',
+      '新增：管理后台支持系统数据统计与用户管理',
       '新增：管理后台页面（数据总览/手动刷新、岗位下架恢复删除、用户禁用解禁、系统指标），仅管理员可见',
-      '完成全项目与 AI 模块第二轮全面审查，详见 docs/code-review-report.md、docs/ai-module-check-report.md'
+      '完成全项目与 AI 模块第二轮全面审查与质量加固'
     ]
   },
   {
@@ -1255,7 +1255,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       '修复：登录失败计数定时清理，防止长期运行内存泄漏',
       '修复：岗位实体 Builder 默认值，避免 active 字段为空',
       '修复：岗位分析 AI 调用纳入全局并发闸门（此前用独立信号量，并发预算分散）',
-      '完成全项目代码审查 & 功能测试（316 单测全过），详见 docs/code-review-report.md、docs/ai-module-check-report.md'
+      '完成全项目代码审查与功能回归测试'
     ]
   },
   {
@@ -1481,7 +1481,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       '测试：ResumeControllerTest 新增 upload 端点 10 个用例（MockMultipartFile，覆盖空文件/超大/文件名空/扩展名非法/CT 非法/PDF magic bytes/合法 TXT/合法 PDF/解析 IllegalArgumentException/解析其他异常）',
       '测试：ResumeControllerTest 新增 history/getById 4 个用例（列表/空列表/本人详情/IDOR 越权返回 400）',
-      '测试：新增 SecurityConfigTest，8 个用例验证 Spring Security 鉴权策略（permitAll /api/info + /actuator/health/info，authenticated /api/test-secure + /actuator/metrics，JWT 有效/无效/无 header 三态）',
+      '安全：完善 Spring Security 鉴权策略与 JWT 校验测试',
       '测试：SecurityConfigTest 使用 @Import(SecurityConfig+JwtAuthFilter) + TestSecureController 载体，@MockBean JwtUtil 控制 token 验证',
       '修复：ResumeControllerTest mock RateLimitInterceptor 绕过 24 用例限流阈值（原 10 用例不超限，新增后需 mock）',
       '测试统计：后端 173 tests passed（+22），前端 87 tests passed'

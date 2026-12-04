@@ -386,19 +386,24 @@ const genElapsed = ref(0)
 /** AI 生成阶段的感知进度条：渐近逼近 95%，完成后置 100 */
 const genProgress = ref(0)
 let genTimer: ReturnType<typeof setInterval> | null = null
+let genStartAt = 0
+
+function syncGenElapsed() {
+  if (!genStartAt) return
+  genElapsed.value = Math.max(0, Math.floor((Date.now() - genStartAt) / 1000))
+  if (genStep.value >= 3) {
+    genProgress.value = nextGenProgress(genProgress.value)
+  }
+}
 
 function startGenProgress() {
   genStep.value = 1
   genElapsed.value = 0
   genProgress.value = 4
+  genStartAt = Date.now()
   if (genTimer) clearInterval(genTimer)
-  genTimer = setInterval(() => {
-    genElapsed.value++
-    // AI 生成阶段（step 3）驱动感知进度，渐近 95% 避免提前到 100
-    if (genStep.value >= 3) {
-      genProgress.value = nextGenProgress(genProgress.value)
-    }
-  }, 1000)
+  genTimer = setInterval(syncGenElapsed, 1000)
+  document.addEventListener('visibilitychange', syncGenElapsed)
 }
 
 function stopGenProgress(success = false) {
@@ -406,6 +411,8 @@ function stopGenProgress(success = false) {
     clearInterval(genTimer)
     genTimer = null
   }
+  genStartAt = 0
+  document.removeEventListener('visibilitychange', syncGenElapsed)
   if (success) {
     genStep.value = GEN_STEPS.length + 1 // 全部打勾
     genProgress.value = 100
@@ -432,14 +439,22 @@ const evalFailMsg = ref('')
  */
 const evalElapsed = ref(0)
 let evalTimer: ReturnType<typeof setInterval> | null = null
+let evalStartAt = 0
 /** 超过该秒数后切换为「深度评估」文案 */
 const EVAL_LONG_WAIT_SEC = 15
 const evalLongWait = computed(() => evalElapsed.value >= EVAL_LONG_WAIT_SEC)
 
+function syncEvalElapsed() {
+  if (!evalStartAt) return
+  evalElapsed.value = Math.max(0, Math.floor((Date.now() - evalStartAt) / 1000))
+}
+
 function startEvalTimer() {
   evalElapsed.value = 0
+  evalStartAt = Date.now()
   if (evalTimer) clearInterval(evalTimer)
-  evalTimer = setInterval(() => { evalElapsed.value++ }, 1000)
+  evalTimer = setInterval(syncEvalElapsed, 1000)
+  document.addEventListener('visibilitychange', syncEvalElapsed)
 }
 
 function stopEvalTimer() {
@@ -447,6 +462,8 @@ function stopEvalTimer() {
     clearInterval(evalTimer)
     evalTimer = null
   }
+  evalStartAt = 0
+  document.removeEventListener('visibilitychange', syncEvalElapsed)
   evalElapsed.value = 0
 }
 const streaming = ref(false)

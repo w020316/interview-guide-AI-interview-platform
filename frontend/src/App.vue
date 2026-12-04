@@ -212,7 +212,7 @@
             </template>
             <template v-else>
               <button class="btn-login" @click="router.push('/login')">登录</button>
-              <button class="btn-register" @click="router.push('/login')">免费注册</button>
+              <button class="btn-register" @click="router.push('/register')">免费注册</button>
             </template>
 
             <!-- 移动端菜单开关（≤960px 时替代横向滚动菜单）
