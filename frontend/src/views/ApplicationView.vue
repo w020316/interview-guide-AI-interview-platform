@@ -252,7 +252,7 @@
     </section>
 
     <!-- 定制简历弹窗 -->
-    <div v-if="tailorTarget" class="modal-mask" @click.self="tailorTarget = null">
+    <div v-if="tailorTarget" class="modal-mask" tabindex="-1" @click.self="tailorTarget = null" @keydown.esc="tailorTarget = null">
       <div class="modal">
         <div class="modal-head">
           <div class="modal-title">定制简历 · {{ tailorTarget.title }}</div>
@@ -852,8 +852,14 @@ function openTailor(a: Application) {
   tailorTarget.value = a
   tailorResult.value = null
   tailorPersisted.value = null
-  tailorResume.value = ''
   tailorDetail.value = ''
+  let prefill = ''
+  try {
+    const raw = sessionStorage.getItem('offergo_last_resume_analysis')
+    if (raw) prefill = (JSON.parse(raw) as { resumeText?: string }).resumeText || ''
+    if (!prefill) prefill = sessionStorage.getItem('interview_prefill_resume') || ''
+  } catch { /* ignore */ }
+  tailorResume.value = prefill
 }
 
 function showTailored(a: Application) {

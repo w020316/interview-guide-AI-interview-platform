@@ -252,6 +252,9 @@
           </ul>
         </div>
         <div class="action-row">
+          <BaseButton variant="ghost" :loading="favoriting" :disabled="favoriting" @click="toggleFavorite">
+            {{ isCurrentFavorited ? '已收藏' : '收藏题目' }}
+          </BaseButton>
           <BaseButton variant="ghost" :loading="followingUp" :disabled="followingUp" @click="deepFollowUp">深挖提问</BaseButton>
           <BaseButton v-if="qIndex < questions.length - 1" variant="gradient" :disabled="evalLoading" @click="nextQuestion">下一题</BaseButton>
           <BaseButton v-else variant="success" @click="finishSession">结束面试</BaseButton>
@@ -1327,6 +1330,32 @@ function nextQuestion() {
 }
 
 const followingUp = ref(false)
+const favoriting = ref(false)
+const favoritedQIds = ref<Set<number>>(new Set())
+const isCurrentFavorited = computed(() =>
+  currentQ.value?.id != null && favoritedQIds.value.has(currentQ.value.id)
+)
+
+async function toggleFavorite() {
+  if (!currentQ.value?.id || favoriting.value) return
+  favoriting.value = true
+  try {
+    await api.post('/api/favorite/toggle', { questionId: currentQ.value.id })
+    const next = new Set(favoritedQIds.value)
+    if (next.has(currentQ.value.id)) {
+      next.delete(currentQ.value.id)
+      ElMessage.success('已取消收藏')
+    } else {
+      next.add(currentQ.value.id)
+      ElMessage.success('已收藏到题库')
+    }
+    favoritedQIds.value = next
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '收藏操作失败'))
+  } finally {
+    favoriting.value = false
+  }
+}
 
 /** 深挖提问（v1.28.0 追问链）：基于本题回答+简历生成针对性追问，追加进会话继续作答 */
 async function deepFollowUp() {
@@ -1351,6 +1380,9 @@ async function deepFollowUp() {
       qIndex.value = questions.value.length - 1
       userAnswer.value = ''
       evalResult.value = null
+      streamContent.value = ''
+      hintOpen.value = false
+      hintColdRetryCount = 0
       ElMessage.success('已生成深挖追问')
     } else {
       ElMessage.warning('追问已生成但保存失败')

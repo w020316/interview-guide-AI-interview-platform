@@ -22,6 +22,12 @@
         </BaseButton>
         <BaseButton variant="ghost" @click="goBack">返回上一页</BaseButton>
       </div>
+      <div class="nf-quick-links">
+        <router-link to="/resume">简历分析</router-link>
+        <router-link to="/interview">模拟面试</router-link>
+        <router-link to="/jobs">招聘广场</router-link>
+        <router-link to="/applications">投递看板</router-link>
+      </div>
     </div>
   </div>
 </template>

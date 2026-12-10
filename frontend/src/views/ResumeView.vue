@@ -1,8 +1,13 @@
 <template>
   <div class="resume-page">
     <header class="page-header">
-      <h1>简历分析</h1>
-      <p>AI 从多维度评估你的简历，给出可执行的改进建议</p>
+      <div class="header-row">
+        <div>
+          <h1>简历分析</h1>
+          <p>AI 从多维度评估你的简历，给出可执行的改进建议</p>
+        </div>
+        <router-link to="/resume/history" class="history-link-btn">历史记录 / 多版本对比 →</router-link>
+      </div>
     </header>
 
     <!-- 输入区 -->
@@ -411,7 +416,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
@@ -648,6 +653,24 @@ const parsed = computed<AnalysisResult>(() => {
  * 使用标志位避免在 watch 内修改 result 导致递归触发
  */
 let isRepairing = false
+const LAST_RESUME_ANALYSIS_KEY = 'offergo_last_resume_analysis'
+
+onMounted(() => {
+  if (!result.value) {
+    try {
+      const raw = sessionStorage.getItem(LAST_RESUME_ANALYSIS_KEY)
+      if (raw) {
+        const cached = JSON.parse(raw) as { result?: string; resumeText?: string; targetJob?: string }
+        if (cached.result) {
+          result.value = cached.result
+          if (cached.resumeText && !resumeText.value) resumeText.value = cached.resumeText
+          if (cached.targetJob && !targetJob.value) targetJob.value = cached.targetJob
+        }
+      }
+    } catch { /* ignore */ }
+  }
+})
+
 watch(result, (val) => {
   if (!val) {
     parseError.value = ''
@@ -658,6 +681,13 @@ watch(result, (val) => {
   try {
     JSON.parse(val)
     parseError.value = ''
+    try {
+      sessionStorage.setItem(LAST_RESUME_ANALYSIS_KEY, JSON.stringify({
+        result: val,
+        resumeText: resumeText.value || '',
+        targetJob: targetJob.value || ''
+      }))
+    } catch { /* ignore storage quota */ }
     return
   } catch (e) {
     // 解析失败，走前端兜底修复；捕获错误信息供后续展示（catch 作用域外不可访问）

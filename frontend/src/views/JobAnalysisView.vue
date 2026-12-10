@@ -152,7 +152,7 @@
             </div>
           </div>
         </div>
-        <BaseButton variant="gradient" :loading="gapLoading" :disabled="gapLoading" @click="diagnoseGap">
+        <BaseButton variant="gradient" :loading="gapLoading" :disabled="gapLoading || !jdText.trim() || !resumeText.trim()" @click="diagnoseGap">
           {{ gapLoading ? '诊断中...' : '开始诊断' }}
         </BaseButton>
       </div>

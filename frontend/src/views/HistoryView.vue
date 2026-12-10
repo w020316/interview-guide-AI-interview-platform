@@ -103,6 +103,14 @@
               <div v-if="q.evaluationScore != null" class="q-score num-display">
                 评分 {{ q.evaluationScore }} 分
               </div>
+              <button
+                type="button"
+                class="q-fav-btn"
+                :class="{ active: favoritedQIds.has(q.id) }"
+                @click="toggleFavoriteQ(q.id)"
+              >
+                {{ favoritedQIds.has(q.id) ? '★ 已收藏' : '☆ 收藏题目' }}
+              </button>
             </div>
           </div>
         </div>
@@ -131,6 +139,25 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
+
+const favoritedQIds = ref<Set<number>>(new Set())
+
+async function toggleFavoriteQ(questionId: number) {
+  try {
+    await api.post('/api/favorite/toggle', { questionId })
+    const next = new Set(favoritedQIds.value)
+    if (next.has(questionId)) {
+      next.delete(questionId)
+      ElMessage.success('已取消收藏')
+    } else {
+      next.add(questionId)
+      ElMessage.success('已收藏到题库')
+    }
+    favoritedQIds.value = next
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '收藏操作失败'))
+  }
+}
 import { BaseButton } from '../components'
 import ReportPanel from '../components/ReportPanel.vue'
 import { EMPTY } from '../utils/format'
@@ -617,6 +644,25 @@ function statusText(status: string) {
   background: var(--c-accent-soft);
   border: 1px solid var(--c-accent-line);
   border-radius: var(--radius-full);
+}
+
+.q-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  background: transparent;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.q-fav-btn:hover,
+.q-fav-btn.active {
+  color: var(--c-accent);
+  border-color: var(--c-accent-line);
+  background: var(--c-accent-soft);
 }
 
 /* ── 按钮（已迁移至 BaseButton，保留响应式） ── */

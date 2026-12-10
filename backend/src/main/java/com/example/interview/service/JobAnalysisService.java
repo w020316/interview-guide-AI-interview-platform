@@ -191,9 +191,10 @@ public class JobAnalysisService {
                 .append("【候选人简历】\n").append(safeResume).append("\n\n")
                 .append("【输出要求】\n")
                 .append("1. 直接输出正文内容，不要任何前后缀解释\n")
-                .append("2. 基于简历中的真实经历，不要编造任何信息\n")
-                .append("3. 突出与岗位的匹配度，用量化数据说话\n")
-                .append("4. 语气自然得体，避免模板化套话")
+                .append("2. 严格基于【候选人简历】中的真实经历与技能，严禁编造简历中未出现的技术栈、项目或数据（如简历未提及某框架则不得声称熟练掌握）\n")
+                .append("3. 突出与岗位的匹配度，用简历中已有的量化数据说话\n")
+                .append("4. 严禁输出任何占位符（如 [填写具体院校]、[公司名] 等），缺失信息直接略过\n")
+                .append("5. 语气自然得体，避免模板化套话")
                 .toString();
 
         String response = callAiRaw(prompt, "letter-" + type);

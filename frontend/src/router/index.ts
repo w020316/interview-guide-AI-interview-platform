@@ -73,4 +73,9 @@ router.beforeEach((to) => {
   }
 })
 
+router.afterEach((to) => {
+  const title = (to.meta?.title as string) || ''
+  document.title = title ? `${title} - AI 智能面试辅助平台` : 'AI 智能面试辅助平台'
+})
+
 export default router

@@ -143,7 +143,7 @@
               <input type="checkbox" v-model="rememberMe" />
               <span>记住用户名</span>
             </label>
-            <button type="button" class="link-btn" @click="ElMessage.info('当前暂未开通自助找回密码，请联系管理员重置密码')">忘记密码？</button>
+            <button type="button" class="link-btn" @click="onForgotPassword">忘记密码？</button>
           </div>
           <!-- 冷启动提示：由共享唤醒器状态驱动，展示实时进度 -->
           <div v-if="coldStartHint" class="cold-start-hint" role="status" aria-live="polite">
@@ -272,7 +272,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+function onForgotPassword() {
+  ElMessageBox.alert(
+    '当前暂未开通自助找回密码功能。如需重置密码，请携带您的注册用户名联系管理员（support@offergo.dev）协助处理。',
+    '找回密码',
+    { confirmButtonText: '我知道了', type: 'info' }
+  )
+}
 import api, { getErrMessage, isColdStartError } from '../api'
 import { setAuth } from '../auth'
 import { ensureAwake, isBackendKnownReady, prewarmBackend, wakeState } from '../utils/backendWake'
