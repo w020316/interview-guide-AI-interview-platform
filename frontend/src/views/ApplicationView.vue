@@ -5,6 +5,7 @@
       <p>本地投递台账：人工确认投递、跟踪回复、针对岗位定制简历。平台不代替你投递，只帮你把「投了什么、谁回了、该催谁」管清楚。</p>
       <div class="page-actions">
         <BaseButton variant="ghost" @click="openNotice">粘贴通知识别</BaseButton>
+        <BaseButton variant="ghost" @click="exportCsv">导出 CSV</BaseButton>
         <BaseButton variant="ghost" @click="openImport">从表格导入</BaseButton>
       </div>
     </header>
@@ -939,6 +940,29 @@ const noticeCandidates = computed(() => {
 const noticeCandidateText = computed(() =>
   noticeCandidates.value.map((a) => `${a.companyName} · ${a.title}`).join('；'),
 )
+
+function exportCsv() {
+  if (!items.value.length) {
+    ElMessage.warning('暂无投递记录可导出')
+    return
+  }
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const header = ['公司', '岗位', '阶段', '投递日期', '地点', '薪资', '备注'].map(esc).join(',')
+  const rows = items.value.map(a =>
+    [a.company, a.position, a.stage, a.appliedAt, a.location, a.salary, a.note].map(esc).join(',')
+  )
+  const csv = '﻿' + [header, ...rows].join('\r\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `投递记录-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+  ElMessage.success('已导出 CSV')
+}
 
 function openNotice() {
   noticeOpen.value = true
