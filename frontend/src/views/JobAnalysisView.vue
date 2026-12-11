@@ -262,6 +262,7 @@
         <div class="letter-toolbar">
           <h4 class="block-title">{{ letterTypeLabel }}预览</h4>
           <div class="letter-actions">
+            <BaseButton variant="ghost" size="sm" @click="generateLetter">重新生成</BaseButton>
             <BaseButton variant="ghost" size="sm" @click="copyLetter">复制</BaseButton>
             <BaseButton variant="ghost" size="sm" @click="downloadLetter">下载 .md</BaseButton>
           </div>
