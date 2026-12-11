@@ -31,10 +31,17 @@
 
         <div class="field-row">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-          <datalist id="job-suggestions">
-            <option v-for="job in JOB_SUGGESTIONS" :key="job" :value="job" />
-          </datalist>
+          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <div class="job-chips">
+            <button
+              v-for="job in JOB_QUICK_PICKS"
+              :key="job"
+              type="button"
+              class="job-chip"
+              :class="{ active: targetJob === job }"
+              @click="targetJob = targetJob === job ? '' : job"
+            >{{ job }}</button>
+          </div>
         </div>
       </div>
 
@@ -176,7 +183,17 @@
 
         <div class="field-row" style="margin-top: 4px;">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <div class="job-chips">
+            <button
+              v-for="job in JOB_QUICK_PICKS"
+              :key="job"
+              type="button"
+              class="job-chip"
+              :class="{ active: targetJob === job }"
+              @click="targetJob = targetJob === job ? '' : job"
+            >{{ job }}</button>
+          </div>
         </div>
       </div>
 
@@ -187,7 +204,17 @@
         </div>
         <div class="field-row">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <div class="job-chips">
+            <button
+              v-for="job in JOB_QUICK_PICKS"
+              :key="job"
+              type="button"
+              class="job-chip"
+              :class="{ active: targetJob === job }"
+              @click="targetJob = targetJob === job ? '' : job"
+            >{{ job }}</button>
+          </div>
         </div>
         <button class="btn-analyze" :disabled="loading" @click="analyzeText">
           <span v-if="loading" class="spinner"></span>
@@ -468,6 +495,18 @@ function goInterview() {
 const tab = ref('upload')
 const resumeText = ref('')
 const targetJob = ref('')
+const JOB_QUICK_PICKS = [
+  'Java 后端开发工程师',
+  '前端开发工程师',
+  'Python 后端开发工程师',
+  'Go 后端开发工程师',
+  '全栈开发工程师',
+  '算法工程师',
+  '测试工程师',
+  '产品经理',
+  '数据分析师',
+  '运维 / DevOps',
+]
 const loading = ref(false)
 const result = ref('')
 const parseError = ref('')
