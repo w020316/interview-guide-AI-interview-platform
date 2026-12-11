@@ -4,23 +4,22 @@ import com.example.interview.config.SecurityConfig;
 import com.example.interview.security.JwtAuthFilter;
 import com.example.interview.security.JwtUtil;
 import com.example.interview.service.AdminService;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,11 +28,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>@Import(SecurityConfig) 加载完整 Security 链（含 @EnableMethodSecurity），验证：
  * - 普通用户访问 /api/admin/** → 403
  * - 管理员（ROLE_ADMIN）→ 200
+ *
+ * <p><b>Boot 4 迁移（2026-12-12）</b>：原实现直接在测试线程里
+ * {@code SecurityContextHolder.getContext().setAuthentication(...)}，在 Spring Security 7
+ * 下不再生效——{@code SecurityContextHolderFilter} 会用请求仓库里加载到的（空）上下文
+ * 覆盖它，于是所有用例都变成 401（基线 Boot 3.3 可过，属框架行为收紧）。
+ * 改为走真实链路：mock {@link JwtUtil} 并携带 Bearer 头，认证由 {@link JwtAuthFilter}
+ * 在安全链内完成——与线上完全一致，也顺带覆盖了过滤器接线。
  */
 @WebMvcTest(controllers = AdminController.class,
         properties = "app.cors.allowed-origins=http://localhost:5173")
 @Import({SecurityConfig.class, JwtAuthFilter.class})
 class AdminControllerTest {
+
+    /** 测试用 token（与 {@link #loginAs(String)} 里的 mock 约定一致） */
+    private static final String TOKEN = "test-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -44,21 +53,22 @@ class AdminControllerTest {
     @MockitoBean
     private JwtUtil jwtUtil;
 
-    @AfterEach
-    void clear() {
-        SecurityContextHolder.clearContext();
+    /** 给请求带上 Authorization 头，让 JwtAuthFilter 在安全链内完成认证 */
+    private static MockHttpServletRequestBuilder authed(MockHttpServletRequestBuilder builder) {
+        return builder.header("Authorization", "Bearer " + TOKEN);
     }
 
     private void loginAs(String role) {
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("1", null, List.of(new SimpleGrantedAuthority(role))));
+        when(jwtUtil.isValid(TOKEN)).thenReturn(true);
+        when(jwtUtil.extractUserId(TOKEN)).thenReturn("1");
+        when(jwtUtil.extractRole(TOKEN)).thenReturn(role);
     }
 
     @Test
     @DisplayName("普通用户访问管理接口被拒 403")
     void user_forbidden() throws Exception {
         loginAs("ROLE_USER");
-        mockMvc.perform(get("/api/admin/overview"))
+        mockMvc.perform(authed(get("/api/admin/overview")))
                 .andExpect(status().isForbidden());
     }
 
@@ -66,7 +76,7 @@ class AdminControllerTest {
     @DisplayName("管理员可访问总览 200")
     void admin_allowed() throws Exception {
         loginAs("ROLE_ADMIN");
-        mockMvc.perform(get("/api/admin/overview"))
+        mockMvc.perform(authed(get("/api/admin/overview")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -84,8 +94,7 @@ class AdminControllerTest {
         when(adminService.refreshJobs())
                 .thenReturn(new com.example.interview.service.job.JobAgentService.RefreshResult(2, 1, 1, 3, 0, 1));
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/jobs/refresh"))
+        mockMvc.perform(authed(post("/api/admin/jobs/refresh")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.upserted").value(2))
@@ -106,7 +115,7 @@ class AdminControllerTest {
         payload.put("enabledCount", 1L);
         when(adminService.sources()).thenReturn(payload);
 
-        mockMvc.perform(get("/api/admin/sources"))
+        mockMvc.perform(authed(get("/api/admin/sources")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.count").value(1))
@@ -124,10 +133,10 @@ class AdminControllerTest {
                 org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(job)));
 
-        mockMvc.perform(get("/api/admin/jobs")
+        mockMvc.perform(authed(get("/api/admin/jobs")
                         .param("keyword", "java")
                         .param("page", "0")
-                        .param("size", "10"))
+                        .param("size", "10")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(1))
@@ -143,7 +152,7 @@ class AdminControllerTest {
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
 
         // 小写 spring 校验放行，但 admin 查询同为大小写敏感 cb.equal —— 必须归一为 "SPRING"
-        mockMvc.perform(get("/api/admin/jobs").param("recruitType", "spring"))
+        mockMvc.perform(authed(get("/api/admin/jobs").param("recruitType", "spring")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(0));
@@ -157,12 +166,10 @@ class AdminControllerTest {
     void admin_deactivateAndActivateJob() throws Exception {
         loginAsAdmin();
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/jobs/1/deactivate"))
+        mockMvc.perform(authed(post("/api/admin/jobs/1/deactivate")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/jobs/1/activate"))
+        mockMvc.perform(authed(post("/api/admin/jobs/1/activate")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
         org.mockito.Mockito.verify(adminService).deactivateJob(1L);
@@ -174,8 +181,7 @@ class AdminControllerTest {
     void admin_deleteJob() throws Exception {
         loginAsAdmin();
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/api/admin/jobs/1"))
+        mockMvc.perform(authed(delete("/api/admin/jobs/1")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
         org.mockito.Mockito.verify(adminService).deleteJob(1L);
@@ -192,19 +198,16 @@ class AdminControllerTest {
         org.mockito.Mockito.doThrow(new com.example.interview.common.ResourceNotFoundException("岗位不存在"))
                 .when(adminService).deleteJob(999L);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/jobs/999/deactivate"))
+        mockMvc.perform(authed(post("/api/admin/jobs/999/deactivate")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("岗位不存在"));
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/jobs/999/activate"))
+        mockMvc.perform(authed(post("/api/admin/jobs/999/activate")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/api/admin/jobs/999"))
+        mockMvc.perform(authed(delete("/api/admin/jobs/999")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
     }
@@ -217,8 +220,7 @@ class AdminControllerTest {
                 .when(adminService).banUser(org.mockito.ArgumentMatchers.eq(999L),
                         org.mockito.ArgumentMatchers.any());
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/users/999/ban"))
+        mockMvc.perform(authed(post("/api/admin/users/999/ban")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("用户不存在"));
@@ -233,7 +235,7 @@ class AdminControllerTest {
                 org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(view)));
 
-        mockMvc.perform(get("/api/admin/users"))
+        mockMvc.perform(authed(get("/api/admin/users")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(1))
@@ -246,12 +248,10 @@ class AdminControllerTest {
     void admin_banAndUnbanUser() throws Exception {
         loginAsAdmin();
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/users/7/ban"))
+        mockMvc.perform(authed(post("/api/admin/users/7/ban")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .post("/api/admin/users/7/unban"))
+        mockMvc.perform(authed(post("/api/admin/users/7/unban")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
         // P2-07：封禁需带当前管理员 ID（供服务端拦截「禁用自己 / 最后一个管理员」）
@@ -268,7 +268,7 @@ class AdminControllerTest {
                 "aiCalls", java.util.Map.of("resume", 3L),
                 "jvm", java.util.Map.of("totalMb", 512)));
 
-        mockMvc.perform(get("/api/admin/metrics"))
+        mockMvc.perform(authed(get("/api/admin/metrics")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.aiCalls.resume").value(3))

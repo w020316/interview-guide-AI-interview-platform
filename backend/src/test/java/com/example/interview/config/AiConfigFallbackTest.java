@@ -6,11 +6,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.web.client.RestClient;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
-import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.Map;
 
@@ -50,8 +48,6 @@ class AiConfigFallbackTest {
         AiConfig config = new AiConfig();
         return config.fallbackChatModel(
                 props,
-                RestClient.builder(),
-                WebClient.builder(),
                 1L,
                 2L,
                 true,

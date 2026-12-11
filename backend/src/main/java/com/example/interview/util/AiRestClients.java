@@ -1,9 +1,11 @@
 package com.example.interview.util;
 
+import com.example.interview.ai.AiResponseDiagnosticInterceptor;
 import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientImpl;
 import com.openai.core.ClientOptions;
 import com.openai.core.Timeout;
+import okhttp3.Interceptor;
 import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 
 import java.time.Duration;
@@ -36,6 +38,16 @@ public final class AiRestClients {
 
     /** 默认读超时（秒）。远大于实测的 AI 单次耗时，只兜底真正的挂起。 */
     public static final long DEFAULT_READ_TIMEOUT_SECONDS = 60L;
+
+    /**
+     * 上游响应诊断拦截器（全进程共用一个实例，无状态）。
+     *
+     * <p>挂在**工厂内部**而不是各调用点：降级链节点、spring-ai 兜底模型、Embedding、
+     * 用户自持 Key、Key 连通性测试五条链路都从这里建客户端，统一挂载才能保证
+     * 「换了调用点也不会漏诊断」，同时避免历史上「同一请求被记录两次」的重复挂载问题
+     * （由 {@code AiChainRequestWiringTest} 断言恰好 1 次）。
+     */
+    private static final Interceptor DIAGNOSTIC = new AiResponseDiagnosticInterceptor();
 
     private static final String CONNECT_TIMEOUT_PROPERTY = "app.ai.self-key.connect-timeout-seconds";
     private static final String READ_TIMEOUT_PROPERTY = "app.ai.self-key.read-timeout-seconds";
@@ -138,6 +150,8 @@ public final class AiRestClients {
         String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
         SpringAiOpenAiHttpClient httpClient = SpringAiOpenAiHttpClient.builder()
                 .timeout(readTimeout)
+                // 401/错误体诊断（S4）：2.0 的传输层是 OkHttp，诊断只能挂在这里
+                .interceptor(DIAGNOSTIC)
                 .build();
         ClientOptions options = ClientOptions.builder()
                 .apiKey(useApiKey)

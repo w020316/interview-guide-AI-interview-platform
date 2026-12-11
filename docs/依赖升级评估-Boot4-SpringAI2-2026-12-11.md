@@ -128,15 +128,53 @@
 | `mvn compile` | ✅ 通过 |
 | `mvn test-compile` | ✅ 通过 |
 | `AiConfigFallbackTest` / `SelfKeyAwareChatModelTest` / `FallbackChatModelTest` / `AiRestClientsTest` | ✅ **51 项全部通过** |
-| `AiChainRequestWiringTest` | ❌ 1 项失败：仍断言「诊断拦截器恰好调用 1 次」，而该拦截器已随 RestClient 一起退场 → S4 补回（计划挂到 OkHttp 拦截器） |
-| `SecurityConfigTest` | ❌ 3 项失败：`/actuator/metrics` 与带合法 token 的受保护接口返回 401 而非 200/403 → 疑似 Spring Security 7 的测试切片装配变化，需 S5 排查 |
-| 全量 1762 项 | 未执行（S6） |
+| `AiChainRequestWiringTest` | ✅ S4 修复后 4 项全过（含「诊断拦截器恰好调用 1 次」） |
+| `SecurityConfigTest` | ✅ S5 修复后 15 项全过 |
+| 全量 1762 项 | ⏳ S6 执行中 |
 
-### 下一步（S4–S6）
+## 九点五、S4–S5 实施记录（2026-12-11 续）
 
-1. S4：把响应诊断挂到 `SpringAiOpenAiHttpClient.builder().interceptor(...)`，恢复「401 原文可读」能力，并让 `AiChainRequestWiringTest` 重新成立；
-2. S5：排查 `SecurityConfigTest` 的 401 回归（优先看 `@WebMvcTest` 切片是否还需引入 security 测试自动配置）；
-3. S6：全量回归 → 修完剩余失败 → 灰度部署 Render。
+### S4：上游响应诊断从 Spring 拦截器迁到 OkHttp
+
+| 项 | 内容 |
+|---|---|
+| 根因 | 2.0 的传输层是官方 OpenAI Java SDK（内部 OkHttp），`ClientHttpRequestInterceptor` 已不在请求链路上，401 响应体重新变成「不可见」 |
+| 做法 | `AiResponseDiagnosticInterceptor` 改为实现 `okhttp3.Interceptor`；`AiRestClients` 在建 `SpringAiOpenAiHttpClient` 时统一 `.interceptor(DIAGNOSTIC)`，五条链路（降级链节点 / spring-ai 兜底 / Embedding / 用户自持 Key / Key 连通性测试）自动获得诊断，不再依赖各调用点手工挂载 |
+| 关键实现 | 用 `Response.peekBody(64KB)` **非消费式**读快照，替代 1.x「读空 body 再包装」；**SSE 响应完全跳过嗅探**（`peekBody` 会阻塞到流结束，会把流式问答变成同步阻塞）；连接层异常原样上抛 |
+| 验证 | `AiResponseDiagnosticInterceptorTest` 重写为 11 项 OkHttp 用例（含「下游仍能读到完整 body」「SSE 不嗅探」「异常上抛」）；`AiChainRequestWiringTest` 4 项全过 |
+| 顺带清理 | 删除 `RestClientBuilderCloneExperiment`（其前提「AiConfig 用 clone 挂拦截器」已不存在）；`AiConfig` 里四段讲 RestClient 拦截器的历史注释与两个已无用途的 `RestClient.Builder`/`WebClient.Builder` 入参一并移除 |
+
+### S5：`SecurityConfigTest` 3 项 401 —— 这是**真实生产缺陷**，不是测试问题
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 带合法 token 访问受保护接口返回 401；管理员访问 `/actuator/metrics` 也 401 |
+| 排查证据 | 安全链过滤器顺序正常（`JwtAuthFilter` 在链内），但探针显示 `JwtAuthFilter` 的**执行时刻早于 `FilterChainProxy`**：它作为 `@Component` 被 Boot 额外自动注册成了普通 Servlet 过滤器，先于安全链执行；写入的 `SecurityContext` 随即被安全链首端的 `SecurityContextHolderFilter` 重新加载覆盖为空，而链内那一份又因 `OncePerRequestFilter`「本请求已过滤」被跳过 |
+| 为什么 3.x 没炸 | Boot 3.x 安全链（order=-100）先执行 → 链内那份完成认证，链外那份被跳过；Boot 4 的过滤器注册顺序变化后变成「链外先跑」，于是**所有带 Bearer token 的请求都会 401** |
+| 修复 | `SecurityConfig` 新增 `FilterRegistrationBean<JwtAuthFilter>` 并 `setEnabled(false)`，禁止重复注册，只保留安全链内的一份 |
+| 验证 | `SecurityConfigTest` 15 项全过 |
+
+### S6：全量回归暴露的两个系统性问题（已修）
+
+| 问题 | 现象（首轮全量：1752 项，13 失败 / 271 错误） | 根因 | 修复 |
+|---|---|---|---|
+| Jackson 2 的 `ObjectMapper` 不再被自动装配 | `ApplicationContextSmokeTest` 上下文加载失败（`knowledgeSeedInitializer → ragSearchService → objectMapper` 注入不到）；271 个 `@WebMvcTest` 切片用例连锁报错 | Boot 4 的 Web 序列化默认换成 **Jackson 3**（`tools.jackson.*`），自动配置只提供 Jackson 3 的 `JsonMapper`，不再有 `com.fasterxml.jackson.databind.ObjectMapper` Bean；本项目 40+ 处业务代码仍直接注入 Jackson 2 的 `ObjectMapper` | pom 增加 Boot 官方兼容模块 **`spring-boot-jackson2`**（提供 Jackson 2 的 `ObjectMapper`/Builder/`@JsonComponent` 自动配置，主应用与测试切片同时生效）。**不是**在自有 `@Configuration` 里 new 一个 Bean——那种写法 `@WebMvcTest` 切片扫不到，切片仍会缺 Bean（已实测） |
+| 测试里「预先设置 `SecurityContextHolder`」不再生效 | `AdminControllerTest` 13 项全部 401 | Spring Security 7 的 `SecurityContextHolderFilter` 会用请求仓库加载到的（空）上下文覆盖测试线程预置的认证。**已用 `main` 基线工作树实测确认**：同一测试在 Boot 3.3 上 13/13 通过，属框架行为收紧，不是测试写错 | 该测试改为走真实链路：mock `JwtUtil` + 携带 `Authorization: Bearer`，由 `JwtAuthFilter` 在安全链内完成认证（与线上一致）。其余 30+ 个切片测试不受影响——它们排除了安全自动配置或不加载 `SecurityConfig` |
+
+### 最终验证（S6 完成）
+
+| 项 | 结果 |
+|---|---|
+| `mvn -o -B -ntp test`（全量） | ✅ **1752 项，0 失败 / 0 错误 / 0 跳过** |
+| JaCoCo 0.8.16 `report` + `check` | ✅ `All coverage checks have been met`（跑前删过陈旧的 `%TEMP%/interview-guide-jacoco.exec`） |
+| 前端 | 未改动（本轮全部为后端依赖迁移） |
+| 分支 | `feat/boot4-springai2`（未合并 `main`、未部署） |
+
+<p>说明：第二轮全量曾出现 3 项 `UserAiKeyServiceTest` 失败（`baseUrl 无法解析有效主机`）。该测试的校验链路会真实解析 `api.x.com` 做 SSRF 判定，属**高强度并发跑测时的 DNS 瞬时失败**，单独重跑 9/9 通过，非代码回归；API Key 与 baseUrl 的校验文案与分支逻辑均未改动。</p>
+
+### 下一步
+
+1. 合并 `feat/boot4-springai2` → `main` 与线上灰度部署需你确认后执行（含 Render 启动内存、`/api/info`、AI 主链路三项冒烟）；
 
 ## 十、来源
 

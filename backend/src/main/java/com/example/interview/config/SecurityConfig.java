@@ -250,6 +250,31 @@ public class SecurityConfig {
                 || normalized.contains("0.0.0.0");
     }
 
+    /**
+     * 禁止 {@link JwtAuthFilter} 的「普通 Servlet 过滤器」自动注册（Boot 4 真机回归发现）。
+     *
+     * <p>它是一个 {@code @Component} 且实现 {@code Filter}，Boot 会把它**额外**注册进 Servlet
+     * 容器，与 {@link #filterChain} 里的那一份形成两份：
+     * <pre>
+     *   Boot 3.x：安全链（order=-100）先执行 → 链内那份完成认证，链外那份被
+     *            {@code OncePerRequestFilter} 跳过，行为正确；
+     *   Boot 4  ：链外那份先执行（实测早于 FilterChainProxy）→ 写入的 SecurityContext
+     *            被安全链首端的 {@code SecurityContextHolderFilter} 重新加载覆盖为空，
+     *            而链内那份又因「本请求已过滤」被跳过 → 所有携带合法 token 的请求都变成 401。
+     * </pre>
+     * 只保留安全链内的一份，才能保证「认证发生在 SecurityContextHolderFilter 之后」。
+     *
+     * <p>这是本项目的真实缺陷（不只是测试问题）：任何携带 Bearer token 的线上请求都会 401。
+     */
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<JwtAuthFilter> jwtAuthFilterRegistration(
+            JwtAuthFilter filter) {
+        org.springframework.boot.web.servlet.FilterRegistrationBean<JwtAuthFilter> registration =
+                new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

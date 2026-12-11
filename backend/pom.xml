@@ -171,6 +171,16 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- Boot 4 默认换到 Jackson 3（tools.jackson.*）做 Web 序列化，不再自动提供
+             com.fasterxml.jackson.databind.ObjectMapper。本项目 40+ 处业务代码直接注入
+             Jackson 2 的 ObjectMapper，缺 Bean 会导致**上下文启动失败**。
+             这里引入 Boot 官方的 Jackson 2 兼容自动配置（提供 ObjectMapper Bean、
+             Jackson2ObjectMapperBuilder 与 @JsonComponent 支持），
+             保证主应用与各 @WebMvcTest 切片行为与 Boot 3 一致。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson2</artifactId>
+        </dependency>
 
         <!-- Bean Validation -->
         <dependency>

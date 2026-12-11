@@ -16,8 +16,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -51,83 +49,14 @@ public class AiConfig {
     private static final Logger log = LoggerFactory.getLogger(AiConfig.class);
 
     /**
-     * 上游 AI 响应诊断拦截器（单例复用）。
-     *
-     * <p>有状态可复用：拦截器本身无实例字段，且下游 {@code OpenAiApi} 会按需 clone
-     * {@code RestClient.Builder}，共用同一拦截器实例不会产生交叉污染，同时避免每次
-     * 构造节点都 new 一个新对象。
-     *
-     * <p>v1.34.1 清理（P3-1）：原有一个 {@code diagnosticInterceptorAttached} 静态标志
-     * 声称用于「防拦截器重复堆叠的幂等保护」，但全仓无任何读写点（死代码），且其前提也不成立——
-     * 每个降级链节点都需要各自的 builder 挂载一次，本就该按节点挂载而非全局一次。已删除。
-     */
-    /**
-     * 上游 AI 响应诊断（Spring AI 2.0 迁移说明）：
+     * 上游响应诊断（S4，2026-12-11）：
      *
      * <p>1.x 时代靠 {@code RestClient} 的 {@code ClientHttpRequestInterceptor} 抓 401 响应体；
-     * 2.0 的传输层换成官方 SDK 内部的 OkHttp，原拦截器不再生效。
-     * 诊断能力的等价实现应挂到 {@code SpringAiOpenAiHttpClient.builder().interceptor(...)}，
-     * 本轮迁移先保证编译与主链路可用，诊断增强在 S4 单独补回（任务已记录在升级评估文档）。
+     * 2.0 传输层换成官方 OpenAI SDK 内部的 OkHttp，原拦截器已退场，
+     * 改为 OkHttp {@code Interceptor}（{@code AiResponseDiagnosticInterceptor}），
+     * 由 {@code AiRestClients} 在建客户端时统一挂载——所有 AI 链路（降级链节点、兜底模型、
+     * Embedding、用户自持 Key）因此自动获得诊断能力，且不会重复挂载。
      */
-
-    /**
-     * P0-03 修复（2026-09-19 真机验证）：把诊断拦截器挂到 ChatModel 统一使用的
-     * {@code RestClient.Builder} 上。
-     *
-     * <p>为什么单独抽一个方法：{@code RestClient.Builder} 是**原型作用域**，
-     * Spring 每次注入都是新实例，因此「在哪个实例上挂拦截器」必须显式表达，
-     * 不能依赖「某个地方挂过、别处也能沾光」。
-     *
-     * <p><b>2026-09-26 更正（第三轮）</b>：此处原注释断言「clone() 不继承
-     * {@code requestInterceptors}（Spring 6.1.21 只拷贝 messageConverters/requestFactory 等，
-     * 不含拦截器列表），因此拦截器一次都没被调用过」。该结论**无法复现** ——
-     * 本项目实际解析的正是 spring-web **6.1.21**，用本地 HttpServer 实测（见
-     * {@code RestClientBuilderCloneExperiment}）：
-     *
-     * <ul>
-     *   <li>{@code builder.clone().build()} → 拦截器**照常执行**（clone 保留了拦截器列表）</li>
-     *   <li>{@code builder.clone().requestInterceptor(f).clone().build()} → f 照常执行
-     *       （即本方法的形状）</li>
-     *   <li>{@code clone()} 同时**保留 requestFactory**</li>
-     * </ul>
-     *
-     * <p>所以「拦截器从未被调用」的真实原因不是 clone，而更可能是当时把拦截器挂在了
-     * 另一个 builder 实例上（原型作用域下极易发生）。<b>当前写法仍然是对的、也是推荐的</b>
-     * —— 在每个真正被使用的 builder 上显式挂载，不依赖 clone 语义；
-     * 只是**别再把「clone 丢拦截器」当成事实去推断其他问题**，那会导致误诊。
-     *
-     * <p>另注：{@link #fallbackChatModel} 会在入参 builder 上先挂一次本拦截器，
-     * 而各节点又经本方法挂一次 —— 同一拦截器在节点 builder 上会出现两份。
-     * 影响仅是重复记录一次响应体快照（拦截器本身幂等），无功能影响；
-     * 保留现状是因为去重需要改动 AI 关键链路的装配顺序，收益不抵风险。
-     */
-
-
-    /**
-     * P0-04 修复（2026-09-19 真机验证）：AI 调用统一使用标准 JDK HttpClient 作为
-     * {@code RestClient} 的传输层，替换 Spring 默认的 {@code SimpleClientHttpRequestFactory}。
-     *
-     * <p>为什么必须换（实测堆栈）：
-     * <pre>
-     * HttpRetryException: cannot retry due to server authentication, in streaming mode
-     *   at sun.net.www.protocol.http.HttpURLConnection.getInputStream0
-     *   at SimpleClientHttpResponse.getStatusCode
-     * </pre>
-     * Spring 默认工厂底层是 {@code HttpURLConnection}。当上游返回 **401** 时，
-     * {@code HttpURLConnection} 会走"服务器要求认证"分支，在请求体为流式（POST + body）的场景下
-     * 无法自动重试，直接抛 {@link java.net.HttpRetryException}，并且**不读取、也不保留响应体**。
-     * 于是上游精心给出的
-     * {@code {"error":{"code":"","message":"Invalid token (request id: ...)","type":"AgnesAI_error"}}
-     * 被彻底丢弃——这正是「密钥失效」这类配置故障在日志中只剩
-     * 「Error while extracting response for type [ChatCompletion]」的唯一原因。
-     *
-     * <p>换成 JDK {@code HttpClient}（{@link JdkClientHttpRequestFactory}）后：
-     * 401 会作为一个**正常的响应**返回，响应体完整可读，诊断拦截器也就能抓到原文。
-     *
-     * <p>兜底策略：若构建失败（理论上不会，JDK 11+ 必带 HttpClient），退回原工厂，
-     * 保证 Bean 构造不因传输层选型而失败——功能可用性优先于可观测性。
-     */
-
 
     /**
      * 多厂商降级链 ChatModel（主 Bean）
@@ -138,8 +67,6 @@ public class AiConfig {
     @Primary
     public ChatModel fallbackChatModel(
             AiProviderProperties props,
-            RestClient.Builder restClientBuilder,
-            WebClient.Builder webClientBuilder,
             @Value("${app.ai.connect-timeout-seconds:10}") long connectTimeoutSeconds,
             @Value("${app.ai.read-timeout-seconds:240}") long readTimeoutSeconds,
             @Value("${app.ai.rate-limit.enabled:true}") boolean rateLimitEnabled,
@@ -149,30 +76,9 @@ public class AiConfig {
             @Value("${spring.ai.openai.chat.options.model:agnes-3.0-flash}") String springAiModel,
             com.example.interview.service.UserAiKeyService userAiKeyService) {
         // 同步调用：连接 10s + 读超时兜底，保证闸门许可有限时间内释放。
-        // P0-04：传输层换 JDK HttpClient，上游 401 时响应体不再被 HttpRetryException 吞掉。
         // Spring AI 2.0（2026-12-11）：RestClient/WebClient 与 RetryTemplate 已从 ChatModel 构造中移除，
-        // 超时与有界重试统一由 AiRestClients.openAiClient(...) 在官方 SDK 的 ClientOptions 上设置。
-        // 入参 builder 保留仅为兼容既有测试装配，本方法不再使用。
-        // P3（2026-09-19 真机验证）：加装响应诊断拦截器。
-        // 上游 AI 网关鉴权失败时返回 401 + {"error":{"message":"Invalid token (request id: ...)"}}，
-        // 但默认的 SimpleClientHttpRequestFactory 在鉴权失败下抛 HttpRetryException，
-        // **把响应体彻底吞掉**，Spring AI 侧只剩「Error while extracting response」（实测 cause 数为 0），
-        // 导致「密钥失效」这类必须人工处理的配置故障在日志里毫无线索。
-        // 拦截器在解析前抓一份响应体快照，命中 error 特征即记录原始内容。
-        //
-        // 2026-09-26（第三轮）移除这里的一次重复挂载。
-        //
-        // 原先在这里挂一次、各使用点又经 withDiagnostics(...) 挂一次。当时的理由是
-        // 「clone() 不继承 requestInterceptors」——该结论已被实测推翻（clone 会保留拦截器，
-        // 见 withDiagnostics 注释），因此这里那一次是**冗余**的：
-        // 下游三个使用点（降级链节点 / spring-ai 兜底模型 / embedding 模型）**全部**走
-        // withDiagnostics(...)，没有一个直接用入参 builder。
-        //
-        // 后果实测：上游返回 401 时，同一请求被诊断拦截器记录**两次**（日志重复一条、
-        // 响应体快照多做一次），排查时会误以为发生了两次故障。
-        // 移除后由 AiChainRequestWiringTest 断言「恰好 1 次」锁死。
-        // 流式调用（SSE）：classpath 无 Reactor Netty，WebClient 默认走 JDK HttpClient，
-        // 此处配置连接超时；流式整体时长由 SseEmitter 超时与客户端兜底约束
+        // 超时、有界重试与诊断拦截器统一由 AiRestClients.openAiClient(...) 在官方 SDK 上设置。
+        // 原先为此保留的 RestClient.Builder / WebClient.Builder 入参已无任何使用点，一并删除。
 
 
         List<ChatModel> delegates = new ArrayList<>();
@@ -226,8 +132,7 @@ public class AiConfig {
             log.error("app.ai.chain 未解析出任何可用 AI 提供方（各节点 api-key 均为空），"
                     + "已回退 spring.ai.openai.*（base-url={}, model={}）。"
                     + "请检查 AI_API_KEY / AI_EMBEDDING_* 等环境变量是否注入。", springAiBaseUrl, springAiModel);
-            delegates.add(buildSpringAiFallbackModel(
-                    restClientBuilder, webClientBuilder, springAiBaseUrl, springAiApiKey, springAiModel));
+            delegates.add(buildSpringAiFallbackModel(springAiBaseUrl, springAiApiKey, springAiModel));
             names.add("spring-ai-openai/" + (springAiModel == null || springAiModel.isBlank()
                     ? "agnes-3.0-flash" : springAiModel.trim()));
             rateLimitKeys.add(normalizeOpenAiBaseUrl(springAiBaseUrl));
@@ -251,13 +156,11 @@ public class AiConfig {
     /**
      * 构造 spring.ai.openai.* 兜底模型（降级链为空时使用）。
      *
-     * <p>与 {@link #openAiEmbeddingModel} 一致：OpenAiApi 会自行拼接 {@code /v1/chat/completions}，
-     * 因此 base-url 若误带 {@code /v1} 后缀会被剥离，避免出现 {@code /v1/v1/...} 404。
+     * <p>与 {@link #openAiEmbeddingModel} 一致：base-url 统一经
+     * {@link #versionedBaseUrl(String)} 补/保留版本段（2.0 的 SDK 直接拼 {@code /chat/completions}）。
      * api-key 缺失时使用占位符——只保证应用可启动，调用时由 AI 提供方返回 401 并转为友好文案。
      */
-    private OpenAiChatModel buildSpringAiFallbackModel(RestClient.Builder restClientBuilder,
-                                                       WebClient.Builder webClientBuilder,
-                                                       String baseUrl, String apiKey, String model) {
+    private OpenAiChatModel buildSpringAiFallbackModel(String baseUrl, String apiKey, String model) {
         String useBaseUrl = normalizeOpenAiBaseUrl(baseUrl);
         String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
         String useModel = (model == null || model.isBlank()) ? "agnes-3.0-flash" : model.trim();
@@ -275,40 +178,23 @@ public class AiConfig {
      *
      * <p>官方 SDK 直接拼 {@code /chat/completions}，不再像 1.x 的 {@code OpenAiApi} 那样硬编码 {@code /v1}。
      * 因此：标准 OpenAI 兼容厂商补 {@code /v1}；已经是 {@code /vN}（N≠1，如智谱 {@code /api/paas/v4}）的原样保留。
-     * 这样 1.x 时代「智谱被多拼一层 /v1 导致 404」的补丁（VersionPathRewriteInterceptor）彻底不需要了。
+     * 1.x 时代「智谱被多拼一层 /v1 导致 404」的路径重写补丁因此彻底退场。
      */
     static String versionedBaseUrl(String baseUrl) {
         return AiRestClients.versionedBaseUrl(baseUrl);
     }
 
     /**
-     * 把任意厂商的 OpenAI 兼容 base-url 规范成 Spring AI 期望的形态。
+     * 把任意厂商的 OpenAI 兼容 base-url 规范化，供**限流 key** 使用（同账户多节点共用一个令牌桶）。
      *
-     * <p>P0-05 修复（2026-09-20 免费模型接入实测发现，最隐蔽的一个缺陷）：
-     * Spring AI 的 {@code OpenAiApi} 内部**硬编码**拼接 {@code /v1/chat/completions}
-     * 与 {@code /v1/embeddings}（已用反射探针实测确认），因此它只能对接
-     * 「版本段恰好是 v1」的厂商：
-     * <pre>
-     *   Agnes   https://apihub.agnes-ai.com            → /v1/chat/completions        ✅
-     *   智谱    https://open.bigmodel.cn/api/paas/v4   → /api/paas/v4/v1/chat/...    ❌ 404
-     * </pre>
-     * 智谱的版本段是 {@code /v4}，且实测其**只认** {@code /api/paas/v4/chat/completions}
-     * （穷举验证：{@code /v4/v1/...}、{@code /v3/...}、{@code /paas/paas/v4/...} 全部 404）。
-     *
-     * <p>由于 base-url 无论怎么写都无法让「硬拼 /v1」得到「不要 /v1」的结果，
-     * 这里改用**重写请求路径**的方式：把 base-url 设为厂商的完整版本前缀
-     * （智谱为 {@code .../api/paas/v4}），再由
-     * {@link com.example.interview.ai.VersionPathRewriteInterceptor} 在发送前
-     * 把 Spring AI 多拼的那层 {@code /v1} 去掉。
-     *
-     * <p>返回值即为应当传给 {@code OpenAiApi.builder().baseUrl(...)} 的地址。
+     * <p>P0-05 背景（2026-09-20）：1.x 的 {@code OpenAiApi} 内部**硬编码**拼接
+     * {@code /v1/chat/completions}，因此智谱 {@code /api/paas/v4} 会被拼成
+     * {@code /api/paas/v4/v1/chat/completions} 而必然 404，历史上靠路径重写拦截器绕过。
+     * 2.0 改为「base-url 自带版本段」（见 {@link #versionedBaseUrl(String)}），该补丁已删除；
+     * 本方法只剩「去掉误带的 /v1 与尾斜杠」这一职责，用于生成稳定的限流 key。
      */
     static String toOpenAiCompatibleBaseUrl(String baseUrl) {
-        String use = normalizeOpenAiBaseUrl(baseUrl);
-        if (needsV1Stripping(use)) {
-            log.info("检测到非 v1 版本段的 OpenAI 兼容厂商，将启用 /v1 路径重写：baseUrl={}", use);
-        }
-        return use;
+        return normalizeOpenAiBaseUrl(baseUrl);
     }
 
     /**
@@ -345,12 +231,10 @@ public class AiConfig {
     /**
      * 规范化 OpenAI 兼容 base-url（Agnes 等标准 OpenAI 协议厂商）。
      *
-     * <p>OpenAiApi 会自行拼接 {@code /v1/chat/completions}，配置值若误带 {@code /v1}
-     * 后缀会产生 {@code /v1/v1/...} 404，此处统一剥离末尾 {@code /v1}。
+     * <p>配置值若误带 {@code /v1} 后缀会与 {@link #versionedBaseUrl(String)} 的补全逻辑叠加，
+     * 产生 {@code /v1/v1/...} 404，此处统一剥离末尾 {@code /v1} 与尾斜杠。
      *
-     * <p>注意：智谱 {@code /api/paas/v4} 这类**非 v1 版本段**不走剥离逻辑
-     * （它本来就需要保留 v4），其路径差异由
-     * {@link com.example.interview.ai.VersionPathRewriteInterceptor} 处理。
+     * <p>注意：智谱 {@code /api/paas/v4} 这类**非 v1 版本段**不走剥离逻辑（它本来就需要保留 v4）。
      */
     static String normalizeOpenAiBaseUrl(String baseUrl) {
         String useBaseUrl = (baseUrl == null || baseUrl.isBlank())
@@ -379,7 +263,6 @@ public class AiConfig {
      */
     @Bean
     public OpenAiEmbeddingModel openAiEmbeddingModel(
-            RestClient.Builder restClientBuilder,
             @Value("${spring.ai.openai.api-key}") String apiKey,
             @Value("${spring.ai.openai.base-url}") String baseUrl,
             @Value("${spring.ai.openai.embedding.options.model:text-embedding-3-small}") String embeddingModel,

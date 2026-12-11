@@ -1,18 +1,17 @@
 package com.example.interview.ai;
 
+import okhttp3.Interceptor;
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.client.ClientHttpRequestExecution;
-import org.springframework.http.client.ClientHttpRequestInterceptor;
-import org.springframework.http.client.ClientHttpResponse;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 
 /**
- * AI 上游响应诊断拦截器
+ * AI 上游响应诊断拦截器（OkHttp 实现，Spring AI 2.0 迁移后）
  *
  * ── 为什么需要它（2026-09-19 真机验证发现）─────────────────────────────
  * 现象：AI 全链路失败时，用户只看到「AI 服务暂时不可用」，日志里只有
@@ -21,34 +20,41 @@ import java.nio.charset.StandardCharsets;
  *
  * 根因：上游 AI 网关（如 Agnes）在鉴权失败时返回 **HTTP 401** + 可读错误体：
  *         {"error":{"code":"","message":"Invalid token (request id: ...)","type":"AgnesAI_error"}}
- *       而 Spring 默认的 {@code SimpleClientHttpRequestFactory} 底层是 JDK
- *       {@code HttpURLConnection}：遇到 401 且请求体为流式（POST）时无法自动重试，
- *       直接抛 {@code HttpRetryException: cannot retry due to server authentication, in streaming mode}，
- *       **既不读取也不保留响应体**。Spring AI 侧因此只剩「Error while extracting response」，
+ *       而默认传输层在鉴权失败下会吞掉响应体，Spring AI 侧只剩「Error while extracting response」，
  *       异常 cause 链实测为 0 层，「密钥失效」这个明确需要人工介入的配置故障被彻底隐藏。
  *
- * 本拦截器在响应进入 Spring AI 解析逻辑**之前**读一份响应体快照，命中错误关键字时
- * 记录 WARN 日志，让「Invalid token / insufficient balance / model not found」这类
+ * 本拦截器在响应进入解析逻辑**之前**读一份响应体快照，命中错误关键字时
+ * 记录 WARN/ERROR 日志，让「Invalid token / insufficient balance / model not found」这类
  * 配置故障在运维日志里直接可见。
  *
- * ── 前提（P0-04，2026-09-19）─────────────────────────────────────────
- * 光有拦截器不够：{@code HttpURLConnection} 的 401 分支**根本进不到拦截器**。
- * 传输层已切换为 JDK {@code HttpClient}（见 AiConfig#aiRequestFactory），
- * 401 作为正常响应返回、响应体完整可读，本拦截器才有意义。
+ * ── Spring AI 2.0 迁移（2026-12-11，S4）────────────────────────────────
+ * 2.0 的传输层换成官方 OpenAI Java SDK（内部 OkHttp），Spring 的
+ * {@code ClientHttpRequestInterceptor} 不再处于请求链路上，因此本类改为实现
+ * {@link Interceptor}，由 {@code AiRestClients} 统一挂到
+ * {@code SpringAiOpenAiHttpClient.builder().interceptor(...)}。
  *
  * ── 实现要点 ─────────────────────────────────────────────────────────
- * - 用 {@link BufferingClientHttpResponseWrapper} 包裹原始响应：把 body 读进内存后
- *   重新包装返回，**下游仍能正常读取**（否则流被消费一次就空了，会破坏正常请求）。
+ * - 用 {@link Response#peekBody(long)} 取快照：它是**非消费式**读取，原响应体仍可被
+ *   SDK 完整读取，因此不需要再手工包装响应体。
  * - 只对「看起来不是正常 chat completion」的响应做日志（JSON 顶层出现 error 字段，
  *   或非 2xx）。正常响应不产生任何日志噪音。
- * - 任何异常都吞掉：诊断逻辑绝不能影响主流程。
+ * - **流式（SSE）响应绝不嗅探**：peekBody 会阻塞到凑满上限或流结束，而 SSE 的结束
+ *   可能在数十秒之后，嗅探会把流式问答变成同步阻塞。
+ * - 任何诊断异常都吞掉：诊断逻辑绝不能影响主流程；但连接层异常必须原样上抛。
  */
-public class AiResponseDiagnosticInterceptor implements ClientHttpRequestInterceptor {
+public class AiResponseDiagnosticInterceptor implements Interceptor {
 
     private static final Logger log = LoggerFactory.getLogger(AiResponseDiagnosticInterceptor.class);
 
     /** 单次记录的最大响应体长度，避免大响应撑爆日志 */
     private static final int MAX_SNIPPET = 600;
+
+    /**
+     * 单次最多嗅探的响应体字节数。
+     *
+     * <p>纯诊断用途，不需要读全量；64KB 足以覆盖任何厂商的错误体（实测都在 1KB 内）。
+     */
+    static final long MAX_SNIFF_BYTES = 64 * 1024L;
 
     /** 判定为「上游错误体」的关键字（大小写敏感的低层匹配 + 小写匹配双保险） */
     private static final String[] ERROR_HINTS = {
@@ -70,68 +76,69 @@ public class AiResponseDiagnosticInterceptor implements ClientHttpRequestInterce
     };
 
     @Override
-    public ClientHttpResponse intercept(org.springframework.http.HttpRequest request, byte[] body,
-                                        ClientHttpRequestExecution execution) throws IOException {
-        ClientHttpResponse response = execution.execute(request, body);
+    public Response intercept(Chain chain) throws IOException {
+        Request request = chain.request();
 
-        // 读取状态码本身也可能抛异常（如上游 TLS/协议层故障）。
-        // 这里必须放宽到 Throwable 且**不吞掉**——异常要继续抛给上层，
-        // 因为此时没有任何可用的响应对象能返回（旧实现在此漏了保护，
-        // 导致 HttpRetryException 从本行直接穿出，既没日志也破坏了语义）。
-        int status;
+        // 连接层异常（DNS/建连/TLS/超时）必须原样上抛，交给 FallbackChatModel 分流，
+        // 这里不能包 try/catch 吞掉。
+        Response response = chain.proceed(request);
+
         try {
-            status = response.getStatusCode().value();
+            sniff(request, response);
         } catch (Throwable t) {
-            log.warn("AI 上游响应状态码读取失败（疑似连接层问题）：url={}, 原因={}",
-                    safeUri(request), t.toString());
-            throw t instanceof IOException io ? io : new IOException(t);
+            // 诊断失败绝不影响主流程（此时 response 仍未被消费，可正常返回）
+            log.debug("AI 响应诊断拦截器异常（已忽略，不影响主流程）：{}", t.toString());
+        }
+        return response;
+    }
+
+    /** 读一份响应体快照并按需记录日志；不消费原响应体。 */
+    private void sniff(Request request, Response response) {
+        int status = response.code();
+        boolean suspiciousStatus = status < 200 || status >= 300;
+
+        ResponseBody body = response.body();
+        if (body == null || isStreaming(body)) {
+            // 流式响应不能嗅探（会阻塞到流结束）；无 body 也没有可诊断内容。
+            // 注意：非 2xx 且无 body 的极端场景会失去一条日志，但绝不牺牲流式可用性。
+            return;
         }
 
+        String text;
         try {
-            // v1.34.1 修正（P2-12 ③）：此处**对所有响应无条件缓冲响应体**，这是必需的、而非疏漏——
-            // 本拦截器存在的意义正是捕获「HTTP 200 但 body 是 {"error":{...}}」这种假成功
-            // （上游网关的典型形态），而错误特征只存在于 body 中，不读 body 就无法识别。
-            // 由于 body 被消费，必须用 BufferingClientHttpResponseWrapper 重新包装供下游复用，
-            // 因此**正常路径也会多一次内存拷贝**——这是诊断能力换来的已知代价，
-            // 此前注释误述为「只在非成功或疑似错误时才缓冲」，与实现不符。
-            // 若将来需要消除该开销，应改为可配置开关（如 app.ai.diagnostics.body-sniff=false），
-            // 而不是删掉读取逻辑（会同时失去 200-假成功 的检出能力）。
-            boolean suspiciousStatus = status < 200 || status >= 300;
-            byte[] snapshot;
-            try {
-                snapshot = response.getBody().readAllBytes();
-            } catch (Exception e) {
-                // 读不出就不干预，直接放行原响应（它已被消费，但这是异常路径，主流程本就失败）
-                log.warn("AI 上游响应体读取失败：url={}, status={}, 原因={}",
-                        safeUri(request), status, e.toString());
-                return response;
-            }
-
-            String text = new String(snapshot, StandardCharsets.UTF_8);
-            if (looksLikeError(text) || suspiciousStatus) {
-                if (isConfigFault(text)) {
-                    // 配置类故障：不改配置永远好不了，用 ERROR 让告警能直接命中
-                    log.error("AI 上游返回配置类故障（需人工处理，通常是 API Key 失效/欠费/模型下线）："
-                                    + "url={}, status={}, body={}",
-                            safeUri(request), status, snippet(text));
-                } else {
-                    log.warn("AI 上游返回异常响应：url={}, status={}, body={}",
-                            safeUri(request), status, snippet(text));
-                }
-            }
-
-            // 重新包装，保证下游（Spring AI 的 Jackson 反序列化）仍能完整读取
-            return new BufferingClientHttpResponseWrapper(response, snapshot);
+            // 非消费式读取：OkHttp 用 source().peek() 实现，下游仍能读到完整 body。
+            // 这是相比 1.x 时代「读空 body 再包装」更安全的做法。
+            text = response.peekBody(MAX_SNIFF_BYTES).string();
         } catch (Exception e) {
-            log.debug("AI 响应诊断拦截器异常（已忽略，不影响主流程）：{}", e.getMessage());
-            return response;
+            log.warn("AI 上游响应体读取失败：url={}, status={}, 原因={}",
+                    safeUrl(request), status, e.toString());
+            return;
+        }
+
+        if (!looksLikeError(text) && !suspiciousStatus) {
+            return;
+        }
+        if (isConfigFault(text)) {
+            // 配置类故障：不改配置永远好不了，用 ERROR 让告警能直接命中
+            log.error("AI 上游返回配置类故障（需人工处理，通常是 API Key 失效/欠费/模型下线）："
+                            + "url={}, status={}, body={}",
+                    safeUrl(request), status, snippet(text));
+        } else {
+            log.warn("AI 上游返回异常响应：url={}, status={}, body={}",
+                    safeUrl(request), status, snippet(text));
         }
     }
 
-    /** URI 取值本身也不该影响主流程，兜底返回占位串 */
-    private static String safeUri(org.springframework.http.HttpRequest request) {
+    /** SSE / 事件流：绝不 peek，否则会阻塞到流结束 */
+    private static boolean isStreaming(ResponseBody body) {
+        MediaType contentType = body.contentType();
+        return contentType != null && contentType.toString().toLowerCase().contains("text/event-stream");
+    }
+
+    /** URL 取值本身也不该影响主流程，兜底返回占位串 */
+    private static String safeUrl(Request request) {
         try {
-            return String.valueOf(request.getURI());
+            return request.url().toString();
         } catch (Throwable t) {
             return "<unknown>";
         }
@@ -172,48 +179,5 @@ public class AiResponseDiagnosticInterceptor implements ClientHttpRequestInterce
         }
         String one = text.replaceAll("\\s+", " ").trim();
         return one.length() > MAX_SNIPPET ? one.substring(0, MAX_SNIPPET) + "..." : one;
-    }
-}
-
-/**
- * 把已读入内存的字节重新包装成可重复读取的响应。
- *
- * <p>标准库的 {@code org.springframework.http.client.BufferingClientHttpResponseWrapper}
- * 需要构造参数，而 Spring Framework 6.1 的该实现只提供无参（需自行 setBody）或
- * 直接包装 body 的形式。这里自建一个最小实现，避免版本差异带来的编译问题。
- */
-class BufferingClientHttpResponseWrapper implements ClientHttpResponse {
-
-    private final ClientHttpResponse delegate;
-    private final byte[] body;
-
-    BufferingClientHttpResponseWrapper(ClientHttpResponse delegate, byte[] body) {
-        this.delegate = delegate;
-        this.body = body;
-    }
-
-    @Override
-    public org.springframework.http.HttpStatusCode getStatusCode() throws IOException {
-        return delegate.getStatusCode();
-    }
-
-    @Override
-    public String getStatusText() throws IOException {
-        return delegate.getStatusText();
-    }
-
-    @Override
-    public void close() {
-        delegate.close();
-    }
-
-    @Override
-    public InputStream getBody() {
-        return new ByteArrayInputStream(body);
-    }
-
-    @Override
-    public org.springframework.http.HttpHeaders getHeaders() {
-        return delegate.getHeaders();
     }
 }

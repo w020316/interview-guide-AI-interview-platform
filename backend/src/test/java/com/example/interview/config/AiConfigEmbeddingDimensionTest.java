@@ -4,9 +4,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
-import org.springframework.web.client.RestClient;
-
-import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -23,10 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class AiConfigEmbeddingDimensionTest {
 
-    private static OpenAiEmbeddingOptions extractDefaultOptions(OpenAiEmbeddingModel model) throws Exception {
-        Field f = OpenAiEmbeddingModel.class.getDeclaredField("defaultOptions");
-        f.setAccessible(true);
-        return (OpenAiEmbeddingOptions) f.get(model);
+    /**
+     * Spring AI 2.0 起 {@code OpenAiEmbeddingModel} 不再把选项存到私有的
+     * {@code defaultOptions} 字段（1.x 靠反射读取），改为公开的 {@link OpenAiEmbeddingModel#getOptions()}。
+     */
+    private static OpenAiEmbeddingOptions extractDefaultOptions(OpenAiEmbeddingModel model) {
+        return model.getOptions();
     }
 
     @Test
@@ -34,7 +33,6 @@ class AiConfigEmbeddingDimensionTest {
     void configuredDimensionsAreCarriedIntoEmbeddingOptions() throws Exception {
         AiConfig config = new AiConfig();
         OpenAiEmbeddingModel model = config.openAiEmbeddingModel(
-                RestClient.builder(),
                 "sk-test",
                 "https://api.openai.com/v1",
                 "text-embedding-3-small",
@@ -53,7 +51,6 @@ class AiConfigEmbeddingDimensionTest {
     void zeroDimensionsAreNotSet() throws Exception {
         AiConfig config = new AiConfig();
         OpenAiEmbeddingModel model = config.openAiEmbeddingModel(
-                RestClient.builder(),
                 "sk-test",
                 "https://api.openai.com/v1",
                 "text-embedding-3-small",

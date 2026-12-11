@@ -8,8 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.reactive.function.client.WebClient;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -102,7 +100,7 @@ class AiChainRequestWiringTest {
 
         AiConfig config = new AiConfig();
         ChatModel model = config.fallbackChatModel(
-                props, RestClient.builder(), WebClient.builder(), 1L, 2L, true, 2,
+                props, 1L, 2L, true, 2,
                 "https://apihub.agnes-ai.com", "sk-placeholder", "agnes-2.5-flash",
                 new com.example.interview.service.UserAiKeyService(
                         org.mockito.Mockito.mock(com.example.interview.repository.UserAiSettingRepository.class),
