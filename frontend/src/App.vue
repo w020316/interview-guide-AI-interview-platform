@@ -318,6 +318,11 @@
           <p class="footer-desc">基于 Spring Boot 3.3 + Spring AI 1.1 + Vue 3 构建，为求职者打造的智能面试准备平台 · AI 生成内容仅供参考</p>
           <p class="footer-copy">
             © 2026 AI 面试助手 · MIT License
+            <button class="version-link" @click="openLegalDialog('terms')">用户协议</button>
+            <button class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
+            <button class="version-link" @click="openLegalDialog('faq')">帮助与 FAQ</button>
+            <button class="version-link" @click="openLegalDialog('feedback')">意见反馈</button>
+            <button class="version-link" @click="openLegalDialog('about')">关于我们</button>
             <button class="version-link" @click="openChangelog">
               v{{ CURRENT_VERSION }}
               <!-- v1.34.1（UX P2-3）：存在未读更新时给一个轻量红点提示，
@@ -540,6 +545,32 @@ watch(
 )
 
 /** 手动打开版本更新：用户主动查看，视为已读 */
+function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about') {
+  const map = {
+    terms: {
+      title: '用户协议',
+      body: '本平台（OfferGo / AI 面试助手）提供简历分析、JD 拆解、模拟面试与求职追踪等辅助工具。所有 AI 生成内容仅供参考，不构成录用或法律承诺；请勿上传涉密或违法违规信息。'
+    },
+    privacy: {
+      title: '隐私政策',
+      body: '我们仅在提供核心功能所需的范围内收集并存储您的账号信息、简历文本与面试记录。您可随时在个人中心或历史记录中删除相关数据，或联系 support@offergo.dev 申请注销与清理。'
+    },
+    faq: {
+      title: '帮助中心 / FAQ',
+      body: '1. 首次使用 AI 功能若遇冷启动，请稍候片刻重试；2. 简历分析与模拟面试均支持在历史记录中查看与删除；3. 如需在个人中心使用自持 Key，可前往个人中心 → AI 设置配置。'
+    },
+    feedback: {
+      title: '意见反馈',
+      body: '欢迎将使用中遇到的问题、功能建议或异常截图发送至 support@offergo.dev，我们会持续跟进并优化体验。'
+    },
+    about: {
+      title: '关于我们',
+      body: 'OfferGo（AI 面试助手）致力于为求职者提供从岗位匹配、简历优化到模拟面试的全流程备战工具。如有建议或问题反馈，请联系 support@offergo.dev。'
+    }
+  }[type]
+  ElMessageBox.alert(map.body, map.title, { confirmButtonText: '我知道了' })
+}
+
 function openChangelog() {
   hasUnreadChangelog.value = false
   showChangelog.value = true

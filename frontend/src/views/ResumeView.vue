@@ -300,6 +300,9 @@
            无条目时用 EMPTY 口径，绝不显示「0 条问题」）。 -->
       <div v-if="parsed.dimensions?.length" class="dimensions">
         <h4 class="block-title">各维度问题与建议</h4>
+        <p class="dim-legend" style="font-size: 12px; color: var(--c-text-muted); margin: -4px 0 12px;">
+          评分综合考量：完整性（信息齐备度 25%）、准确性（技术表述与事实清晰度 25%）、相关性（目标岗位匹配度 30%）、表达力（量化成果与结构化 20%）。
+        </p>
         <div class="dim-grid">
           <div v-for="(d, idx) in parsed.dimensions" :key="idx" class="dim-card">
             <div class="dim-head">
