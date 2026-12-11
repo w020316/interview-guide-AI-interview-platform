@@ -72,15 +72,18 @@ spring:
   # - Redis：其自动装配会按 REDIS_URL 急切解析主机，若 Upstash 端点失效则抛 UnknownHostException，
   #   导致整个上下文无法启动（永远冷启动）。Redis 仅用于 AI 响应缓存，改由 RedisConfig 显式
   #   提供回退本机地址的容错工厂，服务层已做降级，登录/鉴权不依赖 Redis。
-  # P2-17（2026-09-19）：恢复 pgvector——Supabase 已启用 vector 扩展（0.8.2），
-  # 移除 exclude 后 PgVectorStore 自动装配生效（1536 维/HNSW/COSINE，建表见 application.yml
-  # spring.ai.vectorstore.pgvector.*），知识库向量重启不再丢失；原 @Primary 内存
-  # ProdVectorStoreConfig 已删除。若 512MB 容器出现 Metaspace 压力，回滚方式：
-  # 重新加回本 exclude 并恢复 ProdVectorStoreConfig。
+  #
+  # ⚠️ 2026-12-12（Boot 4 迁移，线上部署失败后修复）：Redis 自动配置类**已迁包**——
+  #   旧名 `org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration` 在 4.x 已不存在。
+  #   Boot 对「排除一个不存在的自动配置类」是**硬失败**：
+  #   `IllegalStateException: The following classes could not be excluded because they are not
+  #   auto-configuration classes` → 应用起不来 → Render 健康检查失败、部署标记 failure。
+  #   该问题只在 prod profile 暴露（本地测试跑的是 local/H2），已由
+  #   ProdAutoConfigurationExcludeTest 锁死「exclude 列表里的类必须真实存在于 classpath」。
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
 
   servlet:
     multipart:

@@ -172,6 +172,18 @@
 
 <p>说明：第二轮全量曾出现 3 项 `UserAiKeyServiceTest` 失败（`baseUrl 无法解析有效主机`）。该测试的校验链路会真实解析 `api.x.com` 做 SSRF 判定，属**高强度并发跑测时的 DNS 瞬时失败**，单独重跑 9/9 通过，非代码回归；API Key 与 baseUrl 的校验文案与分支逻辑均未改动。</p>
 
+### S7：线上部署失败与修复（2026-12-12）
+
+首次推送 `main` 后 Render 部署被标记 **failure**（旧实例继续服务），根因不在代码：
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 全量 1752 项单测通过、CI 后端作业也通过，但 Render 部署失败；`/api/info` 始终是旧版本 |
+| 根因 | `application-prod.yml` 的 `spring.autoconfigure.exclude` 仍在排除 Boot 3 的 `org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration`；Boot 4 已把该类迁到 `org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration`。Boot 对「排除不存在/非自动配置类」是**硬失败**：`IllegalStateException: The following classes could not be excluded because they are not auto-configuration classes` |
+| 为什么测试没拦住 | 所有测试（含 `ApplicationContextSmokeTest`）走 `local` + H2 配置，**prod 配置从未被任何用例读取** |
+| 修复 | 改为 4.x 的真实类名（`DataRedisAutoConfiguration` / `DataRedisRepositoriesAutoConfiguration`） |
+| 防复发 | 新增 `ProdAutoConfigurationExcludeTest`：解析真实 `application-prod.yml`，断言 exclude 中每个类都存在于 classpath，并锁定「Redis 自动装配必须继续被排除」 |
+
 ### 下一步
 
 1. 合并 `feat/boot4-springai2` → `main` 与线上灰度部署需你确认后执行（含 Render 启动内存、`/api/info`、AI 主链路三项冒烟）；
