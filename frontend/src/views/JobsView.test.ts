@@ -14,11 +14,14 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useRoute: () => ({ query: {} }),
 }))
+vi.mock('../auth', () => ({ isLoggedIn: vi.fn() }))
 
 import api from '../api'
+import { isLoggedIn } from '../auth'
 import JobsView from './JobsView.vue'
 
 const get = vi.mocked(api.get)
+const loggedIn = vi.mocked(isLoggedIn)
 
 /** 岗位卡渲染所需的最小字段集合（其余字段模板都做了 v-if 兜底） */
 function job(id: number, title: string) {
@@ -58,6 +61,7 @@ function mountView(): VueWrapper {
 
 beforeEach(() => {
   get.mockReset()
+  loggedIn.mockReturnValue(false)
 })
 
 describe('JobsView —— 岗位列表渲染契约（P0 回归）', () => {
@@ -89,5 +93,30 @@ describe('JobsView —— 岗位列表渲染契约（P0 回归）', () => {
 
     expect(w.find('.empty-state').exists()).toBe(true)
     expect(w.find('.job-list').exists()).toBe(false)
+    // CLS 契约：计数行常驻占位，零结果时高度也在，避免数据到达后下推列表
+    expect(w.find('.list-summary').exists()).toBe(true)
+    expect(w.find('.list-summary').text().trim()).toBe('')
+  })
+})
+
+describe('JobsView —— 收藏接口的登录态短路', () => {
+  const calledUrls = () => get.mock.calls.map((c) => String(c[0]))
+
+  it('未登录时完全不请求收藏接口，避免匿名 401 噪声', async () => {
+    mockApi([job(1, 'Java 后端')], 1)
+    mountView()
+    await flushPromises()
+
+    expect(calledUrls()).toContain('/api/jobs')
+    expect(calledUrls()).not.toContain('/api/jobs/favorite')
+  })
+
+  it('已登录时正常请求收藏接口', async () => {
+    loggedIn.mockReturnValue(true)
+    mockApi([job(1, 'Java 后端')], 1)
+    mountView()
+    await flushPromises()
+
+    expect(calledUrls()).toContain('/api/jobs/favorite')
   })
 })

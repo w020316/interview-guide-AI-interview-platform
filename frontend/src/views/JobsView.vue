@@ -178,11 +178,16 @@
     </div>
 
     <!-- 结果计数（P1-12）：搜索后分页条会因结果不足一页而隐藏，
-         此前「共 N 条」也随之消失，用户无法判断搜索命中多少 -->
-    <div v-if="!favoriteMode && !matchActive && displayJobs.length" class="list-summary" role="status">
-      共 <b>{{ total }}</b> 条
-      <template v-if="keyword.trim()"> · 搜索「{{ keyword.trim() }}」</template>
-      <template v-if="hideExpired"> · 已隐藏截止岗位</template>
+         此前「共 N 条」也随之消失，用户无法判断搜索命中多少。
+         CLS 修复：这一行改为「常驻占位」——加载中就占住高度，数据到达只换文字，
+         否则计数条插入会把下方列表整体下推（线上实测 CLS 0.12）。 -->
+    <div v-if="!favoriteMode && !matchActive" class="list-summary" role="status">
+      <template v-if="displayJobs.length">
+        共 <b>{{ total }}</b> 条
+        <template v-if="keyword.trim()"> · 搜索「{{ keyword.trim() }}」</template>
+        <template v-if="hideExpired"> · 已隐藏截止岗位</template>
+      </template>
+      <span v-else class="summary-placeholder" aria-hidden="true">&nbsp;</span>
     </div>
 
     <!-- 岗位列表（P0 修复）：此处必须是独立条件，不能接在「结果计数」后面做 v-else。
@@ -461,6 +466,7 @@ import { asArray, asObject, asFiniteNumber } from '../utils/safeData'
 import { createLatestGuard } from '../utils/latestRequest'
 // P1-04：applyUrl 来自第三方岗位源，渲染前必须过协议白名单
 import { safeExternalUrl } from '../utils/safeLink'
+import { isLoggedIn } from '../auth'
 
 /**
  * 招聘信息广场
@@ -720,6 +726,9 @@ const displayJobs = computed<JobPosting[]>(() => {
 
 /** 拉取我的收藏（快照列表，同时得到 favIds / count / 提醒数据） */
 async function loadFavorites() {
+  // 未登录不请求：该接口要求鉴权，匿名访问只会拿回 401 并在控制台刷红，
+  // 既干扰排查也让人误以为页面报错（收藏本就是登录后才有的能力）。
+  if (!isLoggedIn()) return
   try {
     const res = await api.get('/api/jobs/favorite') as unknown as { items?: JobFavorite[] }
     favList.value = asArray<JobFavorite>(res?.items)
@@ -1415,12 +1424,16 @@ onMounted(() => {
 }
 .search-clear:hover { color: var(--c-text); border-color: var(--brand-primary-200); }
 
-/* 结果计数：搜索结果不足一页时也保留「共 N 条」 */
+/* 结果计数：搜索结果不足一页时也保留「共 N 条」。
+   min-height 与 13px 字号的行高对齐，保证「占位 → 有数字」不发生高度变化。 */
 .list-summary {
   margin: 0 0 10px;
   font-size: 13px;
+  line-height: 20px;
+  min-height: 20px;
   color: var(--c-text-secondary);
 }
+.summary-placeholder { display: inline-block; }
 .list-summary b { color: var(--c-text); }
 
 /* 岗位卡：容器本身不可点（无 role/tabindex），可点性由标题按钮的 ::after 覆盖层承担。
@@ -1430,6 +1443,8 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   gap: var(--space-md);
+  /* 与骨架卡同高：加载完成时卡片高度不变化（CLS 修复的配对约束） */
+  min-height: 120px;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
@@ -1643,7 +1658,9 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 18px;
+  /* 与真实岗位卡同高同内边距：骨架被真实卡片替换时高度不变，避免整页下推 */
+  min-height: 120px;
+  padding: 18px 20px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   background: var(--c-surface);
