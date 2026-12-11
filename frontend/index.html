@@ -21,9 +21,58 @@
   <!-- 预连接后端 API（直连部署时减少 TLS 握手/TCP 建连延迟；无后端代理时自动忽略） -->
   <link rel="preconnect" href="https://interview-guide-backend.onrender.com" crossorigin />
   <title>AI 智能面试辅助平台</title>
+  <!-- 首屏骨架：内联样式，不依赖任何外部资源。
+       国内访问 Cloudflare Pages 时 JS 包下载可能长达 8-18s（阶段〇基线 B-04），
+       没有这段时用户看到的是纯白屏；有它则 HTML 一解析就有画面。
+       延迟 150ms 淡入：本地/快速网络不闪一下白环，慢网络才出现。
+       Vue 挂载到 #app 时会替换掉这里的全部内容，无需额外卸载逻辑。 -->
+  <style>
+    #boot-shell {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #fafafa;
+      color: #6b7280;
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      z-index: 9999;
+      opacity: 0;
+      animation: boot-fade-in 0.3s ease 0.15s forwards;
+    }
+    #boot-shell .boot-ring {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(15, 118, 110, 0.18);
+      border-top-color: #0f766e;
+      border-radius: 50%;
+      animation: boot-spin 0.9s linear infinite;
+    }
+    @keyframes boot-fade-in { to { opacity: 1; } }
+    @keyframes boot-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #boot-shell .boot-ring { animation: none; }
+      #boot-shell { animation: none; opacity: 1; }
+    }
+    @media (prefers-color-scheme: dark) {
+      #boot-shell { background: #0f1115; color: #9ca3af; }
+    }
+  </style>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <div id="boot-shell" role="status" aria-live="polite">
+      <div class="boot-ring" aria-hidden="true"></div>
+      <div>正在加载 AI 面试助手…</div>
+    </div>
+  </div>
+  <noscript>
+    <div style="padding:24px;font:14px/1.6 system-ui,sans-serif;color:#374151">
+      本应用需要 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。
+    </div>
+  </noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
