@@ -218,7 +218,11 @@
             </svg>
             <span>{{ coldStartMessage }}</span>
           </div>
-          <button type="submit" class="btn-submit" :disabled="loading || !isFormValid">
+          <label class="agree-terms" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-muted); margin-bottom: 12px; cursor: pointer;">
+            <input v-model="agreeTerms" type="checkbox" />
+            <span>我已阅读并同意《用户协议》和《隐私政策》</span>
+          </label>
+          <button type="submit" class="btn-submit" :disabled="loading || !isFormValid || !agreeTerms">
             <span v-if="loading" class="spinner"></span>
             {{ loading ? '注册中...' : '注册' }}
           </button>
@@ -291,6 +295,7 @@ import { validatePassword } from '../utils/passwordPolicy'
 const router = useRouter()
 const route = useRoute()
 const activeTab = ref<'login' | 'register' | 'forgot'>(route.path === '/register' ? 'register' : 'login')
+const agreeTerms = ref(false)
 const loading = ref(false)
 const loginForm = ref({ username: '', password: '' })
 const regForm = ref({ username: '', password: '', email: '' })
@@ -494,6 +499,8 @@ async function handleForgotReset() {
 }
 
 async function handleRegister() {
+  if (!agreeTerms.value)
+    return ElMessage.warning('请先阅读并同意《用户协议》和《隐私政策》')
   if (!regForm.value.username || regForm.value.username.length < 2)
     return ElMessage.warning('用户名至少 2 位')
   if (!/^[A-Za-z0-9_\u4e00-\u9fa5]+$/.test(regForm.value.username))

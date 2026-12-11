@@ -315,7 +315,7 @@
             </span>
             <span>AI 面试助手</span>
           </div>
-          <p class="footer-desc">基于 Spring Boot 3.3 + Spring AI 1.0 + Vue 3 构建，为求职者打造的智能面试准备平台</p>
+          <p class="footer-desc">基于 Spring Boot 3.3 + Spring AI 1.1 + Vue 3 构建，为求职者打造的智能面试准备平台 · AI 生成内容仅供参考</p>
           <p class="footer-copy">
             © 2026 AI 面试助手 · MIT License
             <button class="version-link" @click="openChangelog">

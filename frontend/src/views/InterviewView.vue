@@ -99,7 +99,10 @@
         </p>
         <div class="progress-info">
           <span class="progress-label">面试进度</span>
-          <span class="progress-count">第 {{ qIndex + 1 }} / {{ questions.length }} 题</span>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span class="progress-count">第 {{ qIndex + 1 }} / {{ questions.length }} 题</span>
+            <BaseButton variant="ghost" size="sm" @click="confirmFinishEarly">结束本场</BaseButton>
+          </div>
         </div>
         <div class="progress-bar" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-fill" :style="{ width: progress + '%' }"></div>
@@ -289,7 +292,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage, apiBaseUrl } from '../api'
 import { authState, isTokenValid, clearAuth } from '../auth'
@@ -1427,6 +1430,38 @@ async function loadHistoryCompare(currentSessionId: string) {
     historyCompareLoaded.value = true
   }
 }
+
+async function confirmFinishEarly() {
+  const unanswered = Math.max(0, questions.value.length - sessionEvals.value.length)
+  if (unanswered > 0) {
+    try {
+      await ElMessageBox.confirm(
+        `还有 ${unanswered} 道题未作答，确定现在结束本场面试吗？`,
+        '结束面试',
+        { confirmButtonText: '确定结束', cancelButtonText: '继续答题', type: 'warning' }
+      )
+    } catch {
+      return
+    }
+  }
+  await finishSession()
+}
+
+onBeforeRouteLeave(async () => {
+  if (sessionId.value && questions.value.length > 0 && !reportOpen.value) {
+    try {
+      await ElMessageBox.confirm(
+        '当前面试尚未结束，确定要离开吗？',
+        '离开确认',
+        { confirmButtonText: '确定离开', cancelButtonText: '留在面试', type: 'warning' }
+      )
+      return true
+    } catch {
+      return false
+    }
+  }
+  return true
+})
 
 async function finishSession() {
   const finishedSessionId = sessionId.value

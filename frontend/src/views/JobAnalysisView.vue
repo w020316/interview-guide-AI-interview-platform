@@ -241,9 +241,12 @@
             <button :class="{ active: letterType === 'referral' }" @click="letterType = 'referral'">内推私信</button>
           </div>
         </div>
-        <BaseButton variant="gradient" :loading="letterLoading" :disabled="letterLoading" @click="generateLetter">
+        <BaseButton variant="gradient" :loading="letterLoading" :disabled="letterLoading || !jdText.trim() || !resumeText.trim()" @click="generateLetter">
           {{ letterLoading ? '生成中...' : '生成' }}
         </BaseButton>
+        <p v-if="!jdText.trim() || !resumeText.trim()" class="field-hint" style="margin-top: 8px; color: var(--c-text-muted); font-size: 13px;">
+          {{ !jdText.trim() ? '请先填写岗位描述（JD）' : '请先填写简历内容' }}
+        </p>
       </div>
 
       <div v-if="letterLoading" class="loading-state">
@@ -255,6 +258,7 @@
       </div>
 
       <div v-if="letterResult && !letterLoading" class="result-section fade-in-up">
+        <p style="font-size: 12px; color: var(--c-text-muted); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
         <div class="letter-toolbar">
           <h4 class="block-title">{{ letterTypeLabel }}预览</h4>
           <div class="letter-actions">

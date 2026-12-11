@@ -433,6 +433,9 @@
             面试日历中已存在「同标题 + 同时刻」的日程，未重复创建（不静默去重，已在此明确提示）。
           </div>
 
+          <p v-if="noticeTargetId == null" style="font-size: 13px; color: var(--c-warning, #e6a23c); margin: 8px 0 0;">
+            请先选择或创建一条投递记录后再确认写入
+          </p>
           <div class="modal-actions">
             <BaseButton variant="ghost" @click="noticeOpen = false">取消</BaseButton>
             <BaseButton variant="gradient"

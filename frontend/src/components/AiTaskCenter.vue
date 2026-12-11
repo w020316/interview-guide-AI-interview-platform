@@ -7,7 +7,7 @@
         <div class="ai-task-label">{{ t.label }}中…</div>
         <div class="ai-task-sub">
           <span class="ai-task-elapsed">{{ elapsed(t) }}s</span>
-          <span class="ai-task-hint">{{ t.serverTaskId ? '已转为后台任务，可离开本页' : '可离开本页，完成后通知你' }}</span>
+          <span class="ai-task-hint">{{ t.serverTaskId ? '已转为后台任务，完成后可在「我的任务」查看' : '完成后请回到本页查看' }}</span>
         </div>
       </div>
       <button
