@@ -99,6 +99,38 @@ describe('JobsView —— 岗位列表渲染契约（P0 回归）', () => {
   })
 })
 
+describe('JobsView —— 详情弹层的键盘可达性', () => {
+  it('弹层具备 dialog 语义，Esc 可关闭，打开后焦点落在关闭按钮', async () => {
+    mockApi([job(1, 'Java 后端')], 1)
+    const w = mount(JobsView, {
+      attachTo: document.body,
+      global: {
+        stubs: { MapOpenLink: true, JobPostingScanBlock: true },
+        directives: { autoAnimate: {} },
+      },
+    })
+    await flushPromises()
+
+    await w.find('.job-title-btn').trigger('click')
+    await flushPromises()
+
+    const mask = w.find('.modal-mask')
+    expect(mask.exists()).toBe(true)
+    expect(mask.attributes('role')).toBe('dialog')
+    expect(mask.attributes('aria-modal')).toBe('true')
+    expect(mask.attributes('aria-labelledby')).toBe('job-detail-title')
+    expect(mask.find('#job-detail-title').exists()).toBe(true)
+    // 焦点进入弹层，键盘用户不必 Tab 穿越整页
+    expect(document.activeElement).toBe(w.find('.modal-close').element)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.find('.modal-mask').exists()).toBe(false)
+
+    w.unmount()
+  })
+})
+
 describe('JobsView —— 收藏接口的登录态短路', () => {
   const calledUrls = () => get.mock.calls.map((c) => String(c[0]))
 

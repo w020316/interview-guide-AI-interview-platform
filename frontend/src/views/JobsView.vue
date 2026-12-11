@@ -318,15 +318,24 @@
       </span>
     </div>
 
-    <!-- 岗位详情弹窗 -->
-    <div v-if="detail" class="modal-mask" @click.self="detail = null">
+    <!-- 岗位详情弹窗（键盘可达）：role=dialog + aria-modal 让读屏识别为对话框，
+         Esc 关闭、打开时焦点落在关闭按钮上；此前三者都没有（阶段四实测：Esc 无效，
+         读屏只当成普通容器）。 -->
+    <div
+      v-if="detail"
+      class="modal-mask"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="job-detail-title"
+      @click.self="detail = null"
+    >
       <div class="modal-card">
-        <button class="modal-close" aria-label="关闭" @click="detail = null">
+        <button ref="detailCloseBtn" class="modal-close" aria-label="关闭" @click="detail = null">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M18 6L6 18 M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <h2 class="detail-title">{{ detail.title }}</h2>
+        <h2 id="job-detail-title" class="detail-title">{{ detail.title }}</h2>
         <div class="detail-sub">{{ detail.companyName }} · {{ detail.salary || '面议' }}</div>
         <div class="detail-meta">
           <!-- 元信息图标统一内联 SVG（DESIGN.md §5.5）：emoji 配色不随主题，暗色下突兀 -->
@@ -452,7 +461,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { getErrMessage } from '../api'
@@ -791,6 +800,30 @@ function tagList(tags: string | null): string[] {  if (!tags) return []
 function showDetail(job: JobPosting) {
   detail.value = job
 }
+
+/** 详情弹窗的关闭按钮引用：打开后把焦点移进来，键盘用户不必 Tab 穿越整页 */
+const detailCloseBtn = ref<HTMLButtonElement | null>(null)
+
+watch(detail, async (opened) => {
+  if (!opened) return
+  await nextTick()
+  detailCloseBtn.value?.focus()
+})
+
+/** Esc 关闭详情弹窗：全局监听，避免焦点不在弹层内时按 Esc 无效（阶段四实测缺陷） */
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && detail.value) {
+    detail.value = null
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+})
 
 /** C1：列表与 meta 各自的「最后一次请求为准」守卫（快速切筛选时旧响应会覆盖新结果） */
 const jobsGuard = createLatestGuard()
