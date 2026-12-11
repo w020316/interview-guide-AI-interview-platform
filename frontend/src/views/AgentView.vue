@@ -93,6 +93,7 @@
             @keydown.enter.exact="onEnterKey"
           ></textarea>
           <BaseButton v-if="streaming" variant="ghost" @click="stopStreaming">停止生成</BaseButton>
+          <BaseButton v-else-if="messages.length > 0" variant="ghost" @click="messages = []">清空对话</BaseButton>
           <BaseButton v-else variant="gradient" :disabled="!input.trim()" @click="send()">
             发送
           </BaseButton>
