@@ -66,8 +66,17 @@
           <div class="loading-spinner"></div>
           <div class="loading-text">AI 正在拆解岗位要求</div>
           <div class="loading-hint">首次调用需冷启动，最长约 30-60 秒</div>
+          <AiWaitHint
+            :elapsed-label="jdElapsedLabel"
+            :cancel-visible="jdCancelVisible"
+            hint="典型 10-20s"
+            @cancel="cancelJd"
+          />
         </div>
       </div>
+      <p v-if="jdPhase === 'cancelled' && !loading" class="ai-cancelled-note" role="status">
+        已停止等待，本次分析结果未保留。岗位描述仍在，可重新点击「开始分析」。
+      </p>
 
       <div v-if="jdResult && !loading" class="result-section fade-in-up">
         <div class="result-summary">
@@ -162,8 +171,17 @@
           <div class="loading-spinner"></div>
           <div class="loading-text">AI 正在逐条对比简历与岗位</div>
           <div class="loading-hint">分析需要 20-40 秒，请耐心等待</div>
+          <AiWaitHint
+            :elapsed-label="gapElapsedLabel"
+            :cancel-visible="gapCancelVisible"
+            hint="典型 20-40s"
+            @cancel="cancelGap"
+          />
         </div>
       </div>
+      <p v-if="gapPhase === 'cancelled' && !gapLoading" class="ai-cancelled-note" role="status">
+        已停止等待，本次诊断结果未保留。简历与岗位描述仍在，可重新点击「开始诊断」。
+      </p>
 
       <div v-if="gapResult && !gapLoading" class="result-section fade-in-up">
         <div class="match-score-hero" :style="{ '--score-color': getScoreColor(gapResult.overallMatchScore, MATCH_THRESHOLDS) }">
@@ -254,8 +272,17 @@
           <div class="loading-spinner"></div>
           <div class="loading-text">AI 正在撰写{{ letterTypeLabel }}</div>
           <div class="loading-hint">生成需要 15-30 秒</div>
+          <AiWaitHint
+            :elapsed-label="letterElapsedLabel"
+            :cancel-visible="letterCancelVisible"
+            hint="典型 15-30s"
+            @cancel="cancelLetter"
+          />
         </div>
       </div>
+      <p v-if="letterPhase === 'cancelled' && !letterLoading" class="ai-cancelled-note" role="status">
+        已停止等待，本次内容未保留。可重新点击生成。
+      </p>
 
       <div v-if="letterResult && !letterLoading" class="result-section fade-in-up">
         <p style="font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
@@ -275,13 +302,46 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { onBeforeRouteLeave } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
 import { repairAndCheck } from '../utils/jsonRepair'
 import { EMPTY } from '../utils/format'
 import { getScoreColor, MATCH_THRESHOLDS } from '../utils/score'
 import renderMarkdown from '../utils/markdown'
 import { BaseButton, BaseTextarea, BaseInput } from '../components'
+import AiWaitHint from '../components/AiWaitHint.vue'
+import { useAiWait } from '../utils/aiWait'
+
+/**
+ * 三处长耗时 AI 调用各自的等待态（v1.91.4 · P2-18）。
+ *
+ * <p>分开建实例而不是共用一个：三个入口互斥性靠按钮禁用保证，但用户仍可能在
+ * 一个跑着时切 Tab 触发另一个；共用一份状态会让「已等待」串到另一条请求上。
+ */
+const {
+  phase: jdPhase,
+  elapsedLabel: jdElapsedLabel,
+  cancelVisible: jdCancelVisible,
+  cancel: cancelJd,
+  run: runJd,
+} = useAiWait()
+
+const {
+  phase: gapPhase,
+  elapsedLabel: gapElapsedLabel,
+  cancelVisible: gapCancelVisible,
+  cancel: cancelGap,
+  run: runGap,
+} = useAiWait()
+
+const {
+  phase: letterPhase,
+  elapsedLabel: letterElapsedLabel,
+  cancelVisible: letterCancelVisible,
+  cancel: cancelLetter,
+  run: runLetter,
+} = useAiWait()
 
 // ── 公共状态 ──
 const tab = ref<'analyze' | 'gap' | 'letter'>('analyze')
@@ -455,13 +515,19 @@ async function analyzeJd() {
   loading.value = true
   jdResult.value = null
   try {
-    const data = await api.post('/api/job/analyze',
-      { jobDescription: jdText.value },
-      { timeout: AI_TIMEOUT }) as unknown as string
-    jdResult.value = repairAndParse<Record<string, any>>(data, { error: '解析失败' })
-    if (jdResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
-  } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '分析失败'))
+    const r = await runJd((signal) =>
+      api.post(
+        '/api/job/analyze',
+        { jobDescription: jdText.value },
+        { timeout: AI_TIMEOUT, signal }
+      ) as unknown as Promise<string>
+    )
+    if (r.ok) {
+      jdResult.value = repairAndParse<Record<string, any>>(r.value, { error: '解析失败' })
+      if (jdResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
+    } else if (!r.cancelled) {
+      ElMessage.error(getErrMessage(r.error, '分析失败'))
+    }
   } finally { loading.value = false }
 }
 
@@ -472,13 +538,19 @@ async function diagnoseGap() {
   gapLoading.value = true
   gapResult.value = null
   try {
-    const data = await api.post('/api/job/gap',
-      { resumeText: resumeText.value, jobDescription: jdText.value },
-      { timeout: AI_TIMEOUT }) as unknown as string
-    gapResult.value = repairAndParse<Record<string, any>>(data, { error: '解析失败' })
-    if (gapResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
-  } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '诊断失败'))
+    const r = await runGap((signal) =>
+      api.post(
+        '/api/job/gap',
+        { resumeText: resumeText.value, jobDescription: jdText.value },
+        { timeout: AI_TIMEOUT, signal }
+      ) as unknown as Promise<string>
+    )
+    if (r.ok) {
+      gapResult.value = repairAndParse<Record<string, any>>(r.value, { error: '解析失败' })
+      if (gapResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
+    } else if (!r.cancelled) {
+      ElMessage.error(getErrMessage(r.error, '诊断失败'))
+    }
   } finally { gapLoading.value = false }
 }
 
@@ -489,15 +561,38 @@ async function generateLetter() {
   letterLoading.value = true
   letterResult.value = ''
   try {
-    const data = await api.post('/api/job/letter',
-      { resumeText: resumeText.value, jobDescription: jdText.value, type: letterType.value },
-      { timeout: AI_TIMEOUT }) as unknown as string
-    letterResult.value = typeof data === 'string' ? data : String(data)
-    ElMessage.success(`${letterTypeLabel.value}已生成`)
-  } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '生成失败'))
+    const r = await runLetter((signal) =>
+      api.post(
+        '/api/job/letter',
+        { resumeText: resumeText.value, jobDescription: jdText.value, type: letterType.value },
+        { timeout: AI_TIMEOUT, signal }
+      ) as unknown as Promise<string>
+    )
+    if (r.ok) {
+      letterResult.value = typeof r.value === 'string' ? r.value : String(r.value)
+      ElMessage.success(`${letterTypeLabel.value}已生成`)
+    } else if (!r.cancelled) {
+      ElMessage.error(getErrMessage(r.error, '生成失败'))
+    }
   } finally { letterLoading.value = false }
 }
+
+/**
+ * 离页保护（v1.91.4 · 体验审计 P2-18）：只在「填了东西、还没出任何结果」时拦。
+ * 正在分析时不拦（拦了也保不住结果，只是把离开变成两次点击）；
+ * 已有任一结果或完全没输入时不拦。
+ */
+onBeforeRouteLeave(() => {
+  if (loading.value || gapLoading.value || letterLoading.value) return true
+  const hasInput = Boolean(jdText.value.trim() || resumeText.value.trim())
+  const hasResult = Boolean(jdResult.value || gapResult.value || letterResult.value)
+  if (!hasInput || hasResult) return true
+  return ElMessageBox.confirm(
+    '你填写的岗位描述 / 简历内容还没有分析，离开后不会保留。',
+    '离开这一页？',
+    { confirmButtonText: '仍然离开', cancelButtonText: '留在此页', type: 'warning' }
+  ).then(() => true).catch(() => false)
+})
 
 async function copyLetter() {
   if (!letterResult.value) return
@@ -897,6 +992,17 @@ function gapStatusClass(status: string): string {
 .loading-hint {
   font-size: 13px;
   color: var(--c-text-tertiary);
+}
+
+/* 中断回执（P2-18）：中性色，用户自己停下来不是异常 */
+.ai-cancelled-note {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
 }
 
 /* ── 结果区 ── */

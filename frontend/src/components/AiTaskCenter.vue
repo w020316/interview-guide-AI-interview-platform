@@ -25,12 +25,13 @@
       v-for="t in visibleDone"
       :key="t.id"
       class="ai-task ai-task-done"
-      :class="t.ok ? 'is-ok' : 'is-fail'"
+      :class="t.cancelled ? 'is-cancelled' : t.ok ? 'is-ok' : 'is-fail'"
     >
       <div class="ai-task-body">
-        <div class="ai-task-label">{{ t.label }}{{ t.ok ? '完成' : '失败' }}</div>
+        <div class="ai-task-label">{{ t.label }}{{ t.cancelled ? '已中断' : t.ok ? '完成' : '失败' }}</div>
         <div class="ai-task-sub">
-          <button v-if="t.ok && t.route" class="ai-task-link" @click="open(t.route)">去看看</button>
+          <button v-if="t.ok && !t.cancelled && t.route" class="ai-task-link" @click="open(t.route)">去看看</button>
+          <span v-else-if="t.cancelled" class="ai-task-hint">你主动停止了等待，本次结果未保留</span>
           <span v-else class="ai-task-err">{{ t.error || '' }}</span>
         </div>
       </div>
@@ -128,6 +129,11 @@ function open(route?: string): void {
 
 .ai-task.is-fail {
   border-color: var(--c-danger);
+}
+
+/* 中断用中性色：它是用户的选择，不是错误，不能用告警色去「责怪」用户 */
+.ai-task.is-cancelled {
+  border-color: var(--c-border);
 }
 
 .ai-task-body {

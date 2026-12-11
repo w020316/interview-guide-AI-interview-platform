@@ -104,6 +104,19 @@ management:
       enabled: false
 
 app:
+  # ── 边缘代理声明（v1.91.4，安全审计 S0/D-01）───────────────────────────
+  # prod 不设这一项时，ClientIpUtil 无法解析 X-Forwarded-For（Render 边缘在应用侧
+  # 是公网 IP，不在默认信任的私网段），全站用户落进**同一个 IP 桶**。
+  # 对阈值小的接口等于一个零成本的 DoS 开关；对本轮加固而言，
+  # 则意味着 IP 维度退化为「只记录不拦截」，只剩账号维度单点防线。
+  #
+  # 置 true 后直接从 XFF 右端向左取第一个非私网地址 —— 右端条目由最靠近服务端的
+  # 代理追加，客户端无法篡改（v1.23.1 的核心结论）。
+  # ⚠️ 前置条件：应用没有绕过平台边缘的直连入口（Render 满足）。
+  # 写进 prod 配置而不是只靠面板变量：Blueprint 的 env 变更需要人工点 Sync，
+  # 漏点一次就会静默降级，而这类降级只在审计时才会被发现。
+  security:
+    behind-trusted-edge: ${APP_SECURITY_BEHIND_TRUSTED_EDGE:true}
   # F-13（2026-10-21）：生产 CORS 默认白名单不再包含 localhost / 127.0.0.1。
   # 生产环境没有任何合法来源会使用开发者本机端口；dev/local profile 仍保留以保障联调。
   # 纵深防御：即使 CORS_ALLOWED_ORIGINS 被误填成 http://localhost:5173，
@@ -133,4 +146,11 @@ springdoc:
 logging:
   level:
     com.example.interview: WARN
+    # ── 认证审计（v1.91.4，安全审计 S4 修正）─────────────────────────────
+    # 找回密码的成功/失败日志是安全事件留痕，是「谁重置了我的密码」的唯一证据。
+    # 全局 WARN 会把 INFO 丢掉，所以对 AuthController 单独放开到 INFO ——
+    # **而不是**把成功事件打成 WARN（那是语义污染，下一个读日志的人会以为出事故）。
+    # ⚠️ 验收标准：在 prod profile 下**实际看到**那一行输出，
+    #    不是「代码里有 log 调用」——本轮两个漏检都栽在这一点上。
+    com.example.interview.controller.AuthController: INFO
     org.springframework: WARN

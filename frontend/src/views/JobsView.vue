@@ -187,21 +187,26 @@
 
     <!-- 岗位列表 -->
     <div v-else class="job-list fade-in-up" v-auto-animate>
-      <!-- 岗位卡是可点区域 → 必须键盘可达：role + tabindex + Enter/Space + 可见焦点环。
-           此前只有 @click，键盘用户打不开岗位详情，也没有任何焦点反馈。 -->
-      <div
-        v-for="job in displayJobs"
-        :key="job.id"
-        class="job-card"
-        role="button"
-        tabindex="0"
-        @click="showDetail(job)"
-        @keydown.enter="showDetail(job)"
-        @keydown.space.prevent="showDetail(job)"
-      >
+      <!-- 岗位卡（v1.91.4 重构）：**卡片本身不再是可点控件**。
+           原实现是 div[role=button] + tabindex，卡内又嵌了收藏按钮 / 地图链接 / 立即申请，
+           属「交互控件嵌套交互控件」——ARIA 明确禁止 button 角色含可聚焦后代，
+           读屏会把整卡读成一个按钮，内部控件语义被吞。
+           现改为「标题是真按钮 + ::after 覆盖层铺满卡片」：
+             · 覆盖层是标题按钮的伪元素，按钮在 DOM 里**不是**其它控件的祖先，
+               嵌套从结构上消失，而不是靠 @click.stop 逐个打补丁；
+             · 整卡仍只有一个 tab stop（标题），Tab 序列 = 标题 → 地图 → 收藏 → 申请；
+             · 卡内控件用 z-index 抬到覆盖层之上，各自独立可点。 -->
+      <article v-for="job in displayJobs" :key="job.id" class="job-card">
         <div class="job-card-main">
           <div class="job-card-header">
-            <span class="job-title">{{ job.title }}</span>
+            <h3 class="job-title">
+              <button
+                type="button"
+                class="job-title-btn"
+                :aria-label="`查看「${job.title}」详情`"
+                @click="showDetail(job)"
+              >{{ job.title }}</button>
+            </h3>
             <span class="job-salary">{{ job.salary || '面议' }}</span>
           </div>
           <div class="job-company">{{ job.companyName }}</div>
@@ -259,7 +264,7 @@
             :class="{ active: favIds.has(job.id) }"
             :aria-label="favIds.has(job.id) ? '取消收藏' : '收藏该岗位'"
             :title="favIds.has(job.id) ? '取消收藏' : '收藏该岗位，截止前站内提醒'"
-            @click.stop="toggleFavorite(job)"
+            @click="toggleFavorite(job)"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
@@ -276,12 +281,11 @@
             target="_blank"
             rel="noopener noreferrer"
             class="apply-btn"
-            @click.stop
           >
             立即申请
           </a>
         </div>
-      </div>
+      </article>
     </div>
 
     <!-- 分页：首页/末页直达 + 页码跳转（162 条岗位 = 9 页，只靠「下一页」要连点 8 次） -->
@@ -1171,6 +1175,7 @@ onMounted(() => {
 
 /* ── 岗位收藏按钮（v1.23.3）── */
 .fav-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1182,6 +1187,15 @@ onMounted(() => {
   color: var(--c-text-secondary);
   cursor: pointer;
   transition: color 0.2s, background-color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
+}
+
+/* 触控目标 ≥44px（DESIGN.md §3），但不放大视觉尺寸 ——
+   30px 图标外扩 7px 热区，卡片布局不变，手指命中率达标。 */
+.fav-btn::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: var(--radius-full);
 }
 .fav-btn:hover {
   color: var(--c-danger);
@@ -1407,27 +1421,40 @@ onMounted(() => {
 }
 .list-summary b { color: var(--c-text); }
 
+/* 岗位卡：容器本身不可点（无 role/tabindex），可点性由标题按钮的 ::after 覆盖层承担。
+   position: relative 是覆盖层的定位上下文 —— 桌面端铺满整卡，移动端由 .job-card-main 接管。 */
 .job-card {
+  position: relative;
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-md);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   padding: 18px 20px;
   cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
+  transition: box-shadow var(--transition-base), transform var(--transition-base),
+    border-color var(--transition-base), background-color var(--transition-base);
 }
 
-/* 键盘焦点环：可点卡片必须可见焦点（可访问性要求，非可选） */
-.job-card:focus-visible {
+/* 键盘焦点环画在整卡外沿：焦点在标题按钮上，但视觉反馈应作用于用户感知的「整卡」。
+   :has() 不支持时由下面的 .job-title-btn:focus-visible 兜底（退化到按钮自身描边）。 */
+.job-card:has(.job-title-btn:focus-visible) {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 
 .job-card:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
+}
+
+/* 按下反馈：撤销上浮 + 描边加深 + 底色。
+   不用 scale(0.98) —— 整宽大卡缩放会让文字重排发虚，按下要的是「被按住」而非「变小」。 */
+.job-card:has(.job-title-btn:active) {
+  transform: none;
+  border-color: var(--brand-primary);
+  background: var(--c-bg-alt);
 }
 
 .job-card-main {
@@ -1442,10 +1469,48 @@ onMounted(() => {
   align-items: baseline;
 }
 
+/* 标题作为整卡触发器：真 <button>（语义正确、天然键盘可达、无需 role/tabindex 补丁）。
+   外层 h3 只提供标题导航语义，视觉由按钮承担。 */
 .job-title {
-  font-size: 16px;
-  font-weight: 600;
+  margin: 0;
+  min-width: 0;
+  font: inherit;
+}
+
+.job-title-btn {
+  all: unset;
+  cursor: pointer;
+  font: 600 var(--font-size-md)/1.4 var(--font-title);
   color: var(--c-text);
+  /* 长标题在 375px 窄屏必须能断行，不能把 job-salary 挤出卡片 */
+  overflow-wrap: anywhere;
+}
+
+.job-title-btn:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 点击热区：伪元素铺满整卡。它是**标题按钮**的伪元素，按钮并不是其它控件的祖先，
+   所以「交互控件嵌套」从结构上不存在，不依赖 @click.stop 打补丁。 */
+.job-title-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  /* 覆盖层不可见，只承担点击热区；不设圆角 —— 命中四角差几像素无所谓，
+     而「继承父级圆角」的写法会被设计门禁判成非令牌圆角。 */
+}
+
+/* 卡内**独立控件**抬到覆盖层之上，否则点收藏/地图/申请会落到覆盖层、变成打开详情。
+   注意只抬控件本身，不要抬整个侧栏：侧栏整块加 z-index 会把它内部的空白区域
+   也变成「点不动」的死区，反而缩小了卡片的热区。 */
+.job-card-side .fav-btn,
+.job-card-side .apply-btn,
+.meta-item .map-open {
+  position: relative;
+  z-index: 1;
 }
 
 .job-salary {
@@ -1763,11 +1828,34 @@ onMounted(() => {
     flex-direction: column;
   }
 
+  /* 移动端卡片变高：覆盖层若仍铺满整卡，底部留白会变成大面积误触区，
+     且会把「收藏/申请」压在同一热区里。故把定位上下文换成内容区，
+     覆盖层只覆盖标题+元信息，侧栏控件完全在热区之外。 */
+  .job-card-main {
+    position: relative;
+  }
+
   .job-card-side {
     flex-direction: row;
     align-items: center;
     width: 100%;
     justify-content: space-between;
+  }
+
+  /* 移动端触控目标提到 48px（DESIGN.md：阶段五起移动端 48px） */
+  .fav-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .fav-btn::before {
+    inset: -7px;
+  }
+
+  .apply-btn {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
   }
 }
 .match-panel { flex-direction: column; align-items: stretch; gap: 8px; }

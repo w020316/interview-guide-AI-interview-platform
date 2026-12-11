@@ -14,7 +14,7 @@ vi.mock('../utils/backendWake', () => ({
   ensureAwake: () => ensureAwakeMock(),
 }))
 
-import api, { getErrMessage, AUTH_TIMEOUT, AI_TIMEOUT, DEFAULT_TIMEOUT, apiBaseUrl, isColdStartError, isNetworkLayerFailure } from './index'
+import api, { getErrMessage, AUTH_TIMEOUT, AI_TIMEOUT, DEFAULT_TIMEOUT, apiBaseUrl, isColdStartError, isNetworkLayerFailure, isRequestCanceled } from './index'
 
 /** 构造一个未过期的合法 JWT（3 段式，payload 含未来 exp） */
 function validToken(): string {
@@ -194,6 +194,20 @@ describe('api/index 响应拦截器（rejected）', () => {
     }
     await expect(resRejected(err)).rejects.toMatchObject({ message: expect.stringContaining('安全策略拦截') })
     expect(localStorage.getItem('token')).not.toBeNull()
+  })
+
+  // ─────────────────── 用户主动取消（AbortController，v1.91.4）───────────────────
+  // 背景：axios 的 CanceledError 无 response、code=ERR_CANCELED、message="canceled"（英文）。
+  // 此前没有专门分支，它会穿过超时/网络/冷启动判定落到兜底，把英文当失败原因写进 AI 任务中心。
+
+  it('用户主动取消：不判为故障，文案为中文「已取消本次请求」', async () => {
+    const err: any = {
+      config: { url: '/api/resume/analyze', method: 'post' },
+      code: 'ERR_CANCELED',
+      name: 'CanceledError',
+      message: 'canceled',
+    }
+    await expect(resRejected(err)).rejects.toMatchObject({ message: '已取消本次请求' })
   })
 
   // ─────────────────── 429 限流（契约 §4/§5：提示 + 禁止自动重试）───────────────────
@@ -439,6 +453,23 @@ describe('api/index isNetworkLayerFailure', () => {
   })
   it('本地超时不算网络层失败（属后端未就绪信号，会走冷启动文案）', () => {
     expect(isNetworkLayerFailure({ code: 'ECONNABORTED', message: 'timeout of 0ms exceeded' })).toBe(false)
+  })
+})
+
+describe('api/index isRequestCanceled', () => {
+  it('识别 axios 1.x 的 CanceledError（code=ERR_CANCELED）', () => {
+    expect(isRequestCanceled({ code: 'ERR_CANCELED', message: 'canceled', name: 'CanceledError' })).toBe(true)
+  })
+  it('识别 fetch/AbortController 的 AbortError', () => {
+    expect(isRequestCanceled({ name: 'AbortError', message: 'The operation was aborted' })).toBe(true)
+  })
+  it('识别 __CANCEL__ 标记（axios 0.x 风格）', () => {
+    expect(isRequestCanceled({ __CANCEL__: true })).toBe(true)
+  })
+  it('超时与网络错误不能被误判为取消', () => {
+    expect(isRequestCanceled({ code: 'ECONNABORTED', message: 'timeout of 180000ms exceeded' })).toBe(false)
+    expect(isRequestCanceled({ message: 'Network Error' })).toBe(false)
+    expect(isRequestCanceled(null)).toBe(false)
   })
 })
 

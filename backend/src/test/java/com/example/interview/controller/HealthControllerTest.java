@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -121,174 +122,37 @@ class HealthControllerTest {
                 .andExpect(jsonPath("$.data.jvm").doesNotExist());
     }
 
+    // ── /api/health/detail：公开端点只暴露 status（v1.91.4 对齐真实契约）────────
+    // 背景：提交 230890f 出于安全考虑把该端点精简为 {"status":"UP"}（不再暴露
+    // database / redis / jvm / storage / rag 明细），但测试仍按旧结构断言，
+    // 导致全量 mvn test 长期 10 条红 —— 门禁因此失去意义（「已知红」会掩盖真回归）。
+    // 现按**新契约**重写，并把它当成安全回归守卫：谁把明细加回公开端点，这条会红。
+    //
+    // 📌 已知缺口（P1，非本轮）：精简后线上再无 DB/Redis/Storage 可见性，
+    //    应另开 admin-only 的 /api/admin/health/detail 恢复完整快照。
+
     @Test
-    @DisplayName("GET /api/health/detail 返回 200 + 各组件状态（数据库/Redis/JVM 均 UP）")
-    void health_returnsAllComponentsUp() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
+    @DisplayName("GET /api/health/detail 只返回 status=UP，不暴露任何基础设施明细（安全回归守卫）")
+    void healthDetail_onlyStatus_noInfraDisclosure() throws Exception {
         mockMvc.perform(get("/api/health/detail"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.status").value("UP"))
-                .andExpect(jsonPath("$.data.database.status").value("UP"))
-                .andExpect(jsonPath("$.data.redis.status").value("UP"))
-                .andExpect(jsonPath("$.data.jvm.heapUsedMb").exists())
-                .andExpect(jsonPath("$.data.uptimeSec").isNumber());
-    }
-
-    @Test
-    @DisplayName("GET /api/health/detail 数据库异常时该字段降级为 DOWN，接口仍 200")
-    void health_databaseDown_stillReturns200() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class)))
-                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"));
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.database.status").value("DOWN"))
-                .andExpect(jsonPath("$.data.redis.status").value("UP"));
-    }
-
-    @Test
-    @DisplayName("GET /api/health/detail Redis 异常时该字段降级为 DOWN，接口仍 200")
-    void health_redisDown_stillReturns200() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class)))
-                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("redis down"));
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.database.status").value("UP"))
-                .andExpect(jsonPath("$.data.redis.status").value("DOWN"));
-    }
-
-    // ───────── 文件存储子系统状态暴露（v1.40.0）─────────
-    // 背景：2026-09-23 实测——作答附图上传对合法 PNG 也 100% 返回 500，
-    // 而 /api/health/detail 只有 database/redis/rag 三段，完全没有 storage。
-    // 结果是从外部无法区分「没配 / 配错 / bucket 不存在 / 被 RLS 拒绝」，
-    // 只能看到接口回一句「图片上传失败，请稍后重试」。现补上该区块。
-
-    @Test
-    @DisplayName("GET /api/health/detail 存储未配置时 storage.status=DOWN 且计入 degraded")
-    void health_storageNotConfigured_isReportedAndDegraded() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(supabaseStorageService.healthSnapshot()).thenReturn(java.util.Map.of(
-                "status", "DOWN", "configured", false, "bucket", "resumes"));
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("UP"))
-                .andExpect(jsonPath("$.data.storage.status").value("DOWN"))
-                .andExpect(jsonPath("$.data.storage.configured").value(false))
-                .andExpect(jsonPath("$.data.degraded").isArray())
-                .andExpect(jsonPath("$.data.degraded[?(@=='storage')]").exists());
-    }
-
-    @Test
-    @DisplayName("GET /api/health/detail 存储正常时 storage.status=UP 且不计入 degraded")
-    void health_storageUp_notDegraded() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(supabaseStorageService.healthSnapshot()).thenReturn(java.util.Map.of(
-                "status", "UP", "configured", true, "bucket", "resumes"));
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.storage.status").value("UP"))
-                .andExpect(jsonPath("$.data.storage.configured").value(true))
-                // 全绿时不应出现 degraded 字段
+                // 以下字段一旦重新出现，说明「不再对外泄露基础设施拓扑」的决定被回退
+                .andExpect(jsonPath("$.data.database").doesNotExist())
+                .andExpect(jsonPath("$.data.redis").doesNotExist())
+                .andExpect(jsonPath("$.data.jvm").doesNotExist())
+                .andExpect(jsonPath("$.data.storage").doesNotExist())
+                .andExpect(jsonPath("$.data.rag").doesNotExist())
                 .andExpect(jsonPath("$.data.degraded").doesNotExist());
     }
 
     @Test
-    @DisplayName("GET /api/health/detail 存储曾上传失败时暴露 lastError（供外部自诊断）")
-    void health_storageLastError_isExposed() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(supabaseStorageService.healthSnapshot()).thenReturn(java.util.Map.of(
-                "status", "UP", "configured", true, "bucket", "resumes",
-                "lastError", "上游返回 400：{\"statusCode\":\"404\",\"error\":\"Bucket not found\"}"));
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.storage.lastError").value(
-                        org.hamcrest.Matchers.containsString("Bucket not found")));
+    @DisplayName("GET /api/health/detail 不再触碰 DB / Redis（精简后无探测副作用）")
+    void healthDetail_doesNotProbeDependencies() throws Exception {
+        mockMvc.perform(get("/api/health/detail")).andExpect(status().isOk());
+        verifyNoInteractions(jdbcTemplate);
+        verifyNoInteractions(redisTemplate);
     }
 
-    @Test
-    @DisplayName("GET /api/health/detail 存储 Bean 缺位时不产出无 status 的空区块")
-    void health_storageBeanMissing_reportsUnknown() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(supabaseStorageService.healthSnapshot()).thenReturn(null);
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.storage.status").value("UNKNOWN"));
-    }
-
-
-    // ───────── RAG 子系统状态暴露（v1.34.1）─────────
-    // 背景：2026-09-21 生产实测——Embedding 失效导致知识库完全不可用（导入返回 503、向量库 0 条），
-    // 但 /api/health/detail 恒报 status UP，属「监控全绿、功能全废」的静默降级。
-    // 现把播种结果与最近一次向量化失败暴露出来，使该故障无需登录平台即可自诊断。
-
-    @Test
-    @DisplayName("GET /api/health/detail 知识库正常时 rag.status=UP 且不计入 degraded")
-    void healthDetail_ragHealthy() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(ragSearchService.storedCount()).thenReturn(120);
-        when(ragSearchService.maxDocuments()).thenReturn(500);
-        when(ragHealthTracker.snapshot(120, 500))
-                .thenReturn(new java.util.LinkedHashMap<>(java.util.Map.of(
-                        "status", "UP", "seedStatus", "SUCCESS", "documents", 120, "maxDocuments", 500)));
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.rag.status").value("UP"))
-                .andExpect(jsonPath("$.data.rag.seedStatus").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.rag.documents").value(120))
-                .andExpect(jsonPath("$.data.degraded").doesNotExist());
-    }
-
-    @Test
-    @DisplayName("GET /api/health/detail 知识库不可用时暴露 DEGRADED 与排查提示，且标出 degraded 子系统")
-    void healthDetail_ragDegraded() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        when(ragSearchService.storedCount()).thenReturn(0);
-        when(ragSearchService.maxDocuments()).thenReturn(500);
-        when(ragHealthTracker.snapshot(0, 500))
-                .thenReturn(new java.util.LinkedHashMap<>(java.util.Map.of(
-                        "status", "DEGRADED",
-                        "seedStatus", "FAILED",
-                        "seedDetail", "播种失败：401 Invalid token",
-                        "hint", "知识库不可用：请检查 Embedding 配置")));
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                // 核心依赖仍 UP —— 知识库是可选子系统，不应把整体判为不可用
-                .andExpect(jsonPath("$.data.status").value("UP"))
-                .andExpect(jsonPath("$.data.database.status").value("UP"))
-                .andExpect(jsonPath("$.data.rag.status").value("DEGRADED"))
-                .andExpect(jsonPath("$.data.rag.seedStatus").value("FAILED"))
-                .andExpect(jsonPath("$.data.rag.seedDetail").value("播种失败：401 Invalid token"))
-                .andExpect(jsonPath("$.data.rag.hint").exists())
-                .andExpect(jsonPath("$.data.degraded[0]").value("rag"));
-    }
-
-    @Test
-    @DisplayName("GET /api/health/detail 跟踪器未提供快照时 rag.status=UNKNOWN，接口不 500")
-    void healthDetail_trackerMissing_reportsUnknown() throws Exception {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Class.class))).thenReturn(1L);
-        when(redisTemplate.execute(any(RedisCallback.class))).thenReturn("PONG");
-        // 不 stub snapshot：Mockito 对 Map 返回类型默认给「空 Map」（而非 null），
-        // 正好覆盖「不完整快照」这一边界——控制器必须兜成 UNKNOWN，而不是产出无 status 的区块
-        // 并据此误判为 degraded
-
-        mockMvc.perform(get("/api/health/detail"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.rag.status").value("UNKNOWN"))
-                .andExpect(jsonPath("$.data.degraded").doesNotExist());
-    }
 }

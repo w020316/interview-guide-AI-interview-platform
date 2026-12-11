@@ -278,7 +278,22 @@
         </div>
       </div>
       <div class="skeleton-hint">AI 正在分析你的简历 · 首次调用需冷启动，最长约 1-2 分钟</div>
+      <!-- 已用时长 + 停止等待（v1.91.4 · P2-18）：等待超过 8s 才出现按钮，
+           低于实测中位（7s）就摆出口等于鼓励误触。 -->
+      <AiWaitHint
+        v-if="analyzePhase !== 'idle'"
+        :elapsed-label="analyzeElapsedLabel"
+        :cancel-visible="analyzeCancelVisible"
+        hint="典型 10-20s，冷启动可达 2 分钟"
+        @cancel="cancelAnalyze"
+      />
     </div>
+
+    <!-- 中断回执：常驻行内提示而非 toast —— toast 会消失，用户回头看不到
+         「刚才那次分析去哪了」，容易以为结果被吞了。 -->
+    <p v-if="analyzePhase === 'cancelled' && !loading" class="ai-cancelled-note" role="status">
+      已停止等待，本次分析结果未保留。简历内容仍在，可重新点击「开始分析」。
+    </p>
 
     <!-- 分析结果 -->
     <div v-if="result && !loading" class="result-section fade-in-up">
@@ -463,8 +478,8 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
 import { repairAndCheck } from '../utils/jsonRepair'
 import { getScoreColor, getScoreGradient } from '../utils/score'
@@ -485,6 +500,8 @@ import {
 import renderMarkdown from '../utils/markdown'
 import { BaseInput, BaseTextarea } from '../components'
 import ResumePlatformImport from '../components/ResumePlatformImport.vue'
+import AiWaitHint from '../components/AiWaitHint.vue'
+import { useAiWait } from '../utils/aiWait'
 
 interface AnalysisResult {
   overallScore: number
@@ -539,6 +556,20 @@ function onJobFocusOut() {
 const loading = ref(false)
 const result = ref('')
 const parseError = ref('')
+
+/**
+ * 分析等待态（v1.91.4 · P2-18）：已用时长 + 「停止等待」。
+ *
+ * <p>同步接口没有 taskId，前端 abort 只是放弃等待（服务端仍在算、额度照扣），
+ * 所以按钮文案是「停止等待」而不是「取消分析」—— 不骗用户省下了额度。
+ */
+const {
+  phase: analyzePhase,
+  elapsedLabel: analyzeElapsedLabel,
+  cancelVisible: analyzeCancelVisible,
+  cancel: cancelAnalyze,
+  run: runAnalyze,
+} = useAiWait()
 
 /* ─────────────────────────────────────────────────────────────
    上传进度（v1.90.0）
@@ -949,14 +980,47 @@ async function analyzeText() {
   loading.value = true
   result.value = ''
   try {
-    const data = await api.post('/api/resume/analyze',
-      { resumeText: resumeText.value, targetJob: targetJob.value },
-      { timeout: AI_TIMEOUT }) as unknown as string
-    if (handleResult(data)) ElMessage.success('分析完成')
-  } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '分析失败'))
+    // v1.91.4：走 useAiWait，把 AbortSignal 交给 axios —— 用户可以在 8s 后
+    // 主动「停止等待」，而不是只能刷新页面。
+    const r = await runAnalyze((signal) =>
+      api.post(
+        '/api/resume/analyze',
+        { resumeText: resumeText.value, targetJob: targetJob.value },
+        { timeout: AI_TIMEOUT, signal }
+      ) as unknown as Promise<string>
+    )
+    if (r.ok) {
+      if (handleResult(r.value)) ElMessage.success('分析完成')
+    } else if (r.cancelled) {
+      // 中断不是错误：给常驻提示（由模板里的 analyzePhase === 'cancelled' 渲染），不弹 toast
+    } else {
+      ElMessage.error(getErrMessage(r.error, '分析失败'))
+    }
   } finally { loading.value = false }
 }
+
+/**
+ * 离页保护（v1.91.4 · 体验审计 P2-18）。
+ *
+ * <p><b>判据（三条，宁可少拦不可多拦）</b>：
+ * <ol>
+ *   <li><b>正在分析时不拦</b>：同步等待没有 taskId，拦下来也保不住结果，
+ *       只是把「离开」变成两次点击 —— 那正是简历模板被吐槽的「一进来就未保存」。</li>
+ *   <li><b>有输入且还没出结果才拦</b>：{@code resumeText} 是纯 ref、未持久化，离开即丢。</li>
+ *   <li><b>已有结果 / 输入为空不拦</b>：结果可以重跑，空页面没什么可丢的。</li>
+ * </ol>
+ *
+ * <p>措辞刻意不用「确定 / 取消」：两个按钮必须自解释（仍然离开 / 留在此页）。
+ */
+onBeforeRouteLeave(() => {
+  if (loading.value) return true
+  if (!resumeText.value.trim() || result.value) return true
+  return ElMessageBox.confirm(
+    '你填写的简历内容还没有分析，离开后不会保留。',
+    '离开这一页？',
+    { confirmButtonText: '仍然离开', cancelButtonText: '留在此页', type: 'warning' }
+  ).then(() => true).catch(() => false)
+})
 
 /** 从 URL 导入简历（iOS"从其他平台导入"功能） */
 async function importFromUrl() {
@@ -1902,6 +1966,17 @@ function formatDate() {
   text-align: center;
   font-size: 13px;
   color: var(--c-text-tertiary);
+}
+
+/* 中断回执（P2-18）：中性色，不用 warning —— 「用户自己停下来」不是异常 */
+.ai-cancelled-note {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
 }
 @media (max-width: 640px) {
   .skeleton-grid {

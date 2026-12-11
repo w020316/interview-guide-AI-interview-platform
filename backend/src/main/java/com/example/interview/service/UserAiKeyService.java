@@ -169,6 +169,10 @@ public class UserAiKeyService {
                     .build();
             var model = org.springframework.ai.openai.OpenAiChatModel.builder()
                     .openAiApi(api)
+                    // v1.91.5：连通性测试打的是用户填写的任意地址，必须同时限制「试几次」——
+                    // 只设超时时，Spring AI 默认 10 次指数退避（封顶 180s）会让「测试连接」
+                    // 这一个按钮挂住约 20 分钟，前端早已超时，用户只看到转圈。
+                    .retryTemplate(com.example.interview.util.AiRestClients.nodeRetryTemplate())
                     .defaultOptions(org.springframework.ai.openai.OpenAiChatOptions.builder()
                             .model(s.model()).maxTokens(20).build())
                     .build();

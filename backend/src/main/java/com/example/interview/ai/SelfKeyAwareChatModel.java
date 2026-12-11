@@ -148,6 +148,11 @@ public class SelfKeyAwareChatModel implements ChatModel {
                 .build();
         return org.springframework.ai.openai.OpenAiChatModel.builder()
                 .openAiApi(api)
+                // v1.91.5：必须同时注入有界重试。超时只限制「单次等多久」，Spring AI 默认的
+                // 10 次指数退避（封顶 180s）会把「用户填错地址/Key 失效」放大成约 20 分钟挂起，
+                // 而这条链路的 baseUrl 完全由用户运行期填写——与 R10-F01（无超时）同一类缺陷：
+                // 那次修的是「等多久」，这次修的是「试几次」。期间一直占着 AiConcurrencyGuard 许可。
+                .retryTemplate(com.example.interview.util.AiRestClients.nodeRetryTemplate())
                 .defaultOptions(org.springframework.ai.openai.OpenAiChatOptions.builder()
                         .model(s.model())
                         .temperature(0.7)

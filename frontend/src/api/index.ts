@@ -177,6 +177,23 @@ export function isNetworkLayerFailure(e: unknown): boolean {
 }
 
 /**
+ * 是否由用户主动取消（AbortController）。
+ *
+ * <p>axios 1.x 在 `signal.abort()` 后抛出 `CanceledError`：无 `response`、`code === 'ERR_CANCELED'`、
+ * `message === 'canceled'`（英文）。它既不是网络层失败也不是超时，必须单独识别，
+ * 否则会落到响应拦截器的兜底分支，把英文 `canceled` 当成失败原因写进 AI 任务中心
+ * —— 违背「永远不要把英文抛给用户」的约定。
+ */
+export function isRequestCanceled(e: unknown): boolean {
+  const err = e as { code?: string; name?: string; message?: string; __CANCEL__?: boolean } | null
+  if (!err) return false
+  if (err.code === 'ERR_CANCELED') return true
+  if (err.__CANCEL__ === true) return true
+  if (err.name === 'CanceledError' || err.name === 'AbortError') return true
+  return typeof err.message === 'string' && err.message === 'canceled'
+}
+
+/**
  * 统一错误信息提取，避免在各视图中重复 try/catch 模板
  * 用法：catch (e) { ElMessage.error(getErrMessage(e, '操作失败')) }
  *
@@ -267,6 +284,16 @@ api.interceptors.response.use(
     const aiTaskId = (cfg as { __aiTaskId?: string } | undefined)?.__aiTaskId
     const url = cfg?.url || ''
     const method = String(cfg?.method || 'get').toLowerCase()
+
+    // 用户主动取消（AbortController）必须最先分流：取消是用户预期行为，不是故障。
+    // 若放到后面，CanceledError 会被判成网络层失败/超时，任务中心显示英文 "canceled"。
+    if (isRequestCanceled(error)) {
+      // 第 4 参 cancelled=true 必须传：否则任务中心会把「用户自己停下」渲染成
+      // 红框「失败」，用户回头看到会以为服务坏了，再重发一次 —— 白烧一份额度。
+      finishAiTask(aiTaskId, false, '已取消', true)
+      error.message = '已取消本次请求'
+      return Promise.reject(error)
+    }
 
     // 401 与 403 语义不同，必须分开处理（P2-05）：
     // - 401 未认证 / 令牌失效 → 清 token 跳登录。

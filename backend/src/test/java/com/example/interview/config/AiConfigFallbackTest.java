@@ -90,9 +90,19 @@ class AiConfigFallbackTest {
 
         ChatModel model = build(props, UNROUTABLE);
 
+        // v1.91.5：这里同时是「节点失败必须快速上浮」的守卫。
+        // 修前 Spring AI 默认重试是 10 次指数退避（封顶 180s），本用例实测跑了 32 分钟仍未返回；
+        // 修后为 1 次重试 / 500ms 固定退避。上界取 15s 是给慢机器的余量，不影响判据强度。
+        long t0 = System.currentTimeMillis();
         assertThatThrownBy(() -> model.call(new Prompt("你好")))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("AI 服务");
+        long elapsed = System.currentTimeMillis() - t0;
+        assertThat(elapsed)
+                .as("节点不可用时必须快速失败（FallbackChatModel 才能按错误码分流并降级），"
+                        + "实测耗时 %dms；若这里红，说明有人去掉了 retryTemplate 注入，"
+                        + "请求会被 Spring AI 默认的 10 次指数退避拖到约 20 分钟", elapsed)
+                .isLessThan(15_000L);
     }
 
     @Test

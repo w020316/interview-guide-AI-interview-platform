@@ -100,6 +100,21 @@
           <span>{{ lastError }}</span>
         </div>
 
+        <!-- 密码修改留痕（v1.91.4 · 安全审计 S5）：
+             这条**只出现在执行重置的那个浏览器里**（resetNotice 是本地 ref），
+             所以它回答的是「你刚做的事成功了」，**不是**「别人改了我的密码」。
+             受害者可见性由密码框下方那条无条件提示承担 —— 两者不可互相替代。 -->
+        <div v-if="resetNotice" class="auth-reset-notice" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>
+            密码已于 {{ resetNotice }} 通过「忘记密码」修改。
+            <b>如果不是你本人操作，请立即联系管理员</b>（support@offergo.dev）。
+          </span>
+        </div>
+
         <form v-if="activeTab === 'login'" @submit.prevent="handleLogin" class="auth-form">
           <div class="field">
             <label>用户名</label>
@@ -134,6 +149,14 @@
               </button>
             </div>
           </div>
+          <!-- 安全提示（v1.91.4 · 安全审计 S5 修正）：**无条件**常驻，不做任何账号相关判断。
+               为什么必须无条件：无发信能力时，这是受害者在「旧密码登不进去」这个必经位置
+               唯一能看到的东西。上面的 resetNotice 只出现在**执行重置的那个浏览器**里，
+               对受害者是不可见的 —— 它解决的是「我刚做的事成功了」，不是「别人改了我的密码」。
+               ⚠️ 不要改成「该账号密码已于 X 时间修改」这类条件文案：那是干净的用户名存在性探针。 -->
+          <p class="auth-security-hint">
+            若你近期没有修改过密码，账号可能已被他人重置，请立即联系管理员（support@offergo.dev）。
+          </p>
           <!-- v1.39.0：此处原有一个「还没账号？立即注册」链接，
                与卡片底部 auth-foot 的入口、以及顶部导航的「免费注册」构成
                同一意图的三处入口（taste-skill 的 DUPLICATE CTA INTENT 反模式）。
@@ -290,7 +313,7 @@ function onForgotPassword() {
   activeTab.value = 'forgot'
 }
 import api, { getErrMessage, isColdStartError } from '../api'
-import { setAuth } from '../auth'
+import { setAuth, clearAuth } from '../auth'
 import { ensureAwake, isBackendKnownReady, prewarmBackend, wakeState } from '../utils/backendWake'
 import { SESSION_EXPIRED_FLAG } from '../utils/sessionGuard'
 import { safeRedirect } from '../utils/safeRedirect'
@@ -319,7 +342,8 @@ const showLoginPwd = ref(false)
 const showRegPwd = ref(false)
 const rememberMe = ref(false)
 const lastError = ref('')
-
+/** 自助找回成功的时间（非空即渲染留痕横幅，安全审计 S5） */
+const resetNotice = ref('')
 /**
  * 切换登录 / 注册 / 找回密码时清掉上一条错误（P1-9）。
  * 此前「用户名或密码错误」会一直挂在注册表单顶部，与当前操作完全无关。
@@ -495,6 +519,14 @@ async function handleForgotReset() {
       newPassword,
     })
     ElMessage.success('密码重置成功，请使用新密码登录')
+    // S5（v1.91.4 安全审计）：无发信能力时，这是「事发时告知」的唯一通道。
+    // 1) 本机凭据立即清掉 —— 服务端已 token_version+1，留着只会得到一个「看起来还在登录」的壳；
+    // 2) 登录页留一条常驻提示，写明修改时间 + 非本人操作的处置方式。
+    clearAuth()
+    resetNotice.value = new Date().toLocaleString('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit',
+    })
     loginForm.value.username = username.trim()
     loginForm.value.password = ''
     forgotForm.value = { username: '', email: '', newPassword: '', confirmPassword: '' }
@@ -830,6 +862,40 @@ async function handleRegister() {
 }
 .auth-error-tip svg {
   flex: 0 0 auto;
+}
+
+/* 密码修改留痕（S5）：用中性/信息色而不是成功色 ——
+   它同时是一条「若并非本人操作请立即处置」的告警，绿色会让用户当成喜报划过。 */
+.auth-reset-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-secondary);
+  background: var(--c-bg-alt);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+}
+.auth-reset-notice svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--c-text-tertiary);
+}
+.auth-reset-notice b {
+  color: var(--c-text);
+}
+
+/* 无条件安全提示（S5）：放在密码框下方做 helper 文本。
+   刻意不做成第三个顶部横幅 —— 登录页已有 lastError 与 resetNotice 两个区块，
+   再加一个常驻横幅会立刻变成「壁纸」，谁都不会再读。 */
+.auth-security-hint {
+  margin: -8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-tertiary);
 }
 
 .auth-form {

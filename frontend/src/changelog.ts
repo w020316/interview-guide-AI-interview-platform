@@ -86,9 +86,26 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.91.3'
+export const CURRENT_VERSION = '1.91.4'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.91.4',
+    date: '2026-12-11',
+    title: '版本 1.91.4 · 等待可控与账号安全加固',
+    items: [
+      { text: 'AI 分析等待时显示已用时长，超过 8 秒可以「停止等待」，不必再靠刷新页面脱身', level: 'user' },
+      { text: '离开简历分析 / 岗位分析页面前，如果填了内容还没分析，会先确认再走，避免白填一遍', level: 'user' },
+      { text: '岗位卡片的键盘与读屏体验修正：Tab 依次停在标题、地图、收藏、立即申请，不再被当成一个大按钮', level: 'user' },
+      { text: '重置密码后会强制退出登录，并在登录页提示修改时间与非本人操作的处置方式', level: 'user' },
+      { text: '找回密码连续输错会按账号限速（15 分钟内最多 5 次），避免被反复尝试', level: 'user' },
+      { text: 'AI 服务某个通道临时故障时不再长时间转圈：会更快给出结果或明确提示，而不是让页面一直等下去', level: 'user' },
+      { text: '后端：找回密码改为 IP + 账号双维度限流，限流前移到来参校验之后', level: 'tech' },
+      { text: '后端：新增 app.security.behind-trusted-edge，修正平台边缘下全站共用同一个 IP 桶的问题', level: 'tech' },
+      { text: '后端：找回密码失败分支补 dummy BCrypt 拉平时序，日志补 ip/xff 与 self-service 标记', level: 'tech' },
+      { text: '后端：所有 ChatModel 构造点统一注入有界重试模板（1 次 / 500ms），修掉 Spring AI 默认 10 次指数退避把单次调用拖到约 20 分钟、并长期占用 AI 并发闸门许可的问题', level: 'tech' },
+    ],
+  },
   {
     version: '1.91.3',
     date: '2026-12-11',

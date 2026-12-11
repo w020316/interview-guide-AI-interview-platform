@@ -187,6 +187,15 @@ services:
       #   ② 回填到面板（sync: false 表示值只在 Render Dashboard 维护，不入仓库）。
       - key: APP_SECURITY_TRUSTED_PROXY_PREFIXES
         sync: false
+      # ── 边缘代理声明（v1.91.4，安全审计 F-01/S0）────────────────────────
+      # 上面那个前缀变量至今为空（需要人工实测回填，一直没做），后果不是「限流失效」
+      # 而是**全站共用一个 IP 桶** —— 对阈值小的接口等于零成本 DoS
+      # （找回密码曾是 5 次/小时，任何人发 5 个空请求锁死全站一小时）。
+      # 置 true 后 ClientIpUtil 直接信任 XFF 右端条目（由 Render 边缘追加，客户端改不了）。
+      # ⚠️ 前置条件：容器没有绕过 Render 边缘的直连入口（本服务满足）。
+      # ⚠️ Blueprint 管理的服务改这里需点一次「Sync」才生效。
+      - key: APP_SECURITY_BEHIND_TRUSTED_EDGE
+        value: "true"
       # 种子管理员：启动时若账号不存在则自动创建
       - key: SEED_ADMIN_USERNAME
         value: "小吴同学"

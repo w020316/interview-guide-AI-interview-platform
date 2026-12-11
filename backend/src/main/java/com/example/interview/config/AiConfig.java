@@ -5,6 +5,7 @@ import com.example.interview.ai.AiRateLimiter;
 import com.example.interview.ai.FallbackChatModel;
 import com.example.interview.ai.DisableThinkingInterceptor;
 import com.example.interview.ai.VersionPathRewriteInterceptor;
+import com.example.interview.util.AiRestClients;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -24,7 +25,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.client.reactive.JdkClientHttpConnector;
-import org.springframework.retry.support.RetryTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -234,6 +234,11 @@ public class AiConfig {
                     .build();
             OpenAiChatModel model = OpenAiChatModel.builder()
                     .openAiApi(api)
+                    // v1.91.5：必须注入有界重试模板。不注入时 Spring AI 用默认的 10 次指数退避
+                    //（封顶 180s）→ 单个坏节点会把一次调用拖成约 20 分钟，且重试发生在节点内部，
+                    // FallbackChatModel 的「1302/429 退避重试、1305 立即换节点」分流完全轮不到执行，
+                    // 期间还一直占着 AiConcurrencyGuard 的全局许可。详见 AiRestClients 类注释。
+                    .retryTemplate(AiRestClients.nodeRetryTemplate())
                     .defaultOptions(OpenAiChatOptions.builder()
                             .model(p.getModel())
                             .temperature(p.getTemperature() == null ? 0.7 : p.getTemperature())
@@ -299,6 +304,8 @@ public class AiConfig {
                 .build();
         return OpenAiChatModel.builder()
                 .openAiApi(api)
+                // v1.91.5：同链节点，必须注入有界重试（理由见 AiRestClients 类注释）
+                .retryTemplate(AiRestClients.nodeRetryTemplate())
                 .defaultOptions(OpenAiChatOptions.builder().model(useModel).temperature(0.7).build())
                 .build();
     }
@@ -460,6 +467,7 @@ public class AiConfig {
                 api,
                 org.springframework.ai.document.MetadataMode.EMBED,
                 embeddingOptionsBuilder.build(),
-                RetryTemplate.builder().maxAttempts(2).fixedBackoff(500).build());
+                // v1.91.5：与 ChatModel 共用同一出口，避免两条链的重试策略各自漂移
+                AiRestClients.nodeRetryTemplate());
     }
 }

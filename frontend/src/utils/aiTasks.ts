@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { registerUserCacheClear } from './businessCache'
 
 /**
  * 全局 AI 任务注册表（N3 · AI 任务后台化 + 完成通知）
@@ -29,6 +30,14 @@ export interface AiTask {
   ok?: boolean
   /** 失败时的简短原因（仅失败态有值） */
   error?: string
+  /**
+   * 用户主动中断（v1.91.4）。
+   *
+   * <p>与「失败」必须区分：中断是用户的选择，不是系统故障，文案要说「已中断」而不是「失败」，
+   * 也不该给「去看看」（没有结果可看）。没有这个标记时，用户离开页面后回来看到一条
+   * 「简历分析失败」会以为服务坏了，进而重发一次 —— 白烧一份额度。
+   */
+  cancelled?: boolean
   /**
    * 服务端任务 id（阶段六 M3 · 异步任务中心链路）。
    *
@@ -94,8 +103,16 @@ export function startServerAiTask(label: string, route: string | undefined, serv
   return id
 }
 
-/** 收口任务：成功 → 完成通知；失败 → 失败通知。幂等，未知 id 直接忽略。 */
-export function finishAiTask(id: string | null | undefined, ok: boolean, error?: string): void {
+/**
+ * 收口任务：成功 → 完成通知；失败 → 失败通知；cancelled=true → 中断通知。
+ * 幂等，未知 id 直接忽略。
+ */
+export function finishAiTask(
+  id: string | null | undefined,
+  ok: boolean,
+  error?: string,
+  cancelled = false
+): void {
   try {
     if (!id) return
     const i = running.value.findIndex((t) => t.id === id)
@@ -103,6 +120,7 @@ export function finishAiTask(id: string | null | undefined, ok: boolean, error?:
     const [task] = running.value.splice(i, 1)
     task.finishedAt = nowMs()
     task.ok = ok
+    if (cancelled) task.cancelled = true
     if (!ok && error) task.error = error
     done.value.push(task)
   } catch {
@@ -130,9 +148,21 @@ export function elapsedSeconds(startedAt: number, at: number = nowMs()): number 
   return Math.max(0, Math.floor((at - startedAt) / 1000))
 }
 
-/** 仅供单测重置内部状态 */
-export function __resetAiTasks(): void {
+/**
+ * 清空任务中心状态（登出 / 换账号时调用）。
+ *
+ * <p>⚠️ 这是**账号级状态**：任务标签虽然通用，但「上一个账号在跑什么」本身
+ * 就是不该给下一个人看的信息，而且换账号后仍显示「简历分析中…」会让人以为
+ * 是自己的任务。此前该函数只被测试调用（生产零调用），属于漏接。
+ */
+export function resetAiTasks(): void {
   running.value = []
   done.value = []
   seq = 0
 }
+
+// 登出/换账号时由 clearUserBusinessCache() 统一清空（见 utils/businessCache.ts）
+registerUserCacheClear(resetAiTasks)
+
+/** 兼容旧测试命名 */
+export const __resetAiTasks = resetAiTasks

@@ -82,9 +82,40 @@ public class SecurityConfig {
     @Value("${app.security.trusted-proxy-prefixes:}")
     private String trustedProxyPrefixes;
 
+    /**
+     * 是否位于「除平台边缘外无其他公网入口」的托管平台之后（v1.91.4，安全审计 F-01/S0）。
+     *
+     * <p>为什么单列一个开关而不是只靠 {@link #trustedProxyPrefixes}：平台边缘网段
+     * 不公开且会漂移，要求运维「实测回填」在实际运行中经常没做（prod 至今为空）。
+     * 漏配的后果不是「限流失效」而是「全站共用一个 IP 桶」——对阈值小的接口
+     * 等于一个零成本的 DoS 开关（5 个空请求锁死全站找回密码 1 小时）。
+     *
+     * <p>⚠️ 仅当应用**没有绕过边缘的直连入口**时才可置 true（Render/Render Docker
+     * 满足该条件）；否则客户端可伪造 XFF 轮换 IP。
+     */
+    @Value("${app.security.behind-trusted-edge:false}")
+    private boolean behindTrustedEdge;
+
     @jakarta.annotation.PostConstruct
     void configureClientIpTrust() {
         com.example.interview.util.ClientIpUtil.setExtraTrustedPrefixes(trustedProxyPrefixes);
+        com.example.interview.util.ClientIpUtil.setBehindTrustedEdge(behindTrustedEdge);
+
+        // 启动即「自己说结论」（v1.91.4，安全审计 N-03 / 产品评审终稿第三节）：
+        // 只打 reliable=? 三个布尔值等于把推断留给下一个人。这次两个高危
+        // （全站共用 IP 桶、静默退化成 log-only）是同一个病 —— **降级路径没有出口**：
+        // 系统拿不到真实 IP 时自动退化成共享桶，而这个退化不出现在启动日志、
+        // 健康检查、任何仪表盘上，只有读代码的人知道。
+        // ⚠️ 用 WARN 而非 INFO：prod 的日志级别是 WARN，INFO 会被丢弃。
+        if (com.example.interview.util.ClientIpUtil.isClientIpReliable()) {
+            log.warn("客户端 IP 解析已启用（behindTrustedEdge={}, trustedProxyPrefixes={}）→ 按 IP 的限流与审计可用",
+                    behindTrustedEdge,
+                    (trustedProxyPrefixes == null || trustedProxyPrefixes.isBlank()) ? "空" : trustedProxyPrefixes);
+        } else {
+            log.warn("客户端 IP 解析不可靠（behindTrustedEdge=false 且 trusted-proxy-prefixes 为空）"
+                    + " → 按 IP 的限流将降级为「只记录不拦截」，全站共用同一个 IP 桶；"
+                    + "请配置 APP_SECURITY_BEHIND_TRUSTED_EDGE=true 后再对外推广");
+        }
     }
 
     @Bean

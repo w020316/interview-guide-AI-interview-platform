@@ -35,6 +35,44 @@ public final class ClientIpUtil {
      */
     private static volatile java.util.List<String> extraTrustedPrefixes = java.util.List.of();
 
+    /**
+     * 是否部署在「除平台边缘外没有其他公网入口」的环境（如 Render / Heroku / Cloud Run）。
+     *
+     * <p><b>为什么需要这个开关</b>（v1.91.4，安全审计 F-01）：Render 边缘网关在应用侧表现为
+     * <b>公网 IP</b>，而 {@code app.security.trusted-proxy-prefixes} 默认空且需要人工实测回填，
+     * 一旦漏配，{@link #isTrustedProxy} 对 remoteAddr 恒返回 false → <b>XFF 永不解析</b> →
+     * 全站所有用户落进同一个 IP 桶。对「5 次/小时」这种阈值的接口，等于
+     * <b>任何人发 5 个请求就能让全站该功能瘫痪一小时</b>（零成本、零知识）。
+     *
+     * <p><b>开启后的行为</b>：跳过「remoteAddr 必须是受信代理」这道前置判断，
+     * 直接从 XFF 右端向左取第一个非私网地址 —— 右端条目由最靠近服务端的代理追加，
+     * 客户端无法篡改该位置（v1.23.1 的核心结论）。
+     *
+     * <p><b>⚠️ 前置条件（必须成立才可开启）</b>：应用不存在绕过平台边缘的直连入口。
+     * 若容器同时暴露了公网端口，客户端可自行构造 XFF 轮换 IP，IP 维度限流会失效
+     * （账号维度的失败计数不受影响，仍是最后一道防线）。
+     *
+     * <p>默认 false —— 与既有「仅私网」保守策略一致，不会因为本次改动放宽信任边界。
+     */
+    private static volatile boolean behindTrustedEdge = false;
+
+    /** 由配置在启动时注入「是否位于受信平台边缘之后」 */
+    public static void setBehindTrustedEdge(boolean value) {
+        behindTrustedEdge = value;
+    }
+
+    /**
+     * 当前能否把「按 IP 的计数」当作按真实客户端拆分。
+     *
+     * <p>判据：配置了平台代理前缀，或显式声明位于受信平台边缘之后。
+     * 两者都不成立时，{@link #resolve} 返回的是<b>网关 IP</b>，全站共用一个桶 ——
+     * 此时按 IP 限流要么形同虚设（阈值大），要么是「一人锁全站」的开关（阈值小）。
+     * <b>调用方必须据此决定「拦截」还是「只记录」</b>，不要盲目拦截。
+     */
+    public static boolean isClientIpReliable() {
+        return behindTrustedEdge || !extraTrustedPrefixes.isEmpty();
+    }
+
     /** 由配置在启动时注入额外受信代理前缀；null/空白表示不额外信任任何前缀 */
     public static void setExtraTrustedPrefixes(String commaSeparated) {
         if (commaSeparated == null || commaSeparated.isBlank()) {
@@ -55,7 +93,10 @@ public final class ClientIpUtil {
     public static String resolve(HttpServletRequest request) {
         String remoteAddr = request.getRemoteAddr();
         String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded == null || forwarded.isBlank() || !isTrustedProxy(remoteAddr)) {
+        // behindTrustedEdge=true 时，remoteAddr 一定是平台边缘节点（公网 IP），
+        // 不能再要求它是「受信代理」，否则 XFF 永远不解析（见字段注释的前置条件）。
+        boolean remoteIsProxy = behindTrustedEdge || isTrustedProxy(remoteAddr);
+        if (forwarded == null || forwarded.isBlank() || !remoteIsProxy) {
             return remoteAddr;
         }
         String[] parts = forwarded.split(",");

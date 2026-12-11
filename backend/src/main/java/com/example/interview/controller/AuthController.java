@@ -90,20 +90,111 @@ public class AuthController {
     private com.example.interview.util.PerUserRateLimiter changePasswordLimiter;
 
     /**
-     * 忘记密码重置限流（P0-2）：按 IP 默认 5 次/小时。
-     * 该接口在未登录态校验「用户名 + 注册邮箱」，同样是一个可被批量尝试的入口，
-     * 必须限流，避免被用来枚举账号。
+     * 忘记密码重置限流（P0-2 → v1.91.4 重做）：按 IP 默认 50 次/小时。
+     *
+     * <p><b>为什么从 5 提到 50</b>（2026-12-11 安全审计 F-01）：本接口的 IP 桶与登录共用
+     * 同一个 {@link com.example.interview.util.ClientIpUtil} 解析结果，而 prod 未配置
+     * {@code trusted-proxy-prefixes} 时全站用户共用一个桶。阈值 5 意味着
+     * <b>任何人发 5 个空 body 就能让全站一小时无法找回密码</b>（零成本、零知识）。
+     * 与登录的 {@code login-ip-max-fail:50} 对齐后，IP 维度只承担「同一来源脚本刷量」。
+     *
+     * <p><b>但仅靠放宽阈值是错的</b>：真正的问题在维度，不在阈值。定向接管只需要
+     * 1-5 次尝试，从不触发 IP 桶 —— 因此必须同时引入 {@link #resetPasswordFailMap}
+     * 的账号维度（见下），IP 维度只在 {@code isClientIpReliable()} 为真时才拦截。
      */
-    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-password-limit-per-hour:5}")
+    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-password-limit-per-hour:50}")
     private int resetPasswordLimitPerHour;
 
     private com.example.interview.util.PerUserRateLimiter resetPasswordLimiter;
+
+    /**
+     * 找回密码失败计数：账号（小写用户名）→ 失败次数（v1.91.4，安全审计 F-02）。
+     *
+     * <p><b>为什么必须补这一维</b>：本接口的第二因素只有「注册邮箱」，而邮箱是
+     * <b>公开信息</b>（企业邮箱多为姓名拼音@域名，个人邮箱多为 username@qq.com），
+     * 猜解空间约 1-50 次。此前只有 IP 维度，攻击者试 1-5 次根本不会触发任何计数
+     * → <b>定向接管零防护</b>。
+     *
+     * <p><b>窗口为什么是 15 分钟而不是 1 小时</b>：本计数是「按 username」的，
+     * 窗口越长，攻击者用<b>他人用户名</b>刷满计数就能把受害者的自助找回锁得越久
+     * （DoS 面）。15 分钟可自愈，且成功重置后立即清桶。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-username-max-fail:5}")
+    private int resetUsernameMaxFail;
+
+    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-username-lock-seconds:900}")
+    private long resetUsernameLockSeconds;
+
+    private final ConcurrentHashMap<String, LoginFailInfo> resetPasswordFailMap = new ConcurrentHashMap<>();
+
+    /**
+     * 找回密码失败计数的键数上限（v1.91.4，安全审计 N-01）。
+     *
+     * <p><b>为什么必须设上限</b>：{@code recordFail} 在「用户不存在」时也会建键，
+     * 所以攻击者用任意随机 username 发请求就能持续新增条目；而 prod 若未开启
+     * {@code behind-trusted-edge}，IP 维度是「只记录不拦截」，**没有任何全局限流兜底**。
+     * 不设上限时这是唯一一条不受限流约束的资源增长路径。
+     *
+     * <p>取值对齐 {@link com.example.interview.util.PerUserRateLimiter#MAX_KEYS}（10k）。
+     * 超限时先按锁定窗口清理，仍超限则整表清空 —— 极端情况下宁可丢失计数，
+     * 也不能让无界增长拖垮进程（丢失计数的后果只是「攻击者多试几轮」）。
+     */
+    private static final int MAX_RESET_FAIL_KEYS = 10_000;
+
+    /** 「IP 维度超限但未拦截」告警的最小间隔（安全审计 N-02：共享桶超限后每个请求都打会刷屏） */
+    private static final long IP_OVERFLOW_WARN_INTERVAL_MS = 60_000L;
+
+    private volatile long lastIpOverflowWarnAt = 0L;
+
+    /**
+     * 时序拉平用的固定 BCrypt 哈希（安全审计 F-05）。
+     *
+     * <p>「邮箱不匹配」分支若直接 return（约 2ms），而「匹配」分支要跑一次
+     * BCrypt（强度 10，约 70ms），统一文案会被<b>响应时间</b>击穿 ——
+     * 攻击者仍能判定「该邮箱是否属于该用户名」。故失败分支也跑一次等价的
+     * {@code matches()}，把两条路径的耗时拉平。
+     *
+     * <p>取值：启动时用 {@code passwordEncoder.encode(随机 UUID)} 现算一次。
+     * 不写死常量，是为了保证「哈希格式一定被当前 encoder 认账」——
+     * 若格式不合法，BCrypt 会立刻返回 false 而不做计算，时序拉平就白做了。
+     */
+    private String dummyPasswordHash;
+
+    /** 账号维度锁定时长（默认 15 分钟） */
+    private long resetUsernameLockMs() {
+        return Math.max(1, resetUsernameLockSeconds) * 1000L;
+    }
+
+    /**
+     * 记录一次找回密码失败（带容量上限，安全审计 N-01）。
+     *
+     * <p><b>为什么「用户不存在」也要建键</b>：锁定判定发生在 DB 查询之前，
+     * 若对不存在的用户名跳过建键，就会出现「真实用户名连发 6 次 → 429、
+     * 不存在的用户名连发 60 次 → 永远 400」——攻击者不看响应体，
+     * <b>只看状态码就能全速枚举用户名</b>。文案统一了、状态码没统一，等于没防。
+     * 因此这里**无条件**计数，只做容量兜底。
+     */
+    private int recordResetFail(String accountKey) {
+        if (resetPasswordFailMap.size() >= MAX_RESET_FAIL_KEYS) {
+            cleanupMap(resetPasswordFailMap, resetUsernameMaxFail, resetUsernameLockMs(),
+                    System.currentTimeMillis());
+            if (resetPasswordFailMap.size() >= MAX_RESET_FAIL_KEYS) {
+                // 极端情况下宁可丢失计数（攻击者多试几轮），也不能无界增长拖垮进程
+                resetPasswordFailMap.clear();
+                log.warn("找回密码失败计数达到上限（{}）已清空，限流将短暂放开", MAX_RESET_FAIL_KEYS);
+            }
+        }
+        return recordFail(resetPasswordFailMap, accountKey);
+    }
+
 
     @jakarta.annotation.PostConstruct
     void initRegisterLimiter() {
         registerLimiter = new com.example.interview.util.PerUserRateLimiter(registerLimitPerHour, 60 * 60 * 1000L);
         changePasswordLimiter = new com.example.interview.util.PerUserRateLimiter(changePasswordLimitPerHour, 60 * 60 * 1000L);
         resetPasswordLimiter = new com.example.interview.util.PerUserRateLimiter(resetPasswordLimitPerHour, 60 * 60 * 1000L);
+        // 时序拉平用的「等价哈希」：真实哈希，但对应一个随机密码，永远匹配不上
+        dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     /**
@@ -180,6 +271,8 @@ public class AuthController {
         long now = System.currentTimeMillis();
         cleanupMap(loginFailMap, loginIpMaxFail, ipLockMs(), now);
         cleanupMap(accountFailMap, loginAccountMaxFail, accountLockMs(), now);
+        // v1.91.4：找回密码的账号维度计数同样要清理（它按 username 建键，量级与账号数同阶）
+        cleanupMap(resetPasswordFailMap, resetUsernameMaxFail, resetUsernameLockMs(), now);
     }
 
     private void cleanupMap(ConcurrentHashMap<String, LoginFailInfo> map, int threshold,
@@ -515,14 +608,14 @@ public class AuthController {
     @Operation(summary = "忘记密码重置")
     @PostMapping("/reset-password")
     public Result<Void> resetPassword(@RequestBody Map<String, String> req, HttpServletRequest request) {
-        if (!resetPasswordLimiter.allow(com.example.interview.util.ClientIpUtil.resolve(request))) {
-            throw new RateLimitExceededException("重置密码请求过于频繁，请稍后再试");
-        }
-
         String username = req.get("username") == null ? "" : req.get("username").trim();
         String email = req.get("email") == null ? "" : req.get("email").trim();
         String newPassword = req.get("newPassword") == null ? "" : req.get("newPassword");
 
+        // ══ 顺序约束（v1.91.4，安全审计 S2）══════════════════════════════════
+        // 入参校验必须**早于**限流：原实现 allow() 在最前面，5 个空 body 就能烧光
+        // 全站 IP 配额（当时阈值还是 5/小时），等于零成本 DoS。
+        // 校验路径不碰 DB、不跑 BCrypt，纯字符串运算（微秒级），代价远小于该风险。
         if (username.isEmpty() || email.isEmpty() || newPassword.isEmpty()) {
             return Result.error(400, "用户名、注册邮箱和新密码不能为空");
         }
@@ -537,23 +630,81 @@ public class AuthController {
             return Result.error(400, weakReason);
         }
 
+        String clientIp = com.example.interview.util.ClientIpUtil.resolve(request);
+
+        // ══ IP 维度：只在「IP 能代表真实客户端」时拦截（安全审计 S0/F-01）══════════
+        // prod 未配置 trusted-proxy-prefixes 时，resolve() 返回的是平台边缘网关 IP，
+        // 全站共用一个桶 —— 此时拦截等于把「一人锁全站」做成功能。故降级为「只记录」，
+        // 真正生效的是下面的账号维度（它不依赖 IP）。
+        boolean ipLimitEnforced = com.example.interview.util.ClientIpUtil.isClientIpReliable();
+        boolean ipAllowed = resetPasswordLimiter.allow(clientIp);
+        if (!ipAllowed && ipLimitEnforced) {
+            throw new RateLimitExceededException("重置密码请求过于频繁，请稍后再试");
+        }
+        if (!ipAllowed) {
+            // 刷屏防护（N-02）：共享桶一旦超限，**每个**请求都会走到这里。
+            // 每分钟最多打一条，否则真实流量下日志会被这一行淹掉。
+            long now = System.currentTimeMillis();
+            if (now - lastIpOverflowWarnAt > IP_OVERFLOW_WARN_INTERVAL_MS) {
+                lastIpOverflowWarnAt = now;
+                log.warn("找回密码 IP 维度已超限但未拦截（IP 解析不可靠，全站共用桶）ip={} xff={}",
+                        clientIp, clipHeader(request));
+            }
+        }
+
+        // ══ 账号维度：定向接管的真正防线（安全审计 S1/F-02）════════════════════
+        // 小写归一化，避免靠改变大小写绕过；窗口 15 分钟（过长会被用来锁死他人找回）。
+        String accountKey = username.toLowerCase(java.util.Locale.ROOT);
+        long lockedMin = lockedRemainingMinutes(
+                resetPasswordFailMap, accountKey, resetUsernameMaxFail, resetUsernameLockMs());
+        if (lockedMin > 0) {
+            // 文案必须给出出口：账号被锁时用户自助路径已断，只报「请稍后再试」等于让他干等。
+            throw new RateLimitExceededException(
+                    "该账号找回密码失败次数过多，请 " + lockedMin + " 分钟后再试；"
+                            + "也可以联系管理员人工重置（support@offergo.dev）");
+        }
+
         UserEntity user = userRepository.findByUsername(username).orElse(null);
         boolean emailMatched = user != null && user.getEmail() != null
                 && user.getEmail().trim().equalsIgnoreCase(email);
         if (!emailMatched) {
-            // 统一文案：不区分「用户不存在」与「邮箱不匹配」
-            log.info("找回密码核验未通过 username={}", username);
+            // 时序拉平（安全审计 S3/F-05）：失败分支也要跑一次等价的 BCrypt，
+            // 否则 ~2ms 与 ~70ms 的差能把「该邮箱是否属于该用户名」问出来，
+            // 统一文案形同虚设。
+            passwordEncoder.matches(newPassword, dummyPasswordHash);
+            int fails = recordResetFail(accountKey);
+            // 统一文案：不区分「用户不存在」与「邮箱不匹配」（防枚举）
+            log.warn("找回密码核验未通过 ip={} xff={} account={} reason={} fails={}/{}",
+                    clientIp, clipHeader(request), accountKey,
+                    user == null ? "user_not_found" : "email_mismatch",
+                    fails, resetUsernameMaxFail);
             return Result.error(400, "用户名与注册邮箱不匹配，请检查后重试");
         }
 
+        // 封禁校验（安全审计 F-08）：与登录保持一致，否则被禁用的账号还能重置密码，
+        // 白白消耗配额、也会让「已禁用」状态自相矛盾。
+        // 放在邮箱核验之后，避免向只知道用户名的人暴露账号状态。
+        if (userBanRegistry.isBanned(user.getId())) {
+            log.warn("找回密码被拒（账号已禁用）ip={} account={}", clientIp, accountKey);
+            return Result.error(403, "账号已被禁用，请联系管理员");
+        }
+
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            log.info("找回密码被拒（新旧密码相同）ip={} account={}", clientIp, accountKey);
             return Result.error(400, "新密码不能与当前密码相同");
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.saveAndFlush(user);
         bumpTokenVersion(user.getId(), "找回密码");
-        log.info("用户 {} 通过用户名 + 邮箱核验重置密码成功，旧 token 已全部失效", user.getUsername());
+        // 成功即清桶：正常用户不该因为之前输错几次而被继续锁住
+        resetPasswordFailMap.remove(accountKey);
+        // 成功日志带 self-service 标记，便于与「登录态改密」区分。
+        // ⚠️ 级别用 INFO 是安全的：application-prod.yml 对 AuthController 单独放开到 INFO
+        //    （全局 com.example.interview 是 WARN）。不要把成功事件打成 WARN ——
+        //    那是语义污染，下一个读日志的人会以为出事故了。
+        log.info("找回密码成功（self-service）ip={} xff={} account={} userId={} 旧 token 已全部失效",
+                clientIp, clipHeader(request), accountKey, user.getId());
         return Result.success(null);
     }
 
