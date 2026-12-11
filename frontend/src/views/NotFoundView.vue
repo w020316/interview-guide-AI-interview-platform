@@ -12,6 +12,11 @@
       </h1>
       <h2 class="nf-subtitle">页面未找到</h2>
       <p class="nf-desc">你访问的页面不存在或已被移除</p>
+      <!-- P2-24：404 不只给出口，还提供「你要找的是不是…」的直接搜索入口 -->
+      <form class="nf-search" @submit.prevent="goSearch">
+        <input v-model="keyword" type="search" placeholder="搜索岗位，例如：Java 后端" aria-label="搜索岗位" />
+        <BaseButton variant="ghost" @click="goSearch">搜索岗位</BaseButton>
+      </form>
       <div class="nf-actions">
         <BaseButton variant="gradient" @click="router.push('/')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -33,10 +38,18 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { BaseButton } from '../components'
 
 const router = useRouter()
+const keyword = ref('')
+
+/** 带上搜索词跳到招聘广场（JobsView 会读取 ?q= 并直接查询） */
+function goSearch() {
+  const q = keyword.value.trim()
+  router.push(q ? { path: '/jobs', query: { q } } : '/jobs')
+}
 
 function goBack() {
   if (window.history.length > 1) {
@@ -105,6 +118,26 @@ function goBack() {
   gap: 12px;
   justify-content: center;
   flex-wrap: wrap;
+}
+
+.nf-search {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.nf-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  color: var(--c-text);
+  font-size: 14px;
+}
+.nf-search input:focus {
+  outline: none;
+  border-color: var(--brand-primary);
 }
 
 @media (max-width: 480px) {

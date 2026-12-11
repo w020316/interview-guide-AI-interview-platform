@@ -163,7 +163,7 @@
             清除（回到平台额度）
           </BaseButton>
         </div>
-        <div v-if="!aiKeyForm.baseUrl || !aiKeyForm.model || (!aiKeyConfigured && !aiKeyForm.apiKey)" style="font-size: 12px; color: var(--c-text-muted); margin-top: 6px;">
+        <div v-if="!aiKeyForm.baseUrl || !aiKeyForm.model || (!aiKeyConfigured && !aiKeyForm.apiKey)" style="font-size: 12px; color: var(--c-text-tertiary); margin-top: 6px;">
           请填写完整 Base URL、模型名称{{ !aiKeyConfigured ? '和 API Key ' : '' }}后保存
         </div>
         <div v-if="aiKeyNote" class="data-note" :class="'note-' + aiKeyNoteKind">{{ aiKeyNote }}</div>

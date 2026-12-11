@@ -652,7 +652,7 @@ function statusText(status: string) {
   margin-left: 8px;
   padding: 2px 10px;
   font-size: 12px;
-  color: var(--c-text-2);
+  color: var(--c-text-secondary);
   background: transparent;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-full);

@@ -75,8 +75,9 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
     return { open: false, unread: false }
   }
   if (seen === null) {
-    // 首次访问：不打扰，先让用户看懂产品
-    return { open: false, unread: true }
+    // 首次访问：不打扰，先让用户看懂产品。
+    // P1-15：首访也不标「有更新」——用户本来就在最新版本，"有更新"与页脚版本号自相矛盾。
+    return { open: false, unread: false }
   }
   // 老用户 + 新版本
   return { open: true, unread: true }
@@ -85,9 +86,28 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.91.2'
+export const CURRENT_VERSION = '1.91.3'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.91.3',
+    date: '2026-12-11',
+    title: '版本 1.91.3 · 账号安全、投递台账与体验修复',
+    items: [
+      { text: '忘记密码：登录页现在可以用「用户名 + 注册邮箱」自助重置密码，不再需要人工联系管理员', level: 'user' },
+      { text: '账号切换：换账号后不会再看上一个账号的简历分析结果；简历原文不再留在浏览器里', level: 'user' },
+      { text: '模拟面试：修复「收藏题目」必然失败的问题，收藏夹与错题本会正常累计', level: 'user' },
+      { text: '投递看板：新增「新增投递」，线下投递、猎头推荐、非平台岗位也能记一笔', level: 'user' },
+      { text: '简历模板：只有第一次保存时才创建记录，点进模板看看不再留下「未命名简历」', level: 'user' },
+      { text: '模拟面试：深挖追问不再改变本场题量，进度仍显示「第 X / N 题」并标注追问', level: 'user' },
+      { text: '简历导出：空简历点「导出 PDF」会先提示补全；导出后明确告诉你在打印窗口里选「另存为 PDF」', level: 'user' },
+      { text: '招聘广场：搜索结果始终显示「共 N 条」，并支持一键清除搜索词', level: 'user' },
+      { text: '知识问答：知识库不可用时的回答不再出现无法追溯的「[参考]」角标', level: 'user' },
+      { text: '学习中心：统计加载时显示占位骨架，没有数据时给出下一步操作建议', level: 'user' },
+      { text: '注册页：切换登录/注册时不再残留上一条错误，提交按钮不可点时会说明原因', level: 'user' },
+      { text: '各页面标题会随页面变化，多标签页浏览时更容易区分', level: 'user' },
+    ],
+  },
   {
     version: '1.91.2',
     date: '2026-12-02',

@@ -196,7 +196,7 @@ public class KnowledgeController {
         data.put("documents", documents);
         if (!available) {
             data.put("notice", "知识库暂时不可用，AI 问答将基于通用知识作答；"
-                    + "你仍可正常提问，也可稍后在「知识导入」中重试。");
+                    + "你仍可正常提问，也可稍后在「导入知识」中重试。");
         }
         return Result.success(data);
     }

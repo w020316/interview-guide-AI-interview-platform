@@ -13,6 +13,9 @@ const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('../api', () => ({ default: { get, post } }))
 vi.mock('element-plus', () => ({
   ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  // el-drawer 由 unplugin-vue-components 直接 import ElDrawer，mock 必须提供同名导出，
+  // 否则整份用例报「No ElDrawer export is defined」。
+  ElDrawer: { name: 'ElDrawer', props: ['modelValue'], template: '<div><slot /></div>' },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 

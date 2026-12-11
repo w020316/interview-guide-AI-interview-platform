@@ -218,10 +218,13 @@
             </svg>
             <span>{{ coldStartMessage }}</span>
           </div>
-          <label class="agree-terms" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-muted); margin-bottom: 12px; cursor: pointer;">
+          <label class="agree-terms" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 12px; cursor: pointer;">
             <input v-model="agreeTerms" type="checkbox" />
             <span>我已阅读并同意《用户协议》和《隐私政策》</span>
           </label>
+          <!-- P1-10：按钮为何不可点必须写在按钮旁边，而不是只靠 disabled 状态 -->
+          <p v-if="!agreeTerms" class="submit-hint">勾选同意协议后即可注册</p>
+          <p v-else-if="!isFormValid" class="submit-hint">请按上方提示补全用户名、密码或邮箱</p>
           <button type="submit" class="btn-submit" :disabled="loading || !isFormValid || !agreeTerms">
             <span v-if="loading" class="spinner"></span>
             {{ loading ? '注册中...' : '注册' }}
@@ -274,16 +277,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 
+/**
+ * 忘记密码：切到内置的「找回密码」表单（用户名 + 注册邮箱核验）。
+ * 此前这里只弹一个「请联系管理员」的信息框，等于把入口做成了死路（P0-2）。
+ */
 function onForgotPassword() {
-  ElMessageBox.alert(
-    '当前暂未开通自助找回密码功能。如需重置密码，请携带您的注册用户名联系管理员（support@offergo.dev）协助处理。',
-    '找回密码',
-    { confirmButtonText: '我知道了', type: 'info' }
-  )
+  lastError.value = ''
+  activeTab.value = 'forgot'
 }
 import api, { getErrMessage, isColdStartError } from '../api'
 import { setAuth } from '../auth'
@@ -315,6 +319,12 @@ const showLoginPwd = ref(false)
 const showRegPwd = ref(false)
 const rememberMe = ref(false)
 const lastError = ref('')
+
+/**
+ * 切换登录 / 注册 / 找回密码时清掉上一条错误（P1-9）。
+ * 此前「用户名或密码错误」会一直挂在注册表单顶部，与当前操作完全无关。
+ */
+watch(activeTab, () => { lastError.value = '' })
 
 /**
  * 冷启动提示：由共享唤醒器状态（backendWake）驱动，而非仅在某次请求失败后才出现。
@@ -951,6 +961,14 @@ async function handleRegister() {
   font-size: 12px;
   color: var(--c-danger);
   margin-top: 2px;
+}
+
+/* ── 提交按钮禁用原因 ── */
+.submit-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+  text-align: center;
 }
 
 /* ── 冷启动提示（v4：琥珀浅底编辑风） ── */

@@ -398,6 +398,12 @@ public class RagSearchService {
                     .append("3. 如果资料不足，明确说明\n")
                     .append("4. 先判断提问所属行业与岗位，用该行业的专业术语作答；")
                     .append("不要假设提问者一定来自互联网/IT 行业\n");
+            if (relatedKnowledge.isEmpty()) {
+                // P1-11：没有检索到任何参考资料时，模型仍可能编造「[参考1]」角标，
+                // 让用户以为回答有出处。这里明确禁止任何引用标记与「来自知识库」的表述。
+                promptBuilder.append("5. 本次【参考资料】为「无」：回答中禁止出现「[参考1]」「[参考2]」"
+                        + "等任何引用角标，禁止声称内容来自知识库，直接基于通用知识作答\n");
+            }
 
             // 3. 调用 AI 并做空值校验（v1.23.1：纳入全局 AI 并发闸门）
             String response = com.example.interview.ai.AiConcurrencyGuard.call(() ->

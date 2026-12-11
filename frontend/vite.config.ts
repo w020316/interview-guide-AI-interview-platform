@@ -104,6 +104,15 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       include: ['src/**/*.{test,spec}.ts'],
+      // Element Plus 组件（el-dialog / el-drawer 等）由 unplugin-vue-components 自动导入，
+      // 其 resolver 会一并注入 theme-chalk CSS。Vitest 若把 element-plus 当外部依赖交给
+      // Node ESM 加载，会因 `Unknown file extension ".css"` 直接让整份用例失败。
+      // 内联后 CSS 由 Vite 处理（测试环境等价于空样式），组件仍能正常挂载。
+      server: {
+        deps: {
+          inline: ['element-plus'],
+        },
+      },
       coverage: {
         provider: 'v8',
         reporter: ['text', 'html'],

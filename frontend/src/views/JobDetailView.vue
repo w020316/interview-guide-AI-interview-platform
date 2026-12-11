@@ -168,6 +168,8 @@ async function toggleFavorite() {
 }
 
 async function addToPlan() {
+  // P2-21：防止双击造成重复请求与重复 toast
+  if (planLoading.value || planned.value) return
   planLoading.value = true
   try {
     await api.post('/api/application/draft', { jobId: jobId() })

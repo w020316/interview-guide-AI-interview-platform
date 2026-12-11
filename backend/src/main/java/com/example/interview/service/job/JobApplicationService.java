@@ -184,9 +184,44 @@ public class JobApplicationService {
         return insertIdempotent(entity, userId, jobId);
     }
 
+    /**
+     * 手动新增一条投递记录（P0-4，2026-12-11 全站体验测试）。
+     *
+     * <p>此前台账只能从「招聘广场加入投递计划 / 表格导入 / 通知识别」进入，
+     * 线下投递、猎头推荐、非平台岗位都无法入账，看板也没有「新增」入口。
+     *
+     * <p>没有真实岗位 id，沿用导入行的「内容派生负值哨兵」保证
+     * {@code (user_id, job_id)} 唯一约束下多条手动记录互不冲突；
+     * 同公司 + 同岗位重复提交按幂等返回已有记录，避免双击生成两条。
+     */
+    @Transactional
+    public JobApplicationEntity addManual(String userId, String companyName, String title,
+                                          String location, String salary,
+                                          java.time.LocalDate deadline, String applyUrl,
+                                          String status, String note) {
+        long syntheticId = ApplicationImportService.syntheticJobId(companyName, title);
+        JobApplicationEntity existing = repository.findByUserIdAndJobId(userId, syntheticId).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+        JobApplicationEntity entity = JobApplicationEntity.builder()
+                .userId(userId)
+                .jobId(syntheticId)
+                .title(title)
+                .companyName(companyName)
+                .platform("手动添加")
+                .location(location)
+                .salary(salary)
+                .deadline(deadline)
+                .applyUrl(com.example.interview.util.UrlSafety.sanitize(applyUrl))
+                .status(status == null || status.isBlank() ? JobApplicationEntity.STATUS_PLANNED : status)
+                .note(note)
+                .build();
+        return insertIdempotent(entity, userId, syntheticId);
+    }
+
     /** 并发双击兜底：撞唯一约束时重查并按幂等语义返回 */
-    private JobApplicationEntity insertIdempotent(JobApplicationEntity entity, String userId, Long jobId) {
-        try {
+    private JobApplicationEntity insertIdempotent(JobApplicationEntity entity, String userId, Long jobId) {        try {
             return insertTemplate().execute(status -> repository.saveAndFlush(entity));
         } catch (DataIntegrityViolationException e) {
             log.info("投递台账并发插入撞唯一约束，按幂等返回已有记录 userId={} jobId={}", userId, jobId);

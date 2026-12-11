@@ -48,6 +48,8 @@
           placeholder="搜索岗位 / 企业 / 标签..."
           @keyup.enter="applyFilters"
         />
+        <!-- P1-12：此前清空搜索只能手动删字再点搜索 -->
+        <button v-if="keyword" type="button" class="search-clear" @click="clearKeyword">清除</button>
         <select v-model="industry" class="filter-input">
           <option value="">全部行业</option>
           <option v-for="i in meta.industries" :key="i" :value="i">{{ i }}</option>
@@ -79,7 +81,7 @@
           <input type="checkbox" v-model="hideExpired" @change="toggleHideExpired" />
           <span>隐藏已截止</span>
         </label>
-        <BaseButton variant="ghost" @click="matchOpen = !matchOpen">
+        <BaseButton variant="ghost" @click="toggleMatchPanel">
           {{ matchOpen ? '收起匹配' : '简历匹配推荐' }}
         </BaseButton>
       </div>
@@ -121,6 +123,12 @@
       <div v-if="matchOpen" class="filter-row match-panel">
         <textarea v-model="matchResume" rows="3" class="filter-input ta"
           placeholder="粘贴简历核心内容（技能/项目/技术栈），自动为你推荐最吻合的岗位"></textarea>
+        <!-- P1-8：没有简历内容时必须告诉用户下一步，而不是静默无反应 -->
+        <p v-if="!matchResume.trim()" class="field-hint">
+          还没有可用简历？先到
+          <button type="button" class="link-btn" @click="router.push('/resume')">「简历分析」</button>
+          上传或粘贴一份，回到这里即可自动带入。
+        </p>
         <div class="match-actions">
           <BaseButton variant="gradient" :loading="matching" :disabled="matching || !matchResume.trim()" @click="runMatch">
             {{ matching ? '匹配中...' : '开始匹配' }}
@@ -167,6 +175,14 @@
       <p v-if="favoriteMode">暂无收藏岗位，在岗位卡片上点击 ♥ 收藏感兴趣的岗位，截止前会在此提醒</p>
       <p v-else>暂无匹配的岗位，试试调整筛选条件或刷新数据</p>
       <BaseButton v-if="!favoriteMode" variant="ghost" size="sm" style="margin-top: 12px;" @click="resetFilters">清空筛选条件</BaseButton>
+    </div>
+
+    <!-- 结果计数（P1-12）：搜索后分页条会因结果不足一页而隐藏，
+         此前「共 N 条」也随之消失，用户无法判断搜索命中多少 -->
+    <div v-if="!favoriteMode && !matchActive && displayJobs.length" class="list-summary" role="status">
+      共 <b>{{ total }}</b> 条
+      <template v-if="keyword.trim()"> · 搜索「{{ keyword.trim() }}」</template>
+      <template v-if="hideExpired"> · 已隐藏截止岗位</template>
     </div>
 
     <!-- 岗位列表 -->
@@ -269,7 +285,7 @@
     </div>
 
     <!-- 分页：首页/末页直达 + 页码跳转（162 条岗位 = 9 页，只靠「下一页」要连点 8 次） -->
-    <div v-if="!favoriteMode && total > pageSize" class="pagination">
+    <div v-if="!favoriteMode && !matchActive && total > pageSize" class="pagination">
       <button :disabled="page === 0 || loading" @click="goPage(0)">首页</button>
       <button :disabled="page === 0 || loading" @click="goPage(page - 1)">上一页</button>
       <span class="page-info">第 {{ page + 1 }} / {{ totalPages }} 页 · 共 {{ total }} 条</span>
@@ -426,7 +442,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, MapOpenLink, SkeletonBlock } from '../components'
@@ -533,9 +549,11 @@ const detail = ref<JobPosting | null>(null)
 /** 本会话内已加入投递计划的岗位 id：用于成功后给出「查看投递看板」入口 */
 const addedPlanIds = ref<Set<number>>(new Set())
 const router = useRouter()
+const route = useRoute()
 
 const recruitType = ref('AUTUMN')
-const keyword = ref('')
+/** 支持 404 页/外部链接直接带 ?q= 发起搜索 */
+const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const industry = ref('')
 const jobType = ref('')
 const location = ref('')
@@ -607,6 +625,32 @@ function matchInfo(job: JobPosting) {
 function missingOf(job: JobPosting) {
   return matchInfo(job)?.missingSkills || []
 }
+/** 打开/收起匹配面板；打开且内容为空时，自动尝试带入最近一次已保存的简历 */
+async function toggleMatchPanel() {
+  if (matchOpen.value) {
+    matchOpen.value = false
+    return
+  }
+  matchOpen.value = true
+  if (matchResume.value.trim()) return
+  try {
+    const list = (await api.get('/api/resume/history')) as unknown as Array<{ id?: number }>
+    const latest = Array.isArray(list) ? list.find((r) => r?.id != null) : null
+    if (latest?.id != null) {
+      const detail = (await api.get(`/api/resume/${latest.id}`)) as unknown as { content?: string }
+      const text = (detail?.content || '').trim()
+      if (text) {
+        matchResume.value = text.slice(0, 4000)
+        ElMessage.success('已载入最近一次简历内容，可直接开始匹配')
+        return
+      }
+    }
+    ElMessage.warning('还没有可用的简历，请先在「简历分析」上传或粘贴一份')
+  } catch {
+    // 静默：面板内已有「去简历分析」的引导，不因预填失败打断操作
+  }
+}
+
 async function runMatch() {
   if (!matchResume.value.trim()) return ElMessage.warning('请粘贴简历内容')
   matching.value = true
@@ -706,6 +750,8 @@ async function toggleFavorite(job: JobPosting) {
  * 平台不代替用户投递，实际投递仍需点击「前往官方申请入口」自行完成。
  */
 async function addToPlan(job: JobPosting) {
+  // P2-21：按钮位于可点击卡片内，快速双击会发出两次请求并弹两次 toast
+  if (planning.value || addedPlanIds.value.has(job.id)) return
   planning.value = true
   try {
     await api.post('/api/application/draft', { jobId: job.id })
@@ -737,9 +783,19 @@ const metaGuard = createLatestGuard()
 
 function resetFilters() {
   keyword.value = ''
-  city.value = ''
-  education.value = ''
+  industry.value = ''
+  jobType.value = ''
+  location.value = ''
+  source.value = ''
+  degree.value = ''
   experience.value = ''
+  page.value = 0
+  fetchJobs()
+}
+
+/** 一键清除搜索词并重新查询（与手动点「搜索」等价） */
+function clearKeyword() {
+  keyword.value = ''
   page.value = 0
   fetchJobs()
 }
@@ -1176,6 +1232,23 @@ onMounted(() => {
   flex: 2;
 }
 
+/* P2-16：598px 这类窄断点下，搜索框与「数据更新于…」挤在一行会把 placeholder 裁掉。
+   搜索框独占一行、地点行纵向排列，保证文案完整可读。 */
+@media (max-width: 640px) {
+  .filter-input.search {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+  .location-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .location-row .update-hint {
+    order: 3;
+  }
+}
+
 /* N2：「隐藏已截止」开关（默认勾选） */
 .hide-expired-toggle {
   display: inline-flex;
@@ -1312,6 +1385,27 @@ onMounted(() => {
   flex-direction: column;
   gap: 12px;
 }
+
+/* 搜索清除按钮：与输入框同一行，不占额外高度 */
+.search-clear {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.search-clear:hover { color: var(--c-text); border-color: var(--brand-primary-200); }
+
+/* 结果计数：搜索结果不足一页时也保留「共 N 条」 */
+.list-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--c-text-secondary);
+}
+.list-summary b { color: var(--c-text); }
 
 .job-card {
   display: flex;

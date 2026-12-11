@@ -391,7 +391,7 @@ public class ApplicationImportService {
      * {@code uk_job_application_user_job(user_id, job_id)} 要求同一用户的 jobId 唯一；导入行无真实岗位，
      * 若统一写 {@code 0} 则第二条即冲突。负值既满足唯一性，又能让前端/后端一眼识别「合成岗位」。
      */
-    static long syntheticJobId(String company, String title) {
+    public static long syntheticJobId(String company, String title) {
         String key = normKey(company) + "\u0000" + normKey(title);
         long v;
         try {

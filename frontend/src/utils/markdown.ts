@@ -42,6 +42,9 @@ export function normalizeMarkdown(text: string): string {
   s = s.replace(/\n(#{1,6}\s+\S)/g, '\n\n$1') // 标题
   s = s.replace(/\n```/g, '\n\n```') // 代码块开/闭
   s = s.replace(/\n(>\s)/g, '\n\n>$1') // 引用
+  // 3) 紧跟冒号/句号的有序列表：模型常输出「你可以这么做：1. xxx\n2. yyy」。
+  //    第一个条目粘在段落里会被当成正文吞掉，渲染出的列表从 2 开始（P1-14）。
+  s = s.replace(/([：:；;。])\s*(\d{1,2}[.)])\s+/g, '$1\n\n$2 ')
   s = s.replace(/\n([-*+]\s)(?![-*+])/g, '\n\n$1') // 顶格无序列表
   s = s.replace(/\n(\d+[.)]\s)/g, '\n\n$1') // 顶格有序列表
   // 3) 清理开头多余空行

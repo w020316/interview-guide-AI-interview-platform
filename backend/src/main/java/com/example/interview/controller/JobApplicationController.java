@@ -22,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -153,6 +154,61 @@ public class JobApplicationController {
         }
 
         return Result.error(400, "jobId 或 favoriteId 至少需要提供一个");
+    }
+
+    /**
+     * 手动新增投递记录（P0-4）
+     * POST /api/application/manual
+     * Body: {"companyName":"某公司","title":"Java 后端","location":"深圳","salary":"20-30K",
+     *        "deadline":"2026-12-31","applyUrl":"https://...","status":"PLANNED","note":"内推"}
+     *
+     * <p>覆盖线下投递 / 猎头推荐 / 非平台岗位：这些场景没有岗位库 id，只能手工建账。
+     */
+    @Operation(summary = "手动新增投递记录")
+    @PostMapping("/manual")
+    public Result<JobApplicationEntity> manual(@RequestBody Map<String, Object> req) {
+        String company = strVal(req.get("companyName"));
+        String title = strVal(req.get("title"));
+        if (company == null || company.isBlank()) {
+            return Result.error(400, "请填写公司名称");
+        }
+        if (title == null || title.isBlank()) {
+            return Result.error(400, "请填写岗位名称");
+        }
+        if (company.length() > 200 || title.length() > 200) {
+            return Result.error(400, "公司名称或岗位名称超长（最多 200 字）");
+        }
+        String location = strVal(req.get("location"));
+        String salary = strVal(req.get("salary"));
+        String applyUrl = strVal(req.get("applyUrl"));
+        String note = strVal(req.get("note"));
+        if (location != null && location.length() > 100) {
+            return Result.error(400, "工作地点超长（最多 100 字）");
+        }
+        if (salary != null && salary.length() > 100) {
+            return Result.error(400, "薪资超长（最多 100 字）");
+        }
+        if (applyUrl != null && applyUrl.length() > 500) {
+            return Result.error(400, "投递链接超长（最多 500 字）");
+        }
+        if (note != null && note.length() > 60000) {
+            return Result.error(400, "备注超长");
+        }
+        String status = strVal(req.get("status"));
+        if (status != null && !status.isBlank()
+                && !JobApplicationService.ALL_STATUSES.contains(status.toUpperCase())) {
+            return Result.error(400, "状态非法，合法状态：" + JobApplicationService.ALL_STATUSES);
+        }
+        LocalDateTime deadlineAt = parseDateTime(req.get("deadline"));
+        LocalDate deadline = deadlineAt == null ? parseDateOnly(req.get("deadline")) : deadlineAt.toLocalDate();
+
+        JobApplicationEntity created = applicationService.addManual(
+                currentUserId(), company.trim(), title.trim(),
+                trimToNull(location), trimToNull(salary), deadline,
+                trimToNull(applyUrl),
+                status == null || status.isBlank() ? null : status.toUpperCase(),
+                trimToNull(note));
+        return Result.success(created);
     }
 
     /**
@@ -353,6 +409,35 @@ public class JobApplicationController {
         try {
             return Long.valueOf(v.toString().trim());
         } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 纯文本参数：null 透传，其余转字符串（用于手动建账的表单字段） */
+    private static String strVal(Object v) {
+        return v == null ? null : v.toString();
+    }
+
+    private static String trimToNull(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    /** 只到日期的截止时间（如 2026-12-31）；解析失败按无截止处理 */
+    private static LocalDate parseDateOnly(Object v) {
+        if (v == null) {
+            return null;
+        }
+        String s = v.toString().trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(s);
+        } catch (DateTimeParseException e) {
             return null;
         }
     }

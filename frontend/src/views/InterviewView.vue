@@ -100,7 +100,10 @@
         <div class="progress-info">
           <span class="progress-label">面试进度</span>
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span class="progress-count">第 {{ qIndex + 1 }} / {{ questions.length }} 题</span>
+            <span class="progress-count">
+              第 {{ currentMainNo }} / {{ mainTotal }} 题
+              <span v-if="currentIsFollowUp" class="followup-tag">追问</span>
+            </span>
             <BaseButton variant="ghost" size="sm" @click="confirmFinishEarly">结束本场</BaseButton>
           </div>
         </div>
@@ -186,8 +189,8 @@
             <BaseButton variant="gradient" :loading="evalLoading" :disabled="evalLoading" @click="submitAnswer">
               {{ evalLoading ? '评估中…' : '提交回答' }}
             </BaseButton>
-            <BaseButton v-if="qIndex < questions.length - 1" variant="ghost" :disabled="evalLoading" @click="nextQuestion">跳过本题</BaseButton>
-            <BaseButton v-if="qIndex === questions.length - 1" variant="success" @click="finishSession">结束面试</BaseButton>
+            <BaseButton v-if="hasNextMain" variant="ghost" :disabled="evalLoading" @click="nextQuestion">跳过本题</BaseButton>
+            <BaseButton v-if="!hasNextMain" variant="success" @click="finishSession">结束面试</BaseButton>
           </div>
 
           <!-- E-09：评分失败 → 页面内一条提示 + 原地重试（答案与附图已保留，无需重录） -->
@@ -212,7 +215,7 @@
 
       <!-- 评估结果卡片 -->
       <div v-if="evalResult" class="eval-card fade-in-up">
-        <p style="font-size: 12px; color: var(--c-text-muted); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
+        <p style="font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
         <div class="eval-head">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M3 3v18h18 M7 14l4-4 4 4 5-5" stroke="var(--brand-primary)" stroke-width="2"
@@ -260,7 +263,7 @@
             {{ isCurrentFavorited ? '已收藏' : '收藏题目' }}
           </BaseButton>
           <BaseButton variant="ghost" :loading="followingUp" :disabled="followingUp" @click="deepFollowUp">深挖提问</BaseButton>
-          <BaseButton v-if="qIndex < questions.length - 1" variant="gradient" :disabled="evalLoading" @click="nextQuestion">下一题</BaseButton>
+          <BaseButton v-if="hasNextMain" variant="gradient" :disabled="evalLoading" @click="nextQuestion">下一题</BaseButton>
           <BaseButton v-else variant="success" @click="finishSession">结束面试</BaseButton>
         </div>
       </div>
@@ -350,6 +353,11 @@ interface Question {
   evaluationScore?: number | null
   /** 服务端已落库的维度明细（JSON 字符串）；E-03 用于续做后恢复复盘报告 */
   evalDetail?: string | null
+  /**
+   * 是否为「深挖提问」产生的追问（P1-7）。
+   * 追问只作为当前题的附加作答，不占用本场题量，也不改变「第 X / N 题」的语义。
+   */
+  isFollowUp?: boolean
 }
 
 interface EvalResult {
@@ -430,6 +438,8 @@ function stopGenProgress(success = false) {
 const focusNote = computed(() => FOCUS_OVERRIDE ? `已聚焦薄弱分类：${FOCUS_OVERRIDE}` : '')
 const sessionId = ref('')
 const questions = ref<Question[]>([])
+/** 本场计划题量（深挖追问不计入）：用于「第 X / N 题」与复盘报告口径 */
+const planCount = ref(0)
 const qIndex = ref(0)
 const userAnswer = ref('')
 const evalLoading = ref(false)
@@ -545,6 +555,7 @@ watch(
 
 // 通过 ?sessionId= 载入指定会话（从收藏题库发起面试等入口进入时直接答题）
 onMounted(() => {
+  void loadFavoriteIds()
   if (handleTaskQuery()) return
   const sid = typeof route.query.sessionId === 'string' ? route.query.sessionId : ''
   if (sid) {
@@ -631,6 +642,7 @@ async function resumeSession(targetId: string) {
     }
     sessionId.value = targetId
     questions.value = qs
+    planCount.value = qs.length
     // E-02：落点 = 首个未作答的题；若全部已作答，落到最后一题（那里才有「结束面试」入口）。
     // 边界（跳题 / 全部答完 / 0 分算已答）由 utils/interviewResume 的单测锁定。
     qIndex.value = resumeStartIndex(qs)
@@ -747,8 +759,21 @@ const currentAnsweredScore = computed(() => {
   return q && typeof q.evaluationScore === 'number' ? q.evaluationScore : null
 })
 // 修复进度条：第一题不为 0%，最后一题能到 100%
+// P1-7：进度按「计划题量」计算，深挖追问不计入题量与进度，避免出现「第 6 / 6 题」。
+const mainTotal = computed(() =>
+  planCount.value || questions.value.filter((q) => !q.isFollowUp).length
+)
+/** 当前题目在本场计划中的序号（从 1 开始；追问仍归属它对应的主题目） */
+const currentMainNo = computed(() =>
+  questions.value.slice(0, qIndex.value + 1).filter((q) => !q.isFollowUp).length
+)
+const currentIsFollowUp = computed(() => !!currentQ.value?.isFollowUp)
+/** 是否还有下一道「主题目」；追问不提供「下一题」，避免绕过剩余题目 */
+const hasNextMain = computed(() =>
+  questions.value.slice(qIndex.value + 1).some((q) => !q.isFollowUp)
+)
 const progress = computed(() =>
-  Math.round(((qIndex.value + 1) / Math.max(questions.value.length, 1)) * 100)
+  Math.round((currentMainNo.value / Math.max(mainTotal.value, 1)) * 100)
 )
 const streamHtml = computed(() => renderMarkdown(streamContent.value || '等待获取...'))
 
@@ -899,7 +924,10 @@ function toggleSpeech() {
 function exportPdf() {
   const v = reportView.value
   // 无作答则无可导出内容；维度缺失交由导出模块降级处理（不在此处补 0）。
-  if (!v.answeredCount) return
+  if (!v.answeredCount) {
+    ElMessage.warning('本场还没有作答记录，暂无可导出的复盘报告')
+    return
+  }
   const dim = (name: string) => findDim(v, name)
   // 动态 import：仅在点击导出时拉取 PDF 生成模块，避免其进入 Interview 首屏 chunk
   void import('../utils/reportPdf').then(({ exportReportToPdf }) => {
@@ -918,6 +946,7 @@ function exportPdf() {
       improvements: v.improvements.map((i) => i.text),
       summary: v.summary,
     })
+    ElMessage.success('已打开打印窗口：在打印目标里选择「另存为 PDF」即可保存')
   }).catch(() => ElMessage.error('导出 PDF 模块加载失败，请重试'))
 }
 
@@ -1032,6 +1061,7 @@ async function recoverFromTask(taskId: number, regenerate = false) {
     const createdSessionId = await persistQuestions(parsed, jobDescription)
     sessionId.value = createdSessionId
     questions.value = parsed
+    planCount.value = parsed.length
     ElMessage.success(regenerate
       ? `已重新生成 ${questions.value.length} 道题目`
       : `已恢复 ${questions.value.length} 道题目，继续面试`)
@@ -1078,6 +1108,7 @@ async function startInterview() {
     // 4. 题目成功后设置状态，切换到面试页
     sessionId.value = createdSessionId
     questions.value = parsed
+    planCount.value = parsed.length
     ElMessage.success(`已生成 ${questions.value.length} 道题目，开始面试！`)
   } catch (e: unknown) {
     ElMessage.error(getErrMessage(e, '创建面试失败'))
@@ -1320,8 +1351,10 @@ function nextQuestion() {
   // P1-06 兜底：评估进行中禁止切题（Ctrl+Enter 等快捷路径同样被挡住）。
   // 评估通常 3-15s，这期间切题会让返回的答案/评分写到「下一题」名下。
   if (evalLoading.value) return
-  if (qIndex.value < questions.value.length - 1) {
-    qIndex.value++
+  // P1-7：下一题只跳到下一道「主题目」，不落在追问上（追问是当前题的延伸）
+  const nextIndex = questions.value.findIndex((q, i) => i > qIndex.value && !q.isFollowUp)
+  if (nextIndex >= 0) {
+    qIndex.value = nextIndex
     userAnswer.value = ''
     evalResult.value = null
     imageUrl.value = '' // 切题时清除上一题附图
@@ -1340,17 +1373,41 @@ const isCurrentFavorited = computed(() =>
   currentQ.value?.id != null && favoritedQIds.value.has(currentQ.value.id)
 )
 
+/** 载入已收藏题目 ID，避免把「已收藏」显示成「收藏题目」并误触发取消收藏 */
+async function loadFavoriteIds() {
+  try {
+    const ids = await api.get('/api/favorite/ids') as unknown as number[]
+    favoritedQIds.value = new Set(Array.isArray(ids) ? ids : [])
+  } catch {
+    // 收藏状态是附加信息：失败时保持空集合，不影响答题
+  }
+}
+
 async function toggleFavorite() {
-  if (!currentQ.value?.id || favoriting.value) return
+  const q = currentQ.value
+  if (!q?.id || favoriting.value) return
   favoriting.value = true
   try {
-    await api.post('/api/favorite/toggle', { questionId: currentQ.value.id })
+    // P0-3：后端 toggle 首次收藏需要「题目快照」（question 必填），
+    // 此前只传 questionId，导致每次收藏都被 400「收藏时题目内容不能为空」拒绝。
+    await api.post('/api/favorite/toggle', {
+      questionId: q.id,
+      sessionId: sessionId.value,
+      question: q.question,
+      category: q.category,
+      difficulty: q.difficulty,
+      referenceAnswer: q.referenceAnswer ?? null,
+      userAnswer: userAnswer.value.trim() || null,
+      evaluationScore: typeof evalResult.value?.overallScore === 'number'
+        ? evalResult.value.overallScore
+        : null,
+    })
     const next = new Set(favoritedQIds.value)
-    if (next.has(currentQ.value.id)) {
-      next.delete(currentQ.value.id)
+    if (next.has(q.id)) {
+      next.delete(q.id)
       ElMessage.success('已取消收藏')
     } else {
-      next.add(currentQ.value.id)
+      next.add(q.id)
       ElMessage.success('已收藏到题库')
     }
     favoritedQIds.value = next
@@ -1380,8 +1437,11 @@ async function deepFollowUp() {
       [{ question: q.trim(), category: currentQ.value.category, difficulty: currentQ.value.difficulty }],
       { timeout: AI_TIMEOUT })) as unknown as Question[]
     if (Array.isArray(saved) && saved.length) {
-      questions.value.push(saved[0])
-      qIndex.value = questions.value.length - 1
+      // P1-7：追问标记为附加题，紧随当前题插入。
+      // 这样「下一题」仍能回到原计划的下一道主题目，不会把剩余题目跳过。
+      const insertAt = qIndex.value + 1
+      questions.value.splice(insertAt, 0, { ...saved[0], isFollowUp: true })
+      qIndex.value = insertAt
       userAnswer.value = ''
       evalResult.value = null
       streamContent.value = ''
@@ -1473,11 +1533,13 @@ async function finishSession() {
     // 有作答记录则弹出综合复盘报告，否则仅提示完成
     if (hasReport) {
       // P3-03：在 resetSession() 清空 questions/historyAnsweredCount 之前先算好抬头口径
+      // P1-7：题量按计划题量统计，追问单独注明，避免把追问算成「本场第 6 题」
+      const followUpCount = questions.value.filter((q) => q.isFollowUp).length
       reportScopeText.value = buildScopeText(
-        questions.value.length,
+        planCount.value || questions.value.length,
         sessionEvals.value.length,
         historyAnsweredCount.value,
-      )
+      ) + (followUpCount > 0 ? ` · 含追问 ${followUpCount}` : '')
       reportOpen.value = true
       // 拉取历史成绩用于“多轮对比”展示（在当前会话 id 被清空前传入）
       loadHistoryCompare(finishedSessionId)
@@ -1506,6 +1568,7 @@ function resetSession() {
   sessionId.value = ''
   qIndex.value = 0
   questions.value = []
+  planCount.value = 0
   userAnswer.value = ''
   evalResult.value = null
   streamContent.value = ''
@@ -2050,6 +2113,19 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--brand-primary);
+}
+
+/* 追问标记：说明当前题不在计划题量内，避免用户误以为题量被改 */
+.followup-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-hover);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 .progress-bar {

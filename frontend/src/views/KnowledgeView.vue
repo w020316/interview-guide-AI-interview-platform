@@ -402,7 +402,15 @@ interface Summary {
 const summary = ref<Summary | null>(null)
 const summaryLoading = ref(false)
 
-const renderedAnswer = computed(() => renderMarkdown(answer.value || '*等待提问...*'))
+const renderedAnswer = computed(() => {
+  let text = answer.value || ''
+  // P1-11：知识库降级时回答常带 [参考1] 角标，但页面没有来源列表可对应。
+  // 这里直接去掉角标，避免用户误以为答案有可追溯出处。
+  if (ragStatus.value && !ragStatus.value.available) {
+    text = text.replace(/\[参考\s*\d+\]/g, '')
+  }
+  return renderMarkdown(text || '*等待提问...*')
+})
 
 /** 汇总页「平均分」的评分样本：answered=0 或无分数都视为无数据 */
 const summarySample = computed<ScoreSample>(() => ({

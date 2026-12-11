@@ -25,9 +25,9 @@ const routes = [
   { path: '/history',   component: () => import('../views/HistoryView.vue'),   meta: { requiresAuth: true  } },
   { path: '/learning',  component: () => import('../views/LearningView.vue'),   meta: { requiresAuth: true  } },
   { path: '/calendar',  component: () => import('../views/CalendarView.vue'),   meta: { requiresAuth: true  } },
-  { path: '/wrong-book',component: () => import('../views/WrongBookView.vue'),  meta: { requiresAuth: true  } },
+  { path: '/wrong-book',component: () => import('../views/WrongBookView.vue'),  meta: { requiresAuth: true  }, alias: '/wrongbook' },
   { path: '/favorites', component: () => import('../views/FavoritesView.vue'),  meta: { requiresAuth: true  } },
-  { path: '/progress',  component: () => import('../views/ProgressView.vue'),   meta: { requiresAuth: true  } },
+  { path: '/progress',  component: () => import('../views/ProgressView.vue'),   meta: { requiresAuth: true  }, alias: '/trend' },
   { path: '/profile',   component: () => import('../views/ProfileView.vue'),   meta: { requiresAuth: true  } },
   { path: '/tasks',     redirect: '/history' },
   { path: '/knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { requiresAuth: true  } },
@@ -74,8 +74,41 @@ router.beforeEach((to) => {
   }
 })
 
+/**
+ * 页面标题（P2-17）：此前全站 document.title 恒为「AI 智能面试辅助平台」，
+ * 多标签页无法区分，搜索结果的标题也完全一致。按路径给出可读标题。
+ */
+const ROUTE_TITLES: Record<string, string> = {
+  '/': '首页',
+  '/login': '登录',
+  '/register': '注册',
+  '/resume': '简历分析',
+  '/resume/history': '简历历史',
+  '/resume/studio': '简历模板',
+  '/job': '岗位分析',
+  '/jobs': '招聘广场',
+  '/agent': 'AI 助手',
+  '/career': '职业规划',
+  '/salary': '谈薪助手',
+  '/applications': '投递看板',
+  '/interview': '模拟面试',
+  '/history': '面试历史',
+  '/learning': '学习中心',
+  '/calendar': '面试日历',
+  '/wrong-book': '错题本',
+  '/wrongbook': '错题本',
+  '/favorites': '收藏夹',
+  '/progress': '成长趋势',
+  '/trend': '成长趋势',
+  '/profile': '个人中心',
+  '/knowledge': '知识库',
+  '/admin': '管理后台',
+}
+
 router.afterEach((to) => {
-  const title = (to.meta?.title as string) || ''
+  const title = (to.meta?.title as string)
+    || ROUTE_TITLES[to.path]
+    || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
   document.title = title ? `${title} - AI 智能面试辅助平台` : 'AI 智能面试辅助平台'
 })
 

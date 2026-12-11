@@ -17,9 +17,11 @@
         <div class="module-body">
           <h2>面试日历</h2>
           <p>规划面试与准备节点，掌控求职节奏</p>
+          <p v-if="!loading && !loadFailed && calCount === 0" class="module-empty">还没有日程，先去规划一场面试</p>
         </div>
         <div class="module-stat">
-          <span class="stat-num num-display">{{ loading || loadFailed ? '—' : calCount }}</span>
+          <span v-if="loading" class="stat-skeleton" aria-label="统计加载中"></span>
+          <span v-else class="stat-num num-display">{{ loadFailed ? '—' : calCount }}</span>
           <span class="stat-label">日程</span>
         </div>
         <span class="module-arrow" aria-hidden="true">→</span>
@@ -36,9 +38,11 @@
         <div class="module-body">
           <h2>错题本</h2>
           <p>回顾低分题目，重点突破薄弱题型</p>
+          <p v-if="!loading && !loadFailed && wrongCount === 0" class="module-empty">完成一场面试后，低分题会自动收进来</p>
         </div>
         <div class="module-stat">
-          <span class="stat-num num-display">{{ loading || loadFailed ? '—' : wrongCount }}</span>
+          <span v-if="loading" class="stat-skeleton" aria-label="统计加载中"></span>
+          <span v-else class="stat-num num-display">{{ loadFailed ? '—' : wrongCount }}</span>
           <span class="stat-label">错题</span>
         </div>
         <span class="module-arrow" aria-hidden="true">→</span>
@@ -55,9 +59,11 @@
         <div class="module-body">
           <h2>收藏夹</h2>
           <p>集中回看重点题目与高频考点</p>
+          <p v-if="!loading && !loadFailed && favCount === 0" class="module-empty">答题时点「收藏题目」，这里就会出现</p>
         </div>
         <div class="module-stat">
-          <span class="stat-num num-display">{{ loading || loadFailed ? '—' : favCount }}</span>
+          <span v-if="loading" class="stat-skeleton" aria-label="统计加载中"></span>
+          <span v-else class="stat-num num-display">{{ loadFailed ? '—' : favCount }}</span>
           <span class="stat-label">收藏</span>
         </div>
         <span class="module-arrow" aria-hidden="true">→</span>
@@ -73,9 +79,11 @@
         <div class="module-body">
           <h2>成长趋势</h2>
           <p>用数据看见每一次进步的轨迹</p>
+          <p v-if="!loading && !loadFailed && trendCount === 0" class="module-empty">完成第一场面试后即可查看趋势</p>
         </div>
         <div class="module-stat">
-          <span class="stat-num num-display">{{ loading || loadFailed ? '—' : trendCount }}</span>
+          <span v-if="loading" class="stat-skeleton" aria-label="统计加载中"></span>
+          <span v-else class="stat-num num-display">{{ loadFailed ? '—' : trendCount }}</span>
           <span class="stat-label">场次</span>
         </div>
         <span class="module-arrow" aria-hidden="true">→</span>
@@ -167,6 +175,23 @@ onMounted(async () => {
 .module-body { flex: 1; min-width: 0; }
 .module-body h2 { font-family: var(--font-title); font-size: 17px; font-weight: 600; color: var(--c-text); margin: 0 0 4px; }
 .module-body p { font-size: 12px; color: var(--c-text-tertiary); margin: 0; }
+/* 空状态引导：0 不等于「无话可说」，给出下一步动作 */
+.module-body .module-empty { margin-top: 4px; font-size: 11px; color: var(--brand-primary); }
+
+/* 加载骨架：避免 2-3 秒的「—」被误读成「没有数据」 */
+.stat-skeleton {
+  display: inline-block;
+  width: 28px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--c-bg-alt) 25%, var(--c-border-light) 50%, var(--c-bg-alt) 75%);
+  background-size: 200% 100%;
+  animation: stat-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes stat-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 
 .module-stat { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
 .stat-num { font-size: 24px; font-weight: 700; color: var(--c-text); line-height: 1; }

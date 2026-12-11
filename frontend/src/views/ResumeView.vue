@@ -300,7 +300,7 @@
            无条目时用 EMPTY 口径，绝不显示「0 条问题」）。 -->
       <div v-if="parsed.dimensions?.length" class="dimensions">
         <h4 class="block-title">各维度问题与建议</h4>
-        <p class="dim-legend" style="font-size: 12px; color: var(--c-text-muted); margin: -4px 0 12px;">
+        <p class="dim-legend" style="font-size: 12px; color: var(--c-text-tertiary); margin: -4px 0 12px;">
           评分综合考量：完整性（信息齐备度 25%）、准确性（技术表述与事实清晰度 25%）、相关性（目标岗位匹配度 30%）、表达力（量化成果与结构化 20%）。
         </p>
         <div class="dim-grid">
@@ -731,8 +731,15 @@ onMounted(() => {
         const cached = JSON.parse(raw) as { result?: string; resumeText?: string; targetJob?: string }
         if (cached.result) {
           result.value = cached.result
-          if (cached.resumeText && !resumeText.value) resumeText.value = cached.resumeText
           if (cached.targetJob && !targetJob.value) targetJob.value = cached.targetJob
+        }
+        // P0-1：历史版本曾把简历原文（含姓名等 PII）一起写进 sessionStorage。
+        // 读到旧缓存时立刻重写为「不含原文」的版本，避免明文长期驻留浏览器。
+        if (cached.resumeText) {
+          sessionStorage.setItem(LAST_RESUME_ANALYSIS_KEY, JSON.stringify({
+            result: cached.result || '',
+            targetJob: cached.targetJob || ''
+          }))
         }
       }
     } catch { /* ignore */ }
@@ -750,9 +757,10 @@ watch(result, (val) => {
     JSON.parse(val)
     parseError.value = ''
     try {
+      // P0-1：只缓存分析结果与目标岗位，**不缓存 resumeText** ——
+      // 简历原文含姓名/学校/项目等 PII，不能以明文长期留在 sessionStorage。
       sessionStorage.setItem(LAST_RESUME_ANALYSIS_KEY, JSON.stringify({
         result: val,
-        resumeText: resumeText.value || '',
         targetJob: targetJob.value || ''
       }))
     } catch { /* ignore storage quota */ }

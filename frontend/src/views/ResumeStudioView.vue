@@ -348,26 +348,26 @@ async function loadTemplates() {
 
 /* ─────────────────── 新建 / 打开 ─────────────────── */
 
+/**
+ * 选择模板进入编辑态（P1-6）。
+ *
+ * 此前实现是「点模板立刻 POST 创建一条数据库记录」，于是用户只是点进去看看、
+ * 什么都没填就返回，列表里也会多出一条「未命名简历」脏数据。
+ * 现改为**首次保存时才创建**：docId 为 null 表示尚未落库，编辑内容只存在于当前页面。
+ */
 async function createFromTemplate(id: string) {
-  try {
-    const created = (await api.post('/api/resume/documents', {
-      templateId: id,
-      title: '未命名简历',
-      docData: JSON.stringify(emptyResumeDoc()),
-    })) as unknown as { id: number; title: string; templateId: string; docData?: string }
-
-    docId.value = created.id
-    docTitle.value = created.title
-    templateId.value = created.templateId
-    doc.value = normalizeResumeDoc(created.docData ? JSON.parse(created.docData) : null)
-    dirty.value = false
-    mode.value = 'editor'
-    showPicker.value = false
-    mobilePane.value = 'edit'
-    await loadDocuments()
-  } catch (e) {
-    ElMessage.error(getErrMessage(e, '创建简历失败'))
-  }
+  loadingGuard = true
+  docId.value = null
+  docTitle.value = '未命名简历'
+  templateId.value = id
+  doc.value = emptyResumeDoc()
+  mode.value = 'editor'
+  showPicker.value = false
+  mobilePane.value = 'edit'
+  await nextTick()
+  // 让首帧渲染完成后再解除守卫，避免初始 doc 赋值把 dirty 置真
+  loadingGuard = false
+  dirty.value = false
 }
 
 async function openDocument(id: number) {
@@ -378,14 +378,18 @@ async function openDocument(id: number) {
       templateId: string
       docData?: string
     }
+    loadingGuard = true
     docId.value = detail.id
     docTitle.value = detail.title
     templateId.value = detail.templateId
     doc.value = normalizeResumeDoc(parseDocData(detail.docData))
-    dirty.value = false
     mode.value = 'editor'
     mobilePane.value = 'edit'
+    await nextTick()
+    loadingGuard = false
+    dirty.value = false
   } catch (e) {
+    loadingGuard = false
     ElMessage.error(getErrMessage(e, '打开简历失败'))
   }
 }
@@ -405,14 +409,23 @@ function parseDocData(raw: unknown): unknown {
 /* ─────────────────── 保存 ─────────────────── */
 
 async function save() {
-  if (docId.value == null) return
   saving.value = true
   try {
-    await api.put(`/api/resume/documents/${docId.value}`, {
-      templateId: templateId.value,
-      title: docTitle.value,
-      docData: JSON.stringify(doc.value),
-    })
+    if (docId.value == null) {
+      // P1-6：首次保存才创建记录，避免「点模板即产生一条空简历」
+      const created = (await api.post('/api/resume/documents', {
+        templateId: templateId.value,
+        title: docTitle.value || '未命名简历',
+        docData: JSON.stringify(doc.value),
+      })) as unknown as { id: number }
+      docId.value = created.id
+    } else {
+      await api.put(`/api/resume/documents/${docId.value}`, {
+        templateId: templateId.value,
+        title: docTitle.value,
+        docData: JSON.stringify(doc.value),
+      })
+    }
     dirty.value = false
     ElMessage.success('已保存')
     await loadDocuments()
@@ -435,7 +448,11 @@ async function save() {
  * 是不可接受的（与「保存必须手动」是同一条原则）。
  */
 async function onAutofill() {
-  if (docId.value == null) return
+  if (docId.value == null) {
+    // 自动填充按「已保存的简历文档」抽取；未保存时先告知，而不是静默无反应
+    ElMessage.warning('请先点「保存」创建这份简历，再从已有简历填充')
+    return
+  }
   if (!isDocEmpty(doc.value)) {
     try {
       await ElMessageBox.confirm(
@@ -467,7 +484,14 @@ async function onAutofill() {
 /* ─────────────────── 导出 ─────────────────── */
 
 function onExportPdf() {
+  // P0-5：空简历导出此前无任何反馈，用户无法判断「是不是没点到」，
+  // 还会产出一份没有内容的 PDF。这里先校验再导出，导出后明确告知下一步。
+  if (isDocEmpty(doc.value)) {
+    ElMessage.warning('简历还是空的：请先填写姓名、经历等内容再导出')
+    return
+  }
   exportResumeToPdf(doc.value, templateId.value)
+  ElMessage.success('已打开打印窗口：在打印目标里选择「另存为 PDF」即可保存')
 }
 
 function onDownloadHtml() {
@@ -526,6 +550,8 @@ async function backToBrowse() {
   mode.value = 'browse'
   docId.value = null
   dirty.value = false
+  // 放弃修改时同步清空内存内容：否则再次选择模板会短暂看到上一次的残留内容
+  doc.value = emptyResumeDoc()
 }
 
 /* ─────────────────── 脏标记与离开提醒 ─────────────────── */

@@ -4,6 +4,7 @@
       <h1>投递看板</h1>
       <p>本地投递台账：人工确认投递、跟踪回复、针对岗位定制简历。平台不代替你投递，只帮你把「投了什么、谁回了、该催谁」管清楚。</p>
       <div class="page-actions">
+        <BaseButton variant="primary" @click="openManual()">新增投递</BaseButton>
         <BaseButton variant="ghost" @click="openNotice">粘贴通知识别</BaseButton>
         <BaseButton variant="ghost" @click="exportCsv">导出 CSV</BaseButton>
         <BaseButton variant="ghost" @click="openImport">从表格导入</BaseButton>
@@ -428,13 +429,18 @@
               <option v-for="a in items" :key="a.id" :value="a.id">{{ a.companyName }} · {{ a.title }}</option>
             </select>
             <div v-if="noticeCandidateText" class="field-hint">建议匹配：{{ noticeCandidateText }}</div>
+            <!-- P0-4：弹窗此前只说「请先选择或创建一条投递记录」，却没有创建入口 -->
+            <div class="field-hint" style="margin-top: 8px;">
+              列表里没有对应记录？
+              <button type="button" class="link-btn" @click="openManualFromNotice">立即新建一条</button>
+            </div>
           </div>
 
           <div v-if="noticeExistingEvent" class="notice-exists">
             面试日历中已存在「同标题 + 同时刻」的日程，未重复创建（不静默去重，已在此明确提示）。
           </div>
 
-          <p v-if="noticeTargetId == null" style="font-size: 13px; color: var(--c-warning, #e6a23c); margin: 8px 0 0;">
+          <p v-if="noticeTargetId == null" style="font-size: 13px; color: var(--c-warning); margin: 8px 0 0;">
             请先选择或创建一条投递记录后再确认写入
           </p>
           <div class="modal-actions">
@@ -446,6 +452,41 @@
             </BaseButton>
           </div>
         </template>
+      </div>
+    </div>
+
+    <!-- 手动新增投递（P0-4）：线下投递 / 猎头推荐 / 非平台岗位的唯一入账入口 -->
+    <div v-if="manualOpen" class="modal-mask" @click.self="manualOpen = false">
+      <div class="modal">
+        <div class="modal-head">
+          <div class="modal-title">新增投递记录</div>
+          <button class="modal-close" @click="manualOpen = false" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18 M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="modal-sub">
+          只写入你的本地台账，不会替你投递。线下投递、猎头推荐、非平台岗位都可以在这里记一笔。
+        </div>
+        <div class="notice-grid">
+          <label>公司名称 <span class="req">*</span><input v-model="manualForm.companyName" class="input" maxlength="200" placeholder="例如：某科技公司" /></label>
+          <label>岗位名称 <span class="req">*</span><input v-model="manualForm.title" class="input" maxlength="200" placeholder="例如：Java 后端工程师" /></label>
+          <label>工作地点<input v-model="manualForm.location" class="input" maxlength="100" placeholder="例如：深圳" /></label>
+          <label>薪资<input v-model="manualForm.salary" class="input" maxlength="100" placeholder="例如：20-30K" /></label>
+          <label>截止日期<input v-model="manualForm.deadline" type="date" class="input" /></label>
+          <label>当前状态
+            <select v-model="manualForm.status" class="input">
+              <option v-for="s in statusOrder" :key="s.key" :value="s.key">{{ s.label }}</option>
+            </select>
+          </label>
+          <label>投递链接<input v-model="manualForm.applyUrl" class="input" maxlength="500" placeholder="https://（可选）" /></label>
+          <label>备注<input v-model="manualForm.note" class="input" maxlength="200" placeholder="内推人 / 渠道 / 面试反馈（可选）" /></label>
+        </div>
+        <div class="modal-actions">
+          <BaseButton variant="ghost" @click="manualOpen = false">取消</BaseButton>
+          <BaseButton variant="gradient"
+            :disabled="manualSaving || !manualForm.companyName.trim() || !manualForm.title.trim()"
+            @click="submitManual">
+            {{ manualSaving ? '保存中…' : '保存记录' }}
+          </BaseButton>
+        </div>
       </div>
     </div>
 
@@ -949,7 +990,7 @@ function exportCsv() {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const header = ['公司', '岗位', '阶段', '投递日期', '地点', '薪资', '备注'].map(esc).join(',')
   const rows = items.value.map(a =>
-    [a.company, a.position, a.stage, a.appliedAt, a.location, a.salary, a.note].map(esc).join(',')
+    [a.companyName, a.title, statusLabel(a.status), a.appliedAt, a.location, a.salary, a.note].map(esc).join(',')
   )
   const csv = '﻿' + [header, ...rows].join('\r\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -974,6 +1015,89 @@ function openNotice() {
   noticeForm.title = ''
   noticeForm.stage = ''
   noticeForm.interviewAt = ''
+}
+
+// ───────────────────────── 手动新增投递（P0-4） ─────────────────────────
+const manualOpen = ref(false)
+const manualSaving = ref(false)
+/** 是否从「粘贴通知识别」弹窗跳转而来：保存后自动回填为目标记录 */
+const manualFromNotice = ref(false)
+const manualForm = ref({
+  companyName: '',
+  title: '',
+  location: '',
+  salary: '',
+  deadline: '',
+  applyUrl: '',
+  status: 'PLANNED',
+  note: '',
+})
+
+function openManual(prefill?: { companyName?: string; title?: string; location?: string; status?: string }) {
+  manualFromNotice.value = false
+  manualForm.value = {
+    companyName: prefill?.companyName || '',
+    title: prefill?.title || '',
+    location: prefill?.location || '',
+    salary: '',
+    deadline: '',
+    applyUrl: '',
+    status: prefill?.status || 'PLANNED',
+    note: '',
+  }
+  manualOpen.value = true
+}
+
+/** 从通知识别弹窗新建：带上已识别的公司 / 岗位 / 阶段，保存后自动选中该记录 */
+function openManualFromNotice() {
+  manualFromNotice.value = true
+  manualForm.value = {
+    companyName: noticeForm.company || '',
+    title: noticeForm.title || '',
+    location: '',
+    salary: '',
+    deadline: '',
+    applyUrl: '',
+    status: noticeForm.stage || 'PLANNED',
+    note: '由投递通知创建',
+  }
+  manualOpen.value = true
+}
+
+async function submitManual() {
+  if (manualSaving.value) return
+  if (!manualForm.value.companyName.trim() || !manualForm.value.title.trim()) {
+    ElMessage.warning('请填写公司名称与岗位名称')
+    return
+  }
+  manualSaving.value = true
+  try {
+    const created = (await api.post('/api/application/manual', {
+      companyName: manualForm.value.companyName.trim(),
+      title: manualForm.value.title.trim(),
+      location: manualForm.value.location.trim() || undefined,
+      salary: manualForm.value.salary.trim() || undefined,
+      deadline: manualForm.value.deadline || undefined,
+      applyUrl: manualForm.value.applyUrl.trim() || undefined,
+      status: manualForm.value.status,
+      note: manualForm.value.note.trim() || undefined,
+    })) as unknown as Application
+    manualOpen.value = false
+    await load()
+    if (manualFromNotice.value && created?.id) {
+      // 回到通知识别弹窗：直接选中刚创建的记录，用户只需点「确认写入」
+      noticeTargetId.value = created.id
+      noticeForm.company = created.companyName
+      noticeForm.title = created.title
+      ElMessage.success('已创建投递记录，请确认写入')
+    } else {
+      ElMessage.success('已新增投递记录')
+    }
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '新增投递记录失败'))
+  } finally {
+    manualSaving.value = false
+  }
 }
 
 /** 纯本地识别：调用期间 Network 面板不应出现任何 XHR */
@@ -1460,6 +1584,8 @@ function actionVariant(action: string) {
 .notice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .notice-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--c-text-secondary); }
 .notice-grid .input { margin-bottom: 0; }
+/* 必填标记：不让用户提交后才发现缺字段 */
+.notice-grid .req { color: var(--c-danger); }
 .notice-matched { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .notice-unrecognized {
   background: var(--c-warning-light);

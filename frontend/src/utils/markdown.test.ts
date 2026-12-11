@@ -35,6 +35,14 @@ describe('normalizeMarkdown', () => {
     expect(html).toMatch(/<li[^>]*>.*打开.*<\/li>/s)
   })
 
+  it('冒号后紧贴的有序列表首项不会被吞掉（P1-14）', () => {
+    const html = renderMarkdown('你可以这么做：1. 先复盘\n2. 再练习\n3. 最后投递')
+    expect(html).toContain('<ol>')
+    // 第一条必须在列表里，而不是粘在段落正文里导致列表从 2 开始
+    expect(html).toMatch(/<ol[^>]*>\s*<li[^>]*>.*先复盘.*<\/li>/s)
+    expect(html).toContain('再练习')
+  })
+
   it('空输入返回空字符串', () => {
     expect(renderMarkdown('')).toBe('')
     expect(renderMarkdown(null as unknown as string)).toBe('')

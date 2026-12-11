@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { safeGetItem, safeRemoveItem, safeSetItem } from './utils/storage'
+import { clearUserBusinessCache } from './utils/businessCache'
 
 /**
  * 全局认证状态（响应式）
@@ -80,6 +81,9 @@ export function setAuth(token: string, username?: string) {
   authState.token = token
   safeSetItem('token', token)
   if (username) {
+    // 登录即代表「可能是另一个账号」：清掉上一个账号留在本地的业务缓存，
+    // 避免 /resume 等页面直接展示他人的分析结果（P0-1 跨账号串号）。
+    clearUserBusinessCache()
     authState.username = username
     safeSetItem('username', username)
   }
@@ -90,6 +94,8 @@ export function clearAuth() {
   authState.username = ''
   safeRemoveItem('token')
   safeRemoveItem('username')
+  // 登出必须同时清业务缓存：否则下一位使用同一浏览器的用户会看到上一账号的数据
+  clearUserBusinessCache()
 }
 
 /** 是否已登录（格式合法 + 未过期） */

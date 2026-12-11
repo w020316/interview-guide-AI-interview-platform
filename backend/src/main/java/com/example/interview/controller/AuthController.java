@@ -89,10 +89,21 @@ public class AuthController {
 
     private com.example.interview.util.PerUserRateLimiter changePasswordLimiter;
 
+    /**
+     * 忘记密码重置限流（P0-2）：按 IP 默认 5 次/小时。
+     * 该接口在未登录态校验「用户名 + 注册邮箱」，同样是一个可被批量尝试的入口，
+     * 必须限流，避免被用来枚举账号。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-password-limit-per-hour:5}")
+    private int resetPasswordLimitPerHour;
+
+    private com.example.interview.util.PerUserRateLimiter resetPasswordLimiter;
+
     @jakarta.annotation.PostConstruct
     void initRegisterLimiter() {
         registerLimiter = new com.example.interview.util.PerUserRateLimiter(registerLimitPerHour, 60 * 60 * 1000L);
         changePasswordLimiter = new com.example.interview.util.PerUserRateLimiter(changePasswordLimitPerHour, 60 * 60 * 1000L);
+        resetPasswordLimiter = new com.example.interview.util.PerUserRateLimiter(resetPasswordLimitPerHour, 60 * 60 * 1000L);
     }
 
     /**
@@ -492,11 +503,58 @@ public class AuthController {
     /**
      * 忘记密码重置（登录页未登录态使用：通过用户名 + 注册绑定邮箱核验身份）
      * Body: {"username":"alice","email":"a@b.com","newPassword":"..."}
+     *
+     * <p>P0-2（2026-12-11 全站体验测试）：此前这里直接返回 403「未开通」，
+     * 而更新日志已承诺该能力，用户忘记密码后只能人工邮件求助。
+     * 现补齐实现：用户名 + 注册邮箱双要素核验（邮箱在注册时写入，未验证但仍是用户自持信息），
+     * 新密码沿用注册同款 PasswordPolicy，成功后 token_version+1 使旧 token 全部失效。
+     *
+     * <p>安全取舍：用户不存在与邮箱不匹配返回**同一条**文案，避免该接口变成用户名枚举器；
+     * 接口按 IP 限流，失败不做账号锁定（避免用已知用户名把他人锁死）。
      */
     @Operation(summary = "忘记密码重置")
     @PostMapping("/reset-password")
-    public Result<Void> resetPassword(@RequestBody Map<String, String> req) {
-        return Result.error(403, "当前暂未开通自助找回密码，请联系管理员重置密码");
+    public Result<Void> resetPassword(@RequestBody Map<String, String> req, HttpServletRequest request) {
+        if (!resetPasswordLimiter.allow(com.example.interview.util.ClientIpUtil.resolve(request))) {
+            throw new RateLimitExceededException("重置密码请求过于频繁，请稍后再试");
+        }
+
+        String username = req.get("username") == null ? "" : req.get("username").trim();
+        String email = req.get("email") == null ? "" : req.get("email").trim();
+        String newPassword = req.get("newPassword") == null ? "" : req.get("newPassword");
+
+        if (username.isEmpty() || email.isEmpty() || newPassword.isEmpty()) {
+            return Result.error(400, "用户名、注册邮箱和新密码不能为空");
+        }
+        if (username.length() > 64 || email.length() > 128 || newPassword.length() > 64) {
+            return Result.error(400, "输入内容长度超限");
+        }
+        if (newPassword.length() < 6) {
+            return Result.error(400, "密码长度需 6-64 字符");
+        }
+        String weakReason = com.example.interview.util.PasswordPolicy.validate(newPassword, username);
+        if (weakReason != null) {
+            return Result.error(400, weakReason);
+        }
+
+        UserEntity user = userRepository.findByUsername(username).orElse(null);
+        boolean emailMatched = user != null && user.getEmail() != null
+                && user.getEmail().trim().equalsIgnoreCase(email);
+        if (!emailMatched) {
+            // 统一文案：不区分「用户不存在」与「邮箱不匹配」
+            log.info("找回密码核验未通过 username={}", username);
+            return Result.error(400, "用户名与注册邮箱不匹配，请检查后重试");
+        }
+
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            return Result.error(400, "新密码不能与当前密码相同");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.saveAndFlush(user);
+        bumpTokenVersion(user.getId(), "找回密码");
+        log.info("用户 {} 通过用户名 + 邮箱核验重置密码成功，旧 token 已全部失效", user.getUsername());
+        return Result.success(null);
     }
 
     /**

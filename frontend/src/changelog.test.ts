@@ -88,8 +88,8 @@ describe('changelog 内容分级', () => {
 // 就被盖住 hero 与主 CTA（375px 下主标题几乎贴底）。决策改为区分「首访」与「老用户升级」。
 
 describe('版本更新自动弹出决策 decideChangelogAction', () => {
-  it('首次访问（无本地记录）：不自动弹出，仅显示未读提示', () => {
-    expect(decideChangelogAction(null)).toEqual({ open: false, unread: true })
+  it('首次访问（无本地记录）：不自动弹出，也不标「有更新」', () => {
+    expect(decideChangelogAction(null)).toEqual({ open: false, unread: false })
   })
 
   it('已看过当前版本：既不弹出也不提示未读', () => {

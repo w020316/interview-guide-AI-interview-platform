@@ -68,7 +68,7 @@
               <div v-else-if="streaming && i === messages.length - 1" class="md-body streaming-text">{{ msg.content }}</div>
               <div v-else class="md-body" v-html="renderedContent(msg.content)"></div>
               <div v-if="msg.role === 'assistant' && !(streaming && i === messages.length - 1) && msg.content" style="margin-top: 6px; display: flex; justify-content: flex-end;">
-                <button type="button" class="msg-copy-btn" style="font-size: 12px; color: var(--c-text-muted); background: transparent; border: none; cursor: pointer; padding: 2px 6px;" @click="copyMsg(msg.content)">复制</button>
+                <button type="button" class="msg-copy-btn" style="font-size: 12px; color: var(--c-text-tertiary); background: transparent; border: none; cursor: pointer; padding: 2px 6px;" @click="copyMsg(msg.content)">复制</button>
               </div>
             </div>
           </div>
