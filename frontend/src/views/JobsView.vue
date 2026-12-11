@@ -185,8 +185,10 @@
       <template v-if="hideExpired"> · 已隐藏截止岗位</template>
     </div>
 
-    <!-- 岗位列表 -->
-    <div v-else class="job-list fade-in-up" v-auto-animate>
+    <!-- 岗位列表（P0 修复）：此处必须是独立条件，不能接在「结果计数」后面做 v-else。
+         计数条只在「非收藏、非匹配」时出现，若列表是它的 v-else，
+         有结果时就会「显示共 N 条、同时把列表整个隐藏」——线上曾因此一条岗位都点不到。 -->
+    <div v-if="displayJobs.length > 0" class="job-list fade-in-up" v-auto-animate>
       <!-- 岗位卡（v1.91.4 重构）：**卡片本身不再是可点控件**。
            原实现是 div[role=button] + tabindex，卡内又嵌了收藏按钮 / 地图链接 / 立即申请，
            属「交互控件嵌套交互控件」——ARIA 明确禁止 button 角色含可聚焦后代，
