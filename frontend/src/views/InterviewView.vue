@@ -131,7 +131,11 @@
             <span class="hint-arrow" :class="{ open: hintOpen }">▾</span>
           </button>
           <div v-if="hintOpen" id="hint-body" class="hint-body">
-            <div class="stream-box md-body is-compact" v-html="streamHtml"></div>
+            <!-- 提示不是自动拉取：给出了一句「点按钮才生成」的说明，避免空态显示成「等待获取」 -->
+            <p v-if="!streamContent && !streaming" class="hint-empty">
+              提示不会自动生成：点下方按钮后，AI 会结合本题与你的简历给出作答思路（可以边想边看）。
+            </p>
+            <div v-if="streamContent || streaming" class="stream-box md-body is-compact" v-html="streamHtml"></div>
             <div class="hint-actions">
               <BaseButton variant="ghost" size="sm" :loading="streaming" :disabled="streaming" @click="startHint">
                 {{ streaming ? '获取中…' : (streamContent ? '重新获取' : '获取 AI 提示') }}
@@ -775,7 +779,9 @@ const hasNextMain = computed(() =>
 const progress = computed(() =>
   Math.round((currentMainNo.value / Math.max(mainTotal.value, 1)) * 100)
 )
-const streamHtml = computed(() => renderMarkdown(streamContent.value || '等待获取...'))
+const streamHtml = computed(() =>
+  streamContent.value ? renderMarkdown(streamContent.value) : ''
+)
 
 // ── 复盘报告计算属性 ──
 const answeredCount = computed(() => sessionEvals.value.length)
@@ -2241,6 +2247,14 @@ onUnmounted(() => {
 
 .hint-body {
   padding: 0 16px 16px;
+}
+
+/* 未生成提示时的说明文案（不再用「等待获取…」占位） */
+.hint-empty {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-tertiary);
 }
 
 /* 容器只管「盒子」；markdown 元素排版统一由 styles/markdown.css 的 .md-body 提供。
