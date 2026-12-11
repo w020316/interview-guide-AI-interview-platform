@@ -1,0 +1,6876 @@
+[
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 50,
+    "fcp": 820,
+    "lcp": 1256,
+    "cls": 0.0119,
+    "dcl": 450,
+    "load": 588,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2719,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998366514' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-1920x1080-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 14,
+    "fcp": 292,
+    "lcp": 344,
+    "cls": 0.0119,
+    "dcl": 200,
+    "load": 260,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2378,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998369469' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-1920x1080-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 14,
+    "fcp": 240,
+    "lcp": 392,
+    "cls": 0.0119,
+    "dcl": 222,
+    "load": 308,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2432,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998372181' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-1920x1080-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 236,
+    "lcp": 672,
+    "cls": 0,
+    "dcl": 214,
+    "load": 333,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 21,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2452,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998375006' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-1920x1080-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 200,
+    "lcp": 432,
+    "cls": 0,
+    "dcl": 189,
+    "load": 275,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 16,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 143,
+    "route": "/resume/history",
+    "wallMs": 2399,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998377783' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-1920x1080-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 17,
+    "fcp": 240,
+    "lcp": 392,
+    "cls": 0,
+    "dcl": 230,
+    "load": 274,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 16,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2398,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/templates' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998380653' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-1920x1080-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 184,
+    "lcp": 484,
+    "cls": 0,
+    "dcl": 167,
+    "load": 249,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 22,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2366,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998383329' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-1920x1080-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 172,
+    "lcp": 440,
+    "cls": 0.0542,
+    "dcl": 150,
+    "load": 226,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 37,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2342,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998385992' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-1920x1080-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 14,
+    "fcp": 200,
+    "lcp": 316,
+    "cls": 0,
+    "dcl": 192,
+    "load": 266,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 17,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2386,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998388730' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-1920x1080-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 8,
+    "fcp": 196,
+    "lcp": 376,
+    "cls": 0,
+    "dcl": 181,
+    "load": 269,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 20,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2388,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998391387' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-1920x1080-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 216,
+    "lcp": 380,
+    "cls": 0,
+    "dcl": 191,
+    "load": 263,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 23,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/career",
+    "wallMs": 2384,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998394188' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/story-bank' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-1920x1080-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 19,
+    "fcp": 260,
+    "lcp": 376,
+    "cls": 0,
+    "dcl": 235,
+    "load": 294,
+    "docKB": 2,
+    "viewport": {
+      "w": 1920,
+      "h": 1080
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 25,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2418,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-1920x1080-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 16,
+    "fcp": 280,
+    "lcp": 428,
+    "cls": 0.0196,
+    "dcl": 258,
+    "load": 337,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2460,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998399773' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-1440x900-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 15,
+    "fcp": 240,
+    "lcp": 392,
+    "cls": 0.0196,
+    "dcl": 212,
+    "load": 285,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2409,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998402591' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-1440x900-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 16,
+    "fcp": 256,
+    "lcp": 404,
+    "cls": 0.0196,
+    "dcl": 238,
+    "load": 311,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 18,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2436,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998405385' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-1440x900-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 320,
+    "cls": 0,
+    "dcl": 149,
+    "load": 222,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 21,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2335,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998408014' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-1440x900-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 160,
+    "lcp": 392,
+    "cls": 0,
+    "dcl": 148,
+    "load": 250,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 17,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 142,
+    "route": "/resume/history",
+    "wallMs": 2369,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998410636' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-1440x900-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 172,
+    "lcp": 272,
+    "cls": 0,
+    "dcl": 152,
+    "load": 186,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 16,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2301,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998413331' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/templates' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-1440x900-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 188,
+    "lcp": 352,
+    "cls": 0,
+    "dcl": 161,
+    "load": 247,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 22,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2363,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998415905' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-1440x900-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 172,
+    "lcp": 304,
+    "cls": 0.0178,
+    "dcl": 152,
+    "load": 228,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 37,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2342,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998418563' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-1440x900-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 224,
+    "lcp": 324,
+    "cls": 0,
+    "dcl": 205,
+    "load": 288,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 17,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2406,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998421233' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-1440x900-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 320,
+    "cls": 0,
+    "dcl": 155,
+    "load": 234,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 20,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2350,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998423881' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-1440x900-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 176,
+    "lcp": 324,
+    "cls": 0,
+    "dcl": 162,
+    "load": 224,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 23,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/career",
+    "wallMs": 2343,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998426509' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/story-bank' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-1440x900-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 180,
+    "lcp": 280,
+    "cls": 0,
+    "dcl": 157,
+    "load": 209,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 25,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2329,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998429174' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-1440x900-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 176,
+    "lcp": 276,
+    "cls": 0.0322,
+    "dcl": 153,
+    "load": 203,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 9,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 56,
+          "h": 29,
+          "text": "刷新"
+        },
+        {
+          "tag": "button",
+          "w": 58,
+          "h": 29,
+          "text": "重试"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2324,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998431778' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-1024x768-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 160,
+    "lcp": 276,
+    "cls": 0.0322,
+    "dcl": 147,
+    "load": 196,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 9,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 56,
+          "h": 29,
+          "text": "刷新"
+        },
+        {
+          "tag": "button",
+          "w": 58,
+          "h": 29,
+          "text": "重试"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2314,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998434357' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-1024x768-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 156,
+    "lcp": 288,
+    "cls": 0.0322,
+    "dcl": 144,
+    "load": 200,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 9,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 56,
+          "h": 29,
+          "text": "刷新"
+        },
+        {
+          "tag": "button",
+          "w": 58,
+          "h": 29,
+          "text": "重试"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2319,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998436927' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-1024x768-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 172,
+    "lcp": 372,
+    "cls": 0,
+    "dcl": 159,
+    "load": 246,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 12,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 166,
+          "h": 20,
+          "text": "历史记录 / 多版本对比 →"
+        },
+        {
+          "tag": "button",
+          "w": 96,
+          "h": 35,
+          "text": "上传文件"
+        },
+        {
+          "tag": "button",
+          "w": 138,
+          "h": 35,
+          "text": "从其他平台导入"
+        },
+        {
+          "tag": "button",
+          "w": 96,
+          "h": 35,
+          "text": "粘贴文本"
+        },
+        {
+          "tag": "input",
+          "w": 900,
+          "h": 44,
+          "text": ""
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2365,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998439552' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-1024x768-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 164,
+    "lcp": 280,
+    "cls": 0.006,
+    "dcl": 149,
+    "load": 228,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 8,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 98,
+          "h": 37,
+          "text": "重新加载"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        },
+        {
+          "tag": "button",
+          "w": 57,
+          "h": 24,
+          "text": "v1.91.4"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 142,
+    "route": "/resume/history",
+    "wallMs": 2345,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998442185' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-1024x768-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 152,
+    "lcp": 252,
+    "cls": 0,
+    "dcl": 146,
+    "load": 177,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 7,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        },
+        {
+          "tag": "button",
+          "w": 57,
+          "h": 24,
+          "text": "v1.91.4"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2293,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/templates' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998444796' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-1024x768-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 176,
+    "lcp": 376,
+    "cls": 0,
+    "dcl": 153,
+    "load": 237,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 11,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 113,
+          "h": 35,
+          "text": "JD 岗位分析"
+        },
+        {
+          "tag": "button",
+          "w": 92,
+          "h": 35,
+          "text": "差距诊断"
+        },
+        {
+          "tag": "button",
+          "w": 106,
+          "h": 35,
+          "text": "求职信生成"
+        },
+        {
+          "tag": "input",
+          "w": 726,
+          "h": 44,
+          "text": ""
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2353,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998447362' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-1024x768-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 160,
+    "lcp": 308,
+    "cls": 0.0004,
+    "dcl": 146,
+    "load": 227,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 8,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 15,
+          "h": 15,
+          "text": ""
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        },
+        {
+          "tag": "button",
+          "w": 57,
+          "h": 24,
+          "text": "v1.91.4"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2348,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998449988' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-1024x768-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 252,
+    "cls": 0,
+    "dcl": 152,
+    "load": 216,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 7,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        },
+        {
+          "tag": "button",
+          "w": 57,
+          "h": 24,
+          "text": "v1.91.4"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2333,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998452615' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-1024x768-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 184,
+    "lcp": 352,
+    "cls": 0,
+    "dcl": 166,
+    "load": 248,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 9,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 235,
+          "h": 39,
+          "text": "Redis 持久化面试怎么答？"
+        },
+        {
+          "tag": "button",
+          "w": 235,
+          "h": 39,
+          "text": "我最近有哪些面试安排？"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "关于我们"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2367,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998455245' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-1024x768-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 336,
+    "cls": 0,
+    "dcl": 158,
+    "load": 219,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 10,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 692,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 680,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "button",
+          "w": 30,
+          "h": 25,
+          "text": "刷新"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "用户协议"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "隐私政策"
+        },
+        {
+          "tag": "button",
+          "w": 83,
+          "h": 24,
+          "text": "帮助与 FAQ"
+        },
+        {
+          "tag": "button",
+          "w": 69,
+          "h": 24,
+          "text": "意见反馈"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 164,
+    "route": "/career",
+    "wallMs": 2335,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-1024x768-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 168,
+    "lcp": 284,
+    "cls": 0,
+    "dcl": 153,
+    "load": 201,
+    "docKB": 2,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 15,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 854,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 421,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 421,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 205,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 205,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 205,
+          "h": 36,
+          "text": ""
+        },
+        {
+          "tag": "input",
+          "w": 205,
+          "h": 36,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2317,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998460565' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-1024x768-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 156,
+    "lcp": 888,
+    "cls": 0.0096,
+    "dcl": 144,
+    "load": 201,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2319,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998463165' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-768x1024-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 156,
+    "lcp": 1272,
+    "cls": 0.0096,
+    "dcl": 132,
+    "load": 183,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2299,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998465739' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-768x1024-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 152,
+    "lcp": 968,
+    "cls": 0.0096,
+    "dcl": 139,
+    "load": 187,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2306,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998468299' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-768x1024-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 160,
+    "lcp": 328,
+    "cls": 0,
+    "dcl": 137,
+    "load": 207,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 166,
+          "h": 20,
+          "text": "历史记录 / 多版本对比 →"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2325,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998470889' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-768x1024-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 152,
+    "lcp": 252,
+    "cls": 0,
+    "dcl": 130,
+    "load": 206,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 142,
+    "route": "/resume/history",
+    "wallMs": 2320,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998473475' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-768x1024-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 152,
+    "lcp": 252,
+    "cls": 0,
+    "dcl": 144,
+    "load": 177,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2295,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998476072' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/templates' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-768x1024-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 144,
+    "lcp": 312,
+    "cls": 0,
+    "dcl": 131,
+    "load": 203,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2318,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998478632' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-768x1024-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 160,
+    "lcp": 308,
+    "cls": 0.0418,
+    "dcl": 140,
+    "load": 219,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 15,
+          "h": 15,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2334,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998481226' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-768x1024-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 136,
+    "lcp": 236,
+    "cls": 0,
+    "dcl": 130,
+    "load": 190,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2304,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998483839' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-768x1024-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 156,
+    "lcp": 320,
+    "cls": 0,
+    "dcl": 139,
+    "load": 211,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2330,
+    "consoleErrors": [
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998486412' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-768x1024-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 332,
+    "cls": 0,
+    "dcl": 153,
+    "load": 209,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/career",
+    "wallMs": 2325,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998489039' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/story-bank' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-768x1024-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 156,
+    "lcp": 304,
+    "cls": 0,
+    "dcl": 140,
+    "load": 193,
+    "docKB": 2,
+    "viewport": {
+      "w": 768,
+      "h": 1024
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2307,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998491643' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-768x1024-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 13,
+    "fcp": 180,
+    "lcp": 312,
+    "cls": 0.0217,
+    "dcl": 167,
+    "load": 221,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2341,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998494293' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-414x896-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 168,
+    "lcp": 316,
+    "cls": 0.0217,
+    "dcl": 153,
+    "load": 208,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2333,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998496911' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-414x896-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 13,
+    "fcp": 188,
+    "lcp": 336,
+    "cls": 0.0217,
+    "dcl": 173,
+    "load": 237,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2352,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998499604' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-414x896-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 184,
+    "lcp": 400,
+    "cls": 0,
+    "dcl": 164,
+    "load": 272,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 166,
+          "h": 20,
+          "text": "历史记录 / 多版本对比 →"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2390,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998502217' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-414x896-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 168,
+    "lcp": 320,
+    "cls": 0,
+    "dcl": 158,
+    "load": 250,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 142,
+    "route": "/resume/history",
+    "wallMs": 2365,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998504911' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-414x896-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 188,
+    "lcp": 304,
+    "cls": 0,
+    "dcl": 169,
+    "load": 210,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2329,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998507569' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-414x896-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 13,
+    "fcp": 196,
+    "lcp": 396,
+    "cls": 0,
+    "dcl": 181,
+    "load": 275,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2392,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998510196' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-414x896-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 168,
+    "lcp": 352,
+    "cls": 0.0005,
+    "dcl": 155,
+    "load": 242,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 15,
+          "h": 15,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2356,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998512874' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-414x896-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 148,
+    "lcp": 232,
+    "cls": 0,
+    "dcl": 134,
+    "load": 190,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2307,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998515495' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-414x896-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 140,
+    "lcp": 292,
+    "cls": 0,
+    "dcl": 130,
+    "load": 199,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2315,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998518067' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-414x896-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 12,
+    "fcp": 156,
+    "lcp": 372,
+    "cls": 0,
+    "dcl": 145,
+    "load": 221,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/career",
+    "wallMs": 2340,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998520713' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/story-bank' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-414x896-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 152,
+    "lcp": 268,
+    "cls": 0,
+    "dcl": 137,
+    "load": 182,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2298,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998523326' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-414x896-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 156,
+    "lcp": 1204,
+    "cls": 0.0354,
+    "dcl": 140,
+    "load": 186,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/",
+    "wallMs": 2301,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998525893' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-home-375x667-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 144,
+    "lcp": 1528,
+    "cls": 0.0354,
+    "dcl": 133,
+    "load": 184,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/login",
+    "wallMs": 2302,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998528433' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-login-375x667-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 156,
+    "lcp": 1904,
+    "cls": 0.0354,
+    "dcl": 142,
+    "load": 198,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": [
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 1,
+      "offGrid": 0
+    },
+    "domNodes": 209,
+    "route": "/register",
+    "wallMs": 2316,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998530975' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/todo/today?days=3' from origin 'http://localhost:4176' has been blocked by CORS po",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-register-375x667-light.png"
+  },
+  {
+    "url": "/resume",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 144,
+    "lcp": 328,
+    "cls": 0,
+    "dcl": 133,
+    "load": 213,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 166,
+          "h": 20,
+          "text": "历史记录 / 多版本对比 →"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 155,
+    "route": "/resume",
+    "wallMs": 2328,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998533549' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume-375x667-light.png"
+  },
+  {
+    "url": "/resume/history",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 148,
+    "lcp": 264,
+    "cls": 0.0126,
+    "dcl": 130,
+    "load": 204,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历历史",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 142,
+    "route": "/resume/history",
+    "wallMs": 2318,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998536144' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/history' from origin 'http://localhost:4176' has been blocked by CORS polic",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_history-375x667-light.png"
+  },
+  {
+    "url": "/resume/studio",
+    "theme": "light",
+    "ttfb": 14,
+    "fcp": 148,
+    "lcp": 248,
+    "cls": 0,
+    "dcl": 132,
+    "load": 166,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "简历模板",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "选一套模板开始",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·通用",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·应届",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "双栏·技术",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "单栏·海外英文",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "紧凑·一页",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "左栏·侧边栏",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "时间线·经历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "学术·科研",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "产品·运营",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "顶部色带",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 366,
+    "route": "/resume/studio",
+    "wallMs": 2283,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/templates' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/resume/documents' from origin 'http://localhost:4176' has been blocked by CORS pol",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998538713' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-resume_studio-375x667-light.png"
+  },
+  {
+    "url": "/job",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 152,
+    "lcp": 316,
+    "cls": 0,
+    "dcl": 131,
+    "load": 210,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "岗位分析",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 151,
+    "route": "/job",
+    "wallMs": 2325,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998541310' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-job-375x667-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 180,
+    "lcp": 332,
+    "cls": 0,
+    "dcl": 161,
+    "load": 238,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 15,
+          "h": 15,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 175,
+    "route": "/jobs",
+    "wallMs": 2358,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998543919' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/favorite' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/meta?overseas=false' from origin 'http://localhost:4176' has been blocked by ",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs?recruitType=AUTUMN&overseas=false&hideExpired=true&page=0&size=20' from origi",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs-375x667-light.png"
+  },
+  {
+    "url": "/jobs/1",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 164,
+    "lcp": 248,
+    "cls": 0,
+    "dcl": 146,
+    "load": 209,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 0,
+      "list": []
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 132,
+    "route": "/jobs/1",
+    "wallMs": 2327,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998546557' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/jobs/1' from origin 'http://localhost:4176' has been blocked by CORS policy: Respo",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-jobs_1-375x667-light.png"
+  },
+  {
+    "url": "/agent",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 172,
+    "lcp": 340,
+    "cls": 0,
+    "dcl": 150,
+    "load": 232,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "Career Copilot 求职智能体",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "你好，我是你的求职智能体",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 154,
+    "route": "/agent",
+    "wallMs": 2347,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to fetch at 'https://interview-guide-backend.onrender.com/api/agent/conversations' from origin 'http://localhost:4176' has been blocked by CORS policy: R",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998549128' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-agent-375x667-light.png"
+  },
+  {
+    "url": "/career",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 168,
+    "lcp": 320,
+    "cls": 0,
+    "dcl": 147,
+    "load": 206,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职诊断",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "我的故事库（0 条）",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 3,
+      "offGrid": 0
+    },
+    "domNodes": 164,
+    "route": "/career",
+    "wallMs": 2320,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/p3-a-career-375x667-light.png"
+  },
+  {
+    "url": "/salary",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 148,
+    "lcp": 248,
+    "cls": 0,
+    "dcl": 124,
+    "load": 170,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "谈薪助手",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 172,
+    "route": "/salary",
+    "wallMs": 2285,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998554324' from origin 'http://localhost:4176' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4176' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-a-salary-375x667-light.png"
+  }
+]

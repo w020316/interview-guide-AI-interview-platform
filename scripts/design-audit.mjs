@@ -200,8 +200,7 @@ const measureInPage = async () => {
   }
 
   // 非 4px 栅格的垂直区块间隙
-  const sections = Array.from(document.querySelectorAll('main > *, main section, .page > section'))
-    .filter(visible)
+  const sections = Array.from(document.querySelectorAll('main > *, main section, .page > section'))    .filter(visible)
     .map((el) => el.getBoundingClientRect());
   let gaps = 0;
   let offGrid = 0;
@@ -210,6 +209,26 @@ const measureInPage = async () => {
     if (gap <= 0) continue;
     gaps++;
     if (gap % 4 !== 0) offGrid++;
+  }
+
+  // ── 动效维度 ──
+  // 1) 对布局属性做过渡会触发布局重排（60fps 杀手）；2) 超过 500ms 的动画会让人感到迟钝。
+  const LAYOUT_PROPS = ['width', 'height', 'padding', 'margin', 'top', 'left', 'right', 'bottom', 'font-size'];
+  const layoutTransitions = [];
+  const longAnimations = [];
+  for (const el of all) {
+    const cs = getComputedStyle(el);
+    const tp = (cs.transitionProperty || '') + ' ' + (cs.transition || '');
+    const hit = LAYOUT_PROPS.find((p) => tp.includes(p));
+    if (hit && parseFloat(cs.transitionDuration) > 0) {
+      layoutTransitions.push({ cls: String(el.className || '').slice(0, 40), prop: hit });
+    }
+    const dur = parseFloat(cs.animationDuration);
+    // 骨架屏的微光是 infinite 循环的占位动画（不是「过渡」），单独统计，不计入长动画缺陷
+    const infinite = cs.animationIterationCount === 'infinite';
+    if (dur > 0.5 && cs.animationName !== 'none' && !infinite) {
+      longAnimations.push({ cls: String(el.className || '').slice(0, 40), name: cs.animationName, dur });
+    }
   }
 
   return {
@@ -225,11 +244,16 @@ const measureInPage = async () => {
     viewport: { w: vw, h: innerHeight },
     overflowX,
     beyondViewport,
+    beyondSample: beyond.slice(0, 6),
     tinyText,
     smallTargets: { count: smallTargets.length, sample: smallTargets.slice(0, 8) },
     headings: { h1Count, list: headings.slice(0, 20) },
     contrastFailures: { count: contrastFailures.length, sample: contrastFailures.slice(0, 10) },
     grid: { gaps, offGrid },
+    motion: {
+      layoutTransitions: { count: layoutTransitions.length, sample: layoutTransitions.slice(0, 8) },
+      longAnimations: { count: longAnimations.length, sample: longAnimations.slice(0, 8) },
+    },
     domNodes: document.querySelectorAll('*').length,
   };
 };
@@ -242,6 +266,14 @@ for (const size of sizes) {
   const [w, h] = size.split('x').map(Number);
   for (const route of routes) {
     const context = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme });
+    // 注入登录态：前端只校验 JWT 格式与 exp（不验签），因此用无签名的假 token
+    // 就能进入「已登录」布局，用于检查需登录页面的排版（接口仍会 401，页面走空态）。
+    if (argv.token) {
+      await context.addInitScript((t) => {
+        localStorage.setItem('token', t);
+        localStorage.setItem('username', 'qa-probe');
+      }, argv.token);
+    }
     const page = await context.newPage();
     const url = `${base}${route}`;
     const errors = [];

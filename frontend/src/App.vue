@@ -1590,3 +1590,12 @@ function logout() {
   }
 }
 </style>
+
+<!-- 全局（非 scoped）：第三方 ElMessage 的默认过渡作用在 top 上，
+     每弹一条提示都会触发布局重排。改为 transform/opacity 过渡，
+     视觉效果一致，但不再触发布局（阶段五·动效维度实测项）。 -->
+<style>
+.el-message {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+</style>

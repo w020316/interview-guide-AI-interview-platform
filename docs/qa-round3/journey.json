@@ -1,0 +1,38 @@
+[
+  {
+    "scenario": "A 找岗位→看详情",
+    "homeMetrics": {
+      "ttfb": 1708,
+      "fcp": 8972,
+      "load": 10559
+    },
+    "homeReadyMs": 14899,
+    "jobsReadyMs": 4308,
+    "jobCount": 20,
+    "summaryText": "共 172 条 · 已隐藏截止岗位",
+    "firstJobTitle": "Systems Infrastructure Software Engineer - New College Graduate 2027",
+    "detailReadyMs": 162,
+    "detailUrl": "https://offergo.pages.dev/jobs"
+  },
+  {
+    "scenario": "B 登录页表单校验",
+    "loginMetrics": {
+      "ttfb": 205,
+      "fcp": 852,
+      "load": 1826
+    },
+    "loginReadyMs": 2630,
+    "loginFeedbackMs": 804,
+    "hasValidationText": false,
+    "visibleTextSample": "AI 面试助手 智能面试准备平台 首页 简历分析 招聘广场 投递看板 JD 拆解 模拟面试 求职工具 登录 免费注册 AI 面试助手 让每一次面试 都有备而来 AI 驱动的简历分析与模拟面试平台，助你高效备战求职季 简历多维度 AI 评分 个性化面试题生成 实时流式 AI 提示 答题质量自动评估 免费 全部功能开放 ∞"
+  },
+  {
+    "scenario": "C 404 搜索兜底",
+    "notFoundReadyMs": 4733,
+    "searchUrl": "https://offergo.pages.dev/jobs?q=Java+%E5%90%8E%E7%AB%AF",
+    "searchHasQuery": true
+  },
+  {
+    "consoleErrors": []
+  }
+]

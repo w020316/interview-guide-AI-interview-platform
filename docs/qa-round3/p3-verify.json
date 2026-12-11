@@ -1,0 +1,322 @@
+[
+  {
+    "url": "/calendar",
+    "theme": "light",
+    "ttfb": 34,
+    "fcp": 724,
+    "lcp": 940,
+    "cls": 0,
+    "dcl": 344,
+    "load": 495,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 43,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "29"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "30"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "01"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "02"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "03"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "04"
+        },
+        {
+          "tag": "button",
+          "w": 38,
+          "h": 64,
+          "text": "05"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "面试日历",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 2,
+      "offGrid": 0
+    },
+    "domNodes": 288,
+    "route": "/calendar",
+    "wallMs": 2617,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/p3-verify-calendar-375x667-light.png"
+  },
+  {
+    "url": "/no-such-page",
+    "theme": "light",
+    "ttfb": 9,
+    "fcp": 164,
+    "lcp": 332,
+    "cls": 0,
+    "dcl": 146,
+    "load": 198,
+    "docKB": 2,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "404",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "页面未找到",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 146,
+    "route": "/no-such-page",
+    "wallMs": 2315,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998857463' from origin 'http://localhost:4178' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4178' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-verify-no_such_page-375x667-light.png"
+  },
+  {
+    "url": "/calendar",
+    "theme": "light",
+    "ttfb": 11,
+    "fcp": 152,
+    "lcp": 284,
+    "cls": 0,
+    "dcl": 136,
+    "load": 198,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 43,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "29"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "30"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "01"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "02"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "03"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "04"
+        },
+        {
+          "tag": "button",
+          "w": 43,
+          "h": 64,
+          "text": "05"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "面试日历",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 2,
+      "offGrid": 0
+    },
+    "domNodes": 293,
+    "route": "/calendar",
+    "wallMs": 2315,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998860051' from origin 'http://localhost:4178' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/calendar/event/list' from origin 'http://localhost:4178' has been blocked by CORS ",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4178' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-verify-calendar-414x896-light.png"
+  },
+  {
+    "url": "/no-such-page",
+    "theme": "light",
+    "ttfb": 10,
+    "fcp": 140,
+    "lcp": 260,
+    "cls": 0,
+    "dcl": 129,
+    "load": 175,
+    "docKB": 2,
+    "viewport": {
+      "w": 414,
+      "h": 896
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "404",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "页面未找到",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 146,
+    "route": "/no-such-page",
+    "wallMs": 2292,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796998862636' from origin 'http://localhost:4178' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/tasks/summary' from origin 'http://localhost:4178' has been blocked by CORS policy",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/p3-verify-no_such_page-414x896-light.png"
+  }
+]
