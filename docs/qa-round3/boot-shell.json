@@ -1,0 +1,248 @@
+[
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 44,
+    "fcp": 792,
+    "lcp": 1240,
+    "cls": 0,
+    "dcl": 450,
+    "load": 682,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 23,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职一个工作台就够了",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 280,
+    "route": "/",
+    "wallMs": 4420,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796997340702' from origin 'http://localhost:4175' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/boot-shell-home-1440x900-light.png"
+  },
+  {
+    "url": "/login",
+    "theme": "light",
+    "ttfb": 13,
+    "fcp": 236,
+    "lcp": 404,
+    "cls": 0,
+    "dcl": 187,
+    "load": 217,
+    "docKB": 2,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 26,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "让每一次面试都有备而来",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "欢迎回来",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 187,
+    "route": "/login",
+    "wallMs": 3936,
+    "consoleErrors": [
+      "Access to XMLHttpRequest at 'https://interview-guide-backend.onrender.com/api/info?_t=1796997345240' from origin 'http://localhost:4175' has been blocked by COR",
+      "Failed to load resource: net::ERR_FAILED",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "screenshot": "/docs/qa-round3/shots/boot-shell-login-1440x900-light.png"
+  }
+]

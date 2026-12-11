@@ -1,0 +1,608 @@
+[
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 405,
+    "fcp": 14012,
+    "lcp": 15064,
+    "cls": 0,
+    "dcl": 13964,
+    "load": 14336,
+    "docKB": 1,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 23,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职一个工作台就够了",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 2,
+      "sample": [
+        {
+          "text": "准备好开启下一段职业旅程了吗？",
+          "tag": "h2",
+          "cls": "cta-title",
+          "ratio": 1.04,
+          "need": 3,
+          "size": 30
+        },
+        {
+          "text": "免费使用，无需信用卡，从找岗位到模拟面试一站搞定",
+          "tag": "p",
+          "cls": "cta-desc",
+          "ratio": 1.04,
+          "need": 4.5,
+          "size": 15
+        }
+      ]
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 278,
+    "route": "/",
+    "wallMs": 18068,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-home-1440x900-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 664,
+    "fcp": 1940,
+    "lcp": 3324,
+    "cls": 0.1209,
+    "dcl": 1922,
+    "load": 2349,
+    "docKB": 1,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 59,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 1,
+      "sample": [
+        {
+          "text": "搜索",
+          "tag": "span",
+          "cls": "base-btn__text",
+          "ratio": 1,
+          "need": 4.5,
+          "size": 14
+        }
+      ]
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 276,
+    "route": "/jobs",
+    "wallMs": 6075,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 ()"
+    ],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-jobs-1440x900-light.png"
+  },
+  {
+    "url": "/login",
+    "theme": "light",
+    "ttfb": 2225,
+    "fcp": 8224,
+    "lcp": 10540,
+    "cls": 0,
+    "dcl": 8202,
+    "load": 10398,
+    "docKB": 1,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 26,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 146,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "a",
+          "w": 71,
+          "h": 44,
+          "text": "首页"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "简历分析"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "招聘广场"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "投递看板"
+        },
+        {
+          "tag": "a",
+          "w": 90,
+          "h": 44,
+          "text": "JD 拆解"
+        },
+        {
+          "tag": "a",
+          "w": 99,
+          "h": 44,
+          "text": "模拟面试"
+        },
+        {
+          "tag": "button",
+          "w": 118,
+          "h": 44,
+          "text": "求职工具"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "让每一次面试都有备而来",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "欢迎回来",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 180,
+    "route": "/login",
+    "wallMs": 14124,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-login-1440x900-light.png"
+  },
+  {
+    "url": "/",
+    "theme": "light",
+    "ttfb": 1276,
+    "fcp": 2512,
+    "lcp": 2512,
+    "cls": 0,
+    "dcl": 2498,
+    "load": 2836,
+    "docKB": 1,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 1,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "求职一个工作台就够了",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三大核心能力",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "简历智能分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位深度分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "个性化面试题",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "三步完成面试准备",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "上传简历",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "岗位分析",
+          "srOnly": false
+        },
+        {
+          "level": 3,
+          "text": "模拟面试",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "准备好开启下一段职业旅程了吗？",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 2,
+      "sample": [
+        {
+          "text": "准备好开启下一段职业旅程了吗？",
+          "tag": "h2",
+          "cls": "cta-title",
+          "ratio": 1.04,
+          "need": 3,
+          "size": 24
+        },
+        {
+          "text": "免费使用，无需信用卡，从找岗位到模拟面试一站搞定",
+          "tag": "p",
+          "cls": "cta-desc",
+          "ratio": 1.04,
+          "need": 4.5,
+          "size": 15
+        }
+      ]
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 278,
+    "route": "/",
+    "wallMs": 6561,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-home-375x667-light.png"
+  },
+  {
+    "url": "/jobs",
+    "theme": "light",
+    "ttfb": 1354,
+    "fcp": 2864,
+    "lcp": 3484,
+    "cls": 0.1037,
+    "dcl": 2854,
+    "load": 3367,
+    "docKB": 1,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 2,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 15,
+          "h": 15,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "招聘信息广场",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 1,
+      "sample": [
+        {
+          "text": "搜索",
+          "tag": "span",
+          "cls": "base-btn__text",
+          "ratio": 1,
+          "need": 4.5,
+          "size": 14
+        }
+      ]
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 276,
+    "route": "/jobs",
+    "wallMs": 7093,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 ()"
+    ],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-jobs-375x667-light.png"
+  },
+  {
+    "url": "/login",
+    "theme": "light",
+    "ttfb": 1748,
+    "fcp": 9568,
+    "lcp": 9568,
+    "cls": 0,
+    "dcl": 9557,
+    "load": 14155,
+    "docKB": 1,
+    "viewport": {
+      "w": 375,
+      "h": 667
+    },
+    "overflowX": 0,
+    "beyondViewport": 0,
+    "tinyText": 0,
+    "smallTargets": {
+      "count": 2,
+      "sample": [
+        {
+          "tag": "div",
+          "w": 130,
+          "h": 36,
+          "text": "AI 面试助手智能面试准备平台"
+        },
+        {
+          "tag": "input",
+          "w": 14,
+          "h": 14,
+          "text": ""
+        }
+      ]
+    },
+    "headings": {
+      "h1Count": 1,
+      "list": [
+        {
+          "level": 1,
+          "text": "让每一次面试都有备而来",
+          "srOnly": false
+        },
+        {
+          "level": 2,
+          "text": "欢迎回来",
+          "srOnly": false
+        }
+      ]
+    },
+    "contrastFailures": {
+      "count": 0,
+      "sample": []
+    },
+    "grid": {
+      "gaps": 0,
+      "offGrid": 0
+    },
+    "domNodes": 180,
+    "route": "/login",
+    "wallMs": 17878,
+    "consoleErrors": [],
+    "screenshot": "/docs/qa-round3/shots/baseline-live-login-375x667-light.png"
+  }
+]
