@@ -39,4 +39,25 @@ class PerUserRateLimiterTest {
         assertTrue(limiter.allow("bob"));
         assertFalse(limiter.allow("bob"));
     }
+
+    @Test
+    @DisplayName("按工作量扣配额：额度不足时整批拒绝，不会扣掉一半")
+    void allow_withPermits_isAtomic() {
+        PerUserRateLimiter limiter = new PerUserRateLimiter(5, 60_000L);
+        assertTrue(limiter.allow("u1", 3));
+        // 3 + 3 > 5：拒绝，且不消耗剩余 2 份
+        assertFalse(limiter.allow("u1", 3));
+        // 若上一次拒绝时误扣，这里就会失败
+        assertTrue(limiter.allow("u1", 2));
+        assertFalse(limiter.allow("u1", 1));
+    }
+
+    @Test
+    @DisplayName("非法工作量（0 / 负数 / 空键）一律不放行")
+    void allow_withInvalidPermits_rejected() {
+        PerUserRateLimiter limiter = new PerUserRateLimiter(5, 60_000L);
+        assertFalse(limiter.allow("u1", 0));
+        assertFalse(limiter.allow("u1", -1));
+        assertFalse(limiter.allow(null, 1));
+    }
 }

@@ -12,6 +12,7 @@ import com.example.interview.util.PerUserRateLimiter;
 import com.example.interview.util.PinnedHttp;
 import com.example.interview.util.SsrfGuard;
 import com.example.interview.util.SsrUrlValidator;
+import jakarta.annotation.PostConstruct;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import org.jsoup.Jsoup;
@@ -19,6 +20,7 @@ import org.jsoup.safety.Safelist;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -119,6 +121,23 @@ public class ResumeController {
      * {@link RateLimitExceededException} → 真 429，与项目既有约定一致。
      */
     private final PerUserRateLimiter exportCheckLimiter = new PerUserRateLimiter(20, 60_000L);
+
+    /**
+     * 多图识别的「图片级」配额（张/分钟）。
+     *
+     * <p>为什么不能只靠 AiRateLimitFilter 的请求级限流：一次请求最多 5 张截图 =
+     * 5 次视觉模型调用，按请求计数会把成本低估 5 倍（上一轮 P2-05）。
+     * 这里按实际图片数扣减，额度不足时整批拒绝，不会出现「扣了一半」。
+     */
+    @Value("${app.resume.image-ocr-per-minute:20}")
+    private int imageOcrPerMinute;
+
+    private PerUserRateLimiter imageOcrLimiter;
+
+    @PostConstruct
+    void initImageOcrLimiter() {
+        imageOcrLimiter = new PerUserRateLimiter(Math.max(1, imageOcrPerMinute), 60_000L);
+    }
 
     /** 从 SecurityContext 获取当前登录用户 ID */
     private String currentUserId() {
@@ -314,6 +333,10 @@ public class ResumeController {
         }
         if (totalBytes > MAX_TOTAL_IMAGE_BYTES) {
             return Result.error(400, "多张截图合计不能超过 10MB，请减少张数或压缩后再试");
+        }
+        // 按图片数扣配额：一次 5 张 = 5 次视觉调用，额度不足则整批拒绝（不会部分扣减）
+        if (!imageOcrLimiter.allow(currentUserId(), files.size())) {
+            throw new RateLimitExceededException("截图识别太频繁了，请一分钟后再试");
         }
 
         try {

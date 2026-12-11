@@ -45,7 +45,20 @@ public final class PerUserRateLimiter {
      * @return true=放行；false=超过当前窗口配额
      */
     public boolean allow(String key) {
-        if (key == null || key.isBlank()) {
+        return allow(key, 1);
+    }
+
+    /**
+     * 尝试一次性放行 N 次配额（用于「按实际工作量计费」的场景，例如一次请求识别 5 张图）。
+     *
+     * <p>语义是「要么全部扣减、要么一点不扣」：额度不足时直接返回 false，
+     * 不会出现「扣了一半才发现超限」导致用户白白损失配额。
+     *
+     * @param permits 本次要消耗的配额数，必须为正
+     * @return true=放行并已扣减 permits；false=额度不足或参数非法
+     */
+    public boolean allow(String key, int permits) {
+        if (key == null || key.isBlank() || permits <= 0) {
             return false;
         }
         long now = System.currentTimeMillis();
@@ -59,10 +72,12 @@ public final class PerUserRateLimiter {
             while (!bucket.hits.isEmpty() && now - bucket.hits.peekFirst() > windowMillis) {
                 bucket.hits.pollFirst();
             }
-            if (bucket.hits.size() >= maxRequests) {
+            if (bucket.hits.size() + permits > maxRequests) {
                 return false;
             }
-            bucket.hits.addLast(now);
+            for (int i = 0; i < permits; i++) {
+                bucket.hits.addLast(now);
+            }
             return true;
         }
     }
