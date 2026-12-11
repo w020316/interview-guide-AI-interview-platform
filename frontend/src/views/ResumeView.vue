@@ -31,16 +31,21 @@
 
         <div class="field-row">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-          <div class="job-chips">
-            <button
-              v-for="job in JOB_QUICK_PICKS"
-              :key="job"
-              type="button"
-              class="job-chip"
-              :class="{ active: targetJob === job }"
-              @click="targetJob = targetJob === job ? '' : job"
-            >{{ job }}</button>
+          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
+            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
+              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
+                <div class="job-group-title">{{ group.label }}</div>
+                <button
+                  v-for="item in group.items"
+                  :key="item"
+                  type="button"
+                  class="job-option"
+                  :class="{ active: targetJob === item }"
+                  @mousedown.prevent="selectJob(item)"
+                >{{ item }}</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -183,16 +188,21 @@
 
         <div class="field-row" style="margin-top: 4px;">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-          <div class="job-chips">
-            <button
-              v-for="job in JOB_QUICK_PICKS"
-              :key="job"
-              type="button"
-              class="job-chip"
-              :class="{ active: targetJob === job }"
-              @click="targetJob = targetJob === job ? '' : job"
-            >{{ job }}</button>
+          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
+            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
+              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
+                <div class="job-group-title">{{ group.label }}</div>
+                <button
+                  v-for="item in group.items"
+                  :key="item"
+                  type="button"
+                  class="job-option"
+                  :class="{ active: targetJob === item }"
+                  @mousedown.prevent="selectJob(item)"
+                >{{ item }}</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -204,16 +214,21 @@
         </div>
         <div class="field-row">
           <label>目标岗位</label>
-          <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-          <div class="job-chips">
-            <button
-              v-for="job in JOB_QUICK_PICKS"
-              :key="job"
-              type="button"
-              class="job-chip"
-              :class="{ active: targetJob === job }"
-              @click="targetJob = targetJob === job ? '' : job"
-            >{{ job }}</button>
+          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
+            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
+              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
+                <div class="job-group-title">{{ group.label }}</div>
+                <button
+                  v-for="item in group.items"
+                  :key="item"
+                  type="button"
+                  class="job-option"
+                  :class="{ active: targetJob === item }"
+                  @mousedown.prevent="selectJob(item)"
+                >{{ item }}</button>
+              </div>
+            </div>
           </div>
         </div>
         <button class="btn-analyze" :disabled="loading" @click="analyzeText">
@@ -495,18 +510,28 @@ function goInterview() {
 const tab = ref('upload')
 const resumeText = ref('')
 const targetJob = ref('')
-const JOB_QUICK_PICKS = [
-  'Java 后端开发工程师',
-  '前端开发工程师',
-  'Python 后端开发工程师',
-  'Go 后端开发工程师',
-  '全栈开发工程师',
-  '算法工程师',
-  '测试工程师',
-  '产品经理',
-  '数据分析师',
-  '运维 / DevOps',
+const jobDropdownOpen = ref(false)
+const JOB_GROUPS = [
+  { label: '技术研发', items: ['Java 后端开发工程师', '前端开发工程师', 'Python 开发工程师', '算法工程师', '测试工程师', '运维 / DevOps'] },
+  { label: '产品与设计', items: ['产品经理', 'UI/UX 设计师', '项目经理', '运营专员', '新媒体运营'] },
+  { label: '金融与财会', items: ['会计 / 财务', '审计专员', '金融分析师', '银行管培生'] },
+  { label: '教育与医疗', items: ['中小学教师', '高校辅导员', '临床医生', '护士', '药师'] },
+  { label: '市场与职能', items: ['市场营销', '销售经理', '人力资源 (HR)', '行政专员', '法务专员'] },
 ]
+const filteredJobGroups = computed(() => {
+  const q = targetJob.value.trim().toLowerCase()
+  if (!q) return JOB_GROUPS
+  return JOB_GROUPS
+    .map(g => ({ label: g.label, items: g.items.filter(i => i.toLowerCase().includes(q)) }))
+    .filter(g => g.items.length > 0)
+})
+function selectJob(item: string) {
+  targetJob.value = item
+  jobDropdownOpen.value = false
+}
+function onJobFocusOut() {
+  setTimeout(() => { jobDropdownOpen.value = false }, 120)
+}
 const loading = ref(false)
 const result = ref('')
 const parseError = ref('')
