@@ -414,6 +414,7 @@
             </svg>
             {{ optimizing ? '生成中…' : '生成优化简历' }}
           </button>
+          <BaseButton v-if="resumeText" variant="ghost" size="sm" :disabled="loading" @click="analyzeText">重新分析</BaseButton>
         </div>
 
         <div v-if="optimizing" class="optimize-loading">
