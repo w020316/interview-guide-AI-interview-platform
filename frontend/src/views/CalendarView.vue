@@ -430,12 +430,15 @@ onMounted(load)
 .cal-today { margin-left: auto; padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--brand-primary); background: var(--brand-primary-light); border: 1px solid var(--brand-primary-200); border-radius: var(--radius-full); cursor: pointer; transition: color var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast); }
 .cal-today:hover { background: var(--brand-primary); color: var(--c-on-primary); }
 
-.week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
+/* 1fr 的最小值是 min-content：日格里的标签/事件文本会把列撑宽，
+   375 档实测 12 个日格越过视口右边界（第七列被切掉）。
+   改成 minmax(0, 1fr) 让列可以真正收缩，配合单元格 min-width: 0。 */
+.week-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .week-label { text-align: center; font-size: 12px; font-weight: 600; color: var(--c-text-tertiary); padding: 4px 0; }
 .week-label.is-weekend { color: var(--c-danger); }
 
-.day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.day-cell { min-height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; background: var(--c-bg-alt); border: 1px solid var(--c-border-light); border-radius: var(--radius-md); cursor: pointer; text-align: left; transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast); }
+.day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.day-cell { min-width: 0; min-height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; background: var(--c-bg-alt); border: 1px solid var(--c-border-light); border-radius: var(--radius-md); cursor: pointer; text-align: left; transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast); }
 .day-cell:hover { border-color: var(--brand-primary-200); }
 /* F-03：日格已是原生 <button>（键盘可达），补可见焦点环，键盘用户才能看清当前焦点 */
 .day-cell:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }

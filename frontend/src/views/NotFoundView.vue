@@ -125,6 +125,36 @@ function goBack() {
   gap: 8px;
   margin: 0 0 16px;
 }
+
+/* 快捷入口：此前没有任何样式，是一串行内链接（实测 60×20），
+   移动端低于 WCAG 2.5.8 要求的 24×24 最小指针目标，也低于本项目 48px 的触控约定。
+   改为可换行的胶囊链接，命中区 ≥44px（移动端 48px）。 */
+.nf-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: center;
+  margin: 8px 0 0;
+}
+.nf-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  color: var(--c-text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.nf-quick-links a:hover {
+  border-color: var(--brand-primary-200);
+  color: var(--brand-primary);
+}
+@media (max-width: 480px) {
+  .nf-quick-links a { min-height: 48px; }
+}
 .nf-search input {
   flex: 1;
   min-width: 0;
