@@ -12,8 +12,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,9 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>关键点：
  * <ul>
- *   <li>@MockBean 隔离 InterviewSessionService</li>
+ *   <li>@MockitoBean 隔离 InterviewSessionService</li>
  *   <li>IDOR 测试：mock getBySessionId 返回 userId 不匹配的会话，验证 403</li>
- *   <li>@MockBean RateLimitInterceptor 绕过限流</li>
+ *   <li>@MockitoBean RateLimitInterceptor 绕过限流</li>
  * </ul>
  */
 @WebMvcTest(controllers = InterviewSessionController.class,
@@ -53,13 +53,13 @@ class InterviewSessionControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private InterviewSessionService sessionService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

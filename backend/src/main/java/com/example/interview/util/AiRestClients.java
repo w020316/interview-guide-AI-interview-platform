@@ -1,45 +1,33 @@
 package com.example.interview.util;
 
-import org.springframework.boot.web.client.ClientHttpRequestFactories;
-import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
-import org.springframework.retry.support.RetryTemplate;
-import org.springframework.web.client.RestClient;
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
+import com.openai.core.Timeout;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 
 import java.time.Duration;
 
 /**
- * AI 客户端（RestClient）传输层超时与单节点重试的统一出口（v1.66.1 · R10-F01 / v1.91.5）。
+ * AI 传输层的唯一出口（Spring AI 2.0 适配版，2026-12-11）。
  *
- * <p><b>为什么必须显式设超时</b>：{@code OpenAiApi} / {@code OpenAiChatModel} 在**不注入**
- * {@code restClientBuilder} 时会退回 Spring AI 默认的 RestClient —— 该默认**不设任何连接/读超时**。
+ * <p><b>为什么重写</b>：Spring AI 1.x 的 {@code OpenAiApi.builder().restClientBuilder(...)}
+ * 与 {@code OpenAiChatModel.builder().retryTemplate(...)} 在 2.0 已被移除——2.0 改为
+ * 官方 OpenAI Java SDK（内部 OkHttp），只能通过 {@code openAiClient(OpenAIClient)} 注入。
+ * 因此超时与重试的落点从「RestClient + RetryTemplate」变成「ClientOptions + Timeout」。
  *
- * <p>平台降级链（{@code AiConfig}）一直显式设了 10s/60s，但「**用户自持 AI Key**」这条链路的
- * {@code baseUrl} 是**运行期由用户填写的任意公网地址**：一旦指向「能建连但永不响应」的地址，
- * 调用会**无限期挂起**。而所有 AI 调用都在 {@code AiConcurrencyGuard} 的**全局许可（仅 5 个）**内执行，
- * 因此**单个用户即可用 5 个挂起请求把全站 AI 功能打满**（其余用户拿到的是「排队超时」的快速失败）。
- * 这与 {@code ResumeImageOcrService} 曾因「无超时占用 AI 许可」被修（B-02）是**同一类缺陷**。
- *
- * <p><b>超时值可用系统属性覆盖</b>，便于测试用极短超时验证「快速失败」：
- * {@code -Dapp.ai.self-key.connect-timeout-seconds=1 -Dapp.ai.self-key.read-timeout-seconds=1}。
- * （每次调用读取而非静态缓存，故测试可在运行期注入。）
- *
- * <p><b>单节点重试（v1.91.5）——与超时同源的第二类「隐性长时间占用」</b>：
- * {@code OpenAiChatModel.builder()} 不注入 {@code retryTemplate} 时，Spring AI 退回
- * {@code RetryUtils.DEFAULT_RETRY_TEMPLATE}：<b>10 次尝试 + 指数退避（2s→10s→50s→…，封顶 180s）</b>。
- * 也就是「一个节点不可用」会被放大成<b>单次调用约 20 分钟</b>。实测证据：本地全量测试中
- * {@code AiConfigFallbackTest.emptyChain_aiCallFailsAsBusinessException}（指向 127.0.0.1:1 的必然失败）
- * 单例跑了 32 分钟仍未返回（jstack 停在 {@code ExponentialBackOffPolicy.backOff → Thread.sleep}）。
- *
- * <p>线上后果比测试更严重：重试发生在<b>节点内部</b>，因此
+ * <p><b>仍然必须显式设超时与重试上限</b>（原两条缺陷的同类问题，不能因为换实现而丢掉）：
  * <ul>
- *   <li>{@code FallbackChatModel} 精心实现的「1302/429 退避重试本节点、1305 立即换节点」分流
- *       <b>根本轮不到执行</b>——用户要等 20 分钟才看到「AI 服务暂时不可用」；</li>
- *   <li>请求会先被前端 90s AI 超时放弃，但服务端线程仍在退避睡眠，并<b>持续占用
- *       {@code AiConcurrencyGuard} 的全局许可（仅 5 个）</b> → 一个坏节点即可让全站 AI 功能雪崩；</li>
- *   <li>与 R10-F01（无超时挂起）是同一类缺陷：那次修的是「等多久」，这次修的是「试几次」。</li>
+ *   <li>用户自持 Key 的 baseUrl 是运行期填写的任意公网地址，「能建连但永不响应」会让请求无限挂起；</li>
+ *   <li>所有 AI 调用都在 {@code AiConcurrencyGuard} 的全局许可（仅 5 个）内执行，
+ *       单用户挂起 5 个请求即可打满全站 AI。</li>
  * </ul>
- * 因此所有 ChatModel 构造点统一注入本模板：<b>节点层只兜真正的瞬时抖动（1 次重试 / 500ms），
- * 重试与降级策略归 {@code FallbackChatModel} 所有</b>（它已实现退避、节点切换与错误分类）。
+ * 所以这里的 {@code maxRetries} 取 {@link #nodeMaxAttempts()} - 1（默认 1 次），
+ * 真正的降级与退避决策仍归 {@code FallbackChatModel}，节点层只吸收偶发抖动。
+ *
+ * <p><b>baseUrl 约定</b>：官方 SDK 在 baseUrl 后直接拼 {@code /chat/completions}，
+ * 因此传入值必须自带版本段（标准厂商 {@code .../v1}，智谱这类 {@code .../api/paas/v4}）。
+ * 规范化由 {@code AiConfig#versionedBaseUrl} 负责，这里不做猜测。
  */
 public final class AiRestClients {
 
@@ -52,18 +40,13 @@ public final class AiRestClients {
     private static final String CONNECT_TIMEOUT_PROPERTY = "app.ai.self-key.connect-timeout-seconds";
     private static final String READ_TIMEOUT_PROPERTY = "app.ai.self-key.read-timeout-seconds";
     private static final String NODE_MAX_ATTEMPTS_PROPERTY = "app.ai.node-max-attempts";
-    private static final String NODE_BACKOFF_PROPERTY = "app.ai.node-retry-backoff-ms";
 
     /**
      * 单节点最大尝试次数（含首次调用）。2 = 失败后只重试 1 次。
      *
-     * <p>刻意不设大：真正的重试/降级决策在 {@code FallbackChatModel}（按错误码分流），
-     * 节点层重试只是为了吸收偶发的一次抖动。
+     * <p>刻意不设大：真正的重试/降级决策在 {@code FallbackChatModel}（按错误码分流）。
      */
     public static final int DEFAULT_NODE_MAX_ATTEMPTS = 2;
-
-    /** 单节点重试固定退避（毫秒）。 */
-    public static final long DEFAULT_NODE_BACKOFF_MILLIS = 500L;
 
     private AiRestClients() {
     }
@@ -78,56 +61,92 @@ public final class AiRestClients {
         return positiveOr(Long.getLong(READ_TIMEOUT_PROPERTY), DEFAULT_READ_TIMEOUT_SECONDS);
     }
 
-    /** 带默认超时的 {@link RestClient.Builder}，供 {@code OpenAiApi.builder().restClientBuilder(...)} 使用。 */
-    public static RestClient.Builder withTimeouts() {
-        return withTimeouts(Duration.ofSeconds(connectTimeoutSeconds()),
-                Duration.ofSeconds(readTimeoutSeconds()));
-    }
-
-    /** 带指定超时的 {@link RestClient.Builder}。 */
-    public static RestClient.Builder withTimeouts(Duration connectTimeout, Duration readTimeout) {
-        ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.DEFAULTS
-                .withConnectTimeout(connectTimeout)
-                .withReadTimeout(readTimeout);
-        return RestClient.builder().requestFactory(ClientHttpRequestFactories.get(settings));
-    }
-
-    private static long positiveOr(Long value, long fallback) {
-        return value != null && value > 0 ? value : fallback;
-    }
-
     /** 单节点最大尝试次数：系统属性优先，非法/缺失时取默认值。 */
     public static int nodeMaxAttempts() {
         Long v = Long.getLong(NODE_MAX_ATTEMPTS_PROPERTY);
         return (int) positiveOr(v, DEFAULT_NODE_MAX_ATTEMPTS);
     }
 
-    /** 单节点重试退避（毫秒）：系统属性优先，非法/缺失时取默认值。 */
-    public static long nodeBackoffMillis() {
-        return positiveOr(Long.getLong(NODE_BACKOFF_PROPERTY), DEFAULT_NODE_BACKOFF_MILLIS);
+    private static long positiveOr(Long value, long fallback) {
+        return value != null && value > 0 ? value : fallback;
     }
 
     /**
-     * 给 {@code OpenAiChatModel.builder().retryTemplate(...)} 用的<b>有界</b>重试模板。
+     * 给官方 SDK 用的 base-url：末尾必须自带版本段（SDK 直接拼 {@code /chat/completions}）。
      *
-     * <p>不注入即等于接受 Spring AI 的 10 次 / 指数退避至 180s（单次调用约 20 分钟），
-     * 详见类注释。所有 ChatModel 构造点（平台降级链节点、spring.ai 兜底、用户自持 Key、
-     * 自持 Key 连通性测试）都必须走这里，避免出现「有的链路快速失败、有的链路挂 20 分钟」。
-     *
-     * <p><b>{@code retryOn(TransientAiException.class)} 必须保留</b>——这不是可选装饰：
-     * Spring AI 的默认模板（{@code RetryUtils.DEFAULT_RETRY_TEMPLATE}）就带这一条，语义是
-     * 「只重试 429/5xx/传输中断这类瞬时故障，4xx（401 密钥失效、400 参数错、403 无权限）
-     * 一次都不重试」。若只写 {@code maxAttempts + fixedBackoff} 而漏掉 {@code retryOn}，
-     * {@link org.springframework.retry.support.RetryTemplate} 的默认策略会重试<b>所有</b>异常，
-     * 于是「密钥写错」这种确定性问题也会被重试一次，白烧一次配额与 500ms。
-     * 该差异由 {@code AiChainRequestWiringTest.diagnosticInterceptorInvocationCount} 守住
-     * （断言上游 401 时诊断拦截器恰好被调用 1 次）。
+     * <ul>
+     *   <li>标准 OpenAI 兼容厂商（如 Agnes）：补 {@code /v1}</li>
+     *   <li>已带 {@code /vN} 且 N≠1（如智谱 {@code /api/paas/v4}）：原样保留，避免 1.x 时代「多拼 /v1 导致 404」的老问题</li>
+     * </ul>
      */
-    public static RetryTemplate nodeRetryTemplate() {
-        return RetryTemplate.builder()
-                .maxAttempts(nodeMaxAttempts())
-                .retryOn(org.springframework.ai.retry.TransientAiException.class)
-                .fixedBackoff(nodeBackoffMillis())
+    public static String versionedBaseUrl(String baseUrl) {
+        String use = normalizeBaseUrl(baseUrl);
+        if (needsV1Stripping(use)) {
+            return use;
+        }
+        return use.endsWith("/v1") ? use : use + "/v1";
+    }
+
+    /** 去掉末尾 {@code /v1} 与斜杠（版本段由 {@link #versionedBaseUrl} 统一决定）。 */
+    private static String normalizeBaseUrl(String baseUrl) {
+        String use = (baseUrl == null || baseUrl.isBlank()) ? "https://apihub.agnes-ai.com" : baseUrl.trim();
+        if (use.endsWith("/v1")) {
+            use = use.substring(0, use.length() - 3);
+        }
+        if (use.endsWith("/")) {
+            use = use.substring(0, use.length() - 1);
+        }
+        return use;
+    }
+
+    /** 路径是否以 {@code vN}（N≠1）结尾，即厂商用自己的版本段。 */
+    private static boolean needsV1Stripping(String baseUrl) {
+        String path = baseUrl;
+        int schemeIdx = path.indexOf("://");
+        if (schemeIdx >= 0) {
+            int slash = path.indexOf('/', schemeIdx + 3);
+            path = slash >= 0 ? path.substring(slash) : "";
+        }
+        if (path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        int lastSlash = path.lastIndexOf('/');
+        if (lastSlash < 0) {
+            return false;
+        }
+        String last = path.substring(lastSlash + 1);
+        return last.matches("v[0-9]+") && !last.equals("v1");
+    }
+
+    /** 用默认超时构造 OpenAI 客户端。 */
+    public static OpenAIClient openAiClient(String baseUrl, String apiKey) {
+        return openAiClient(baseUrl, apiKey,
+                Duration.ofSeconds(connectTimeoutSeconds()),
+                Duration.ofSeconds(readTimeoutSeconds()));
+    }
+
+    /**
+     * 构造 OpenAI 客户端（官方 SDK，OkHttp 传输，带超时与有界重试）。
+     *
+     * @param baseUrl        必须自带版本段（见类注释）
+     * @param apiKey         为空时用占位符，只保证应用能启动（调用时由上游返回 401）
+     * @param connectTimeout 连接超时
+     * @param readTimeout    读超时
+     */
+    public static OpenAIClient openAiClient(String baseUrl, String apiKey,
+                                           Duration connectTimeout, Duration readTimeout) {
+        String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
+        SpringAiOpenAiHttpClient httpClient = SpringAiOpenAiHttpClient.builder()
+                .timeout(readTimeout)
                 .build();
+        ClientOptions options = ClientOptions.builder()
+                .apiKey(useApiKey)
+                .baseUrl(baseUrl)
+                .httpClient(httpClient)
+                // 节点层最多重试 1 次；退避与换节点由 FallbackChatModel 负责
+                .maxRetries(Math.max(0, nodeMaxAttempts() - 1))
+                .timeout(Timeout.builder().connect(connectTimeout).read(readTimeout).build())
+                .build();
+        return new OpenAIClientImpl(options);
     }
 }

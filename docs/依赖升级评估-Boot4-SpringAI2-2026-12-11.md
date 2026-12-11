@@ -98,7 +98,48 @@
 3. springdoc 3.2.1 对 Boot 4.1.3 的官方兼容声明；
 4. Boot 4.1.3 在 Render 免费层的实际启动内存与时间。
 
-## 九、来源
+## 九、实施记录（S1–S3，2026-12-11 执行）
+
+分支：`feat/boot4-springai2`（未合并）
+
+### 已完成
+
+| 步骤 | 实际改动 |
+|---|---|
+| S1 依赖 | parent → 4.1.3；`spring-ai` → 2.0.3；`springdoc` → 3.2.1；删除 tomcat/postgres/logback/netty 四组覆盖；**新增** `okhttp.version=4.12.0`（Boot 4 BOM 不再管理 okhttp）；**新增** `spring-boot-webmvc-test`、`spring-boot-data-jpa-test` 两个测试切片依赖；JaCoCo 0.8.12 → 0.8.16 |
+| S2 Jackson | **未动**：Jackson 2 仍可编译（pom 显式声明 jackson-databind），Boot 4 的 Jackson 3 迁移留到后续步骤 |
+| S3 AI 模型构造 | 重写 `AiRestClients`：从 `RestClient + RetryTemplate` 改为官方 SDK `OpenAIClient`（`SpringAiOpenAiHttpClient` + `ClientOptions`，超时/重试上限在 ClientOptions 上设置）；`AiConfig`、`SelfKeyAwareChatModel`、`UserAiKeyService`、`AgentService` 四处适配；`ChatClient.options(...)` 改为传 Builder |
+
+### 迁移中确认的事实（与文档预估的差异）
+
+1. **`OpenAiApi` 已不存在**：`OpenAiChatModel.Builder` 只接受 `com.openai.client.OpenAIClient`，且构造时 **即使注入了 client，`build()` 仍会校验 `OpenAiChatOptions` 里的 apiKey**，缺省直接抛
+   `IllegalStateException: At least one credential source must be specified` —— 必须同时 `options.apiKey(() -> key)`。
+2. **两个 1.x 补丁可以删除**：`DisableThinkingInterceptor`（改为 2.0 原生 `options.extraBody({"thinking":{"type":"disabled"}})`）、
+   `VersionPathRewriteInterceptor`（改为在 `AiRestClients.versionedBaseUrl` 里直接算版本段，因为官方 SDK 不再硬拼 `/v1`）。两个类与对应测试已移除。
+3. **测试注解整体迁移**：`@WebMvcTest`/`@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.*`（33 个文件）；
+   `@MockBean` → `@MockitoBean`（`org.springframework.test.context.bean.override.mockito`）；`@DataJpaTest` → `org.springframework.boot.data.jpa.test.autoconfigure.*`（5 个文件）。
+4. **Framework 7 接口收紧**：`HttpRequest` 新增 `getAttributes()`；`NoResourceFoundException` 构造器多一个参数 —— 已修测试侧实现。
+5. **JaCoCo 报 `Unknown block type c0`**：不是版本问题，是 `${java.io.tmpdir}/interview-guide-jacoco.exec` **陈旧数据**导致；删除该文件后 report/check 恢复正常。
+
+### 当前验证状态
+
+| 项 | 结果 |
+|---|---|
+| `mvn compile` | ✅ 通过 |
+| `mvn test-compile` | ✅ 通过 |
+| `AiConfigFallbackTest` / `SelfKeyAwareChatModelTest` / `FallbackChatModelTest` / `AiRestClientsTest` | ✅ **51 项全部通过** |
+| `AiChainRequestWiringTest` | ❌ 1 项失败：仍断言「诊断拦截器恰好调用 1 次」，而该拦截器已随 RestClient 一起退场 → S4 补回（计划挂到 OkHttp 拦截器） |
+| `SecurityConfigTest` | ❌ 3 项失败：`/actuator/metrics` 与带合法 token 的受保护接口返回 401 而非 200/403 → 疑似 Spring Security 7 的测试切片装配变化，需 S5 排查 |
+| 全量 1762 项 | 未执行（S6） |
+
+### 下一步（S4–S6）
+
+1. S4：把响应诊断挂到 `SpringAiOpenAiHttpClient.builder().interceptor(...)`，恢复「401 原文可读」能力，并让 `AiChainRequestWiringTest` 重新成立；
+2. S5：排查 `SecurityConfigTest` 的 401 回归（优先看 `@WebMvcTest` 切片是否还需引入 security 测试自动配置）；
+3. S6：全量回归 → 修完剩余失败 → 灰度部署 Render。
+
+## 十、来源
+
 
 - [Maven Central · spring-boot-starter-parent 元数据](https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-starter-parent/maven-metadata.xml)（最新 4.2.0，3.x 末版 3.5.16）
 - [Maven Central · spring-ai-bom 元数据](https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-bom/maven-metadata.xml)（最新 2.1.0，2.0 线 2.0.3）

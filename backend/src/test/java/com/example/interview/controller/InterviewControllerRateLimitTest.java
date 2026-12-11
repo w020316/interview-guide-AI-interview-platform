@@ -10,8 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -68,20 +68,20 @@ class InterviewControllerRateLimitTest {
     @Autowired
     private InterviewController interviewController;
 
-    @MockBean
+    @MockitoBean
     private InterviewService interviewService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private org.springframework.ai.chat.client.ChatClient chatClient;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.SupabaseStorageService supabaseStorageService;
 
     /** 绕过 IP 级限流拦截器（默认 10 次/分钟），否则会先被它拦下 */
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     /** 原始限流器引用（不触碰其内部计数，退出时原样放回） */

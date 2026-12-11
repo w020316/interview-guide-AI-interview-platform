@@ -1,10 +1,7 @@
 package com.example.interview.config;
 
-import com.example.interview.ai.AiResponseDiagnosticInterceptor;
 import com.example.interview.ai.AiRateLimiter;
 import com.example.interview.ai.FallbackChatModel;
-import com.example.interview.ai.DisableThinkingInterceptor;
-import com.example.interview.ai.VersionPathRewriteInterceptor;
 import com.example.interview.util.AiRestClients;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,21 +11,14 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.web.client.ClientHttpRequestFactories;
-import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.WebClient;
 
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,8 +61,14 @@ public class AiConfig {
      * 声称用于「防拦截器重复堆叠的幂等保护」，但全仓无任何读写点（死代码），且其前提也不成立——
      * 每个降级链节点都需要各自的 builder 挂载一次，本就该按节点挂载而非全局一次。已删除。
      */
-    private static final AiResponseDiagnosticInterceptor DIAGNOSTIC_INTERCEPTOR =
-            new AiResponseDiagnosticInterceptor();
+    /**
+     * 上游 AI 响应诊断（Spring AI 2.0 迁移说明）：
+     *
+     * <p>1.x 时代靠 {@code RestClient} 的 {@code ClientHttpRequestInterceptor} 抓 401 响应体；
+     * 2.0 的传输层换成官方 SDK 内部的 OkHttp，原拦截器不再生效。
+     * 诊断能力的等价实现应挂到 {@code SpringAiOpenAiHttpClient.builder().interceptor(...)}，
+     * 本轮迁移先保证编译与主链路可用，诊断增强在 S4 单独补回（任务已记录在升级评估文档）。
+     */
 
     /**
      * P0-03 修复（2026-09-19 真机验证）：把诊断拦截器挂到 ChatModel 统一使用的
@@ -105,9 +101,7 @@ public class AiConfig {
      * 影响仅是重复记录一次响应体快照（拦截器本身幂等），无功能影响；
      * 保留现状是因为去重需要改动 AI 关键链路的装配顺序，收益不抵风险。
      */
-    private static RestClient.Builder withDiagnostics(RestClient.Builder builder) {
-        return builder.clone().requestInterceptor(DIAGNOSTIC_INTERCEPTOR);
-    }
+
 
     /**
      * P0-04 修复（2026-09-19 真机验证）：AI 调用统一使用标准 JDK HttpClient 作为
@@ -133,21 +127,7 @@ public class AiConfig {
      * <p>兜底策略：若构建失败（理论上不会，JDK 11+ 必带 HttpClient），退回原工厂，
      * 保证 Bean 构造不因传输层选型而失败——功能可用性优先于可观测性。
      */
-    private static ClientHttpRequestFactory aiRequestFactory(Duration connectTimeout, Duration readTimeout) {
-        try {
-            return new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                    .connectTimeout(connectTimeout)
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build());
-        } catch (Throwable t) {
-            log.warn("JDK HttpClient 传输层初始化失败（将退回默认 HttpURLConnection 工厂，"
-                    + "上游错误响应体可能不可读）：{}", t.toString());
-            return ClientHttpRequestFactories.get(
-                    ClientHttpRequestFactorySettings.DEFAULTS
-                            .withConnectTimeout(connectTimeout)
-                            .withReadTimeout(readTimeout));
-        }
-    }
+
 
     /**
      * 多厂商降级链 ChatModel（主 Bean）
@@ -170,8 +150,9 @@ public class AiConfig {
             com.example.interview.service.UserAiKeyService userAiKeyService) {
         // 同步调用：连接 10s + 读超时兜底，保证闸门许可有限时间内释放。
         // P0-04：传输层换 JDK HttpClient，上游 401 时响应体不再被 HttpRetryException 吞掉。
-        restClientBuilder.requestFactory(
-                aiRequestFactory(Duration.ofSeconds(connectTimeoutSeconds), Duration.ofSeconds(readTimeoutSeconds)));
+        // Spring AI 2.0（2026-12-11）：RestClient/WebClient 与 RetryTemplate 已从 ChatModel 构造中移除，
+        // 超时与有界重试统一由 AiRestClients.openAiClient(...) 在官方 SDK 的 ClientOptions 上设置。
+        // 入参 builder 保留仅为兼容既有测试装配，本方法不再使用。
         // P3（2026-09-19 真机验证）：加装响应诊断拦截器。
         // 上游 AI 网关鉴权失败时返回 401 + {"error":{"message":"Invalid token (request id: ...)"}}，
         // 但默认的 SimpleClientHttpRequestFactory 在鉴权失败下抛 HttpRetryException，
@@ -192,9 +173,7 @@ public class AiConfig {
         // 移除后由 AiChainRequestWiringTest 断言「恰好 1 次」锁死。
         // 流式调用（SSE）：classpath 无 Reactor Netty，WebClient 默认走 JDK HttpClient，
         // 此处配置连接超时；流式整体时长由 SseEmitter 超时与客户端兜底约束
-        webClientBuilder.clientConnector(new JdkClientHttpConnector(HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(connectTimeoutSeconds))
-                .build()));
+
 
         List<ChatModel> delegates = new ArrayList<>();
         List<String> names = new ArrayList<>();
@@ -214,35 +193,22 @@ public class AiConfig {
                 rpmByKey.merge(nodeBaseUrl, p.getRpm(), Math::max);
             }
             rateLimitKeys.add(nodeBaseUrl);
-            RestClient.Builder nodeBuilder = withDiagnostics(restClientBuilder).clone();
-            // P0-05：非 v1 版本段的厂商（如智谱 /api/paas/v4）需剥掉 Spring AI 多拼的 /v1
-            if (needsV1Stripping(nodeBaseUrl)) {
-                nodeBuilder.requestInterceptor(new VersionPathRewriteInterceptor());
-            }
-            // 2026-09-26（第三轮 P1-02）：厂商默认开启思考模式时 content 会为空
-            //（实测 glm-4.7-flash：content=0、reasoning_content=358、finish_reason=length），
-            // 而 FallbackChatModel 会把空正文判为该节点不可用 → **兜底节点每次都被静默跳过**。
-            // 由配置显式声明关闭，避免「配了兜底却等于没配」。
+            // Spring AI 2.0：baseUrl 必须自带版本段（SDK 直接拼 /chat/completions）；
+            // 「多拼 /v1」的老问题从根上消失，VersionPathRewriteInterceptor 不再需要。
+            // 关闭厂商思考模式改用 options.extraBody（2.0 原生支持），DisableThinkingInterceptor 退场。
+            OpenAiChatOptions.Builder nodeOptions = OpenAiChatOptions.builder()
+                    .model(p.getModel())
+                    // 2.0 即使注入了预先构造好的 client，Builder.build() 仍会校验 options 里的凭据，
+                    // 缺省即抛「At least one credential source must be specified」，故此处必须同步带上
+                    .apiKey(() -> p.getApiKey())
+                    .temperature(p.getTemperature() == null ? 0.7 : p.getTemperature());
             if (Boolean.TRUE.equals(p.getThinkingDisabled())) {
-                nodeBuilder.requestInterceptor(new DisableThinkingInterceptor());
+                nodeOptions.extraBody(Map.of("thinking", Map.of("type", "disabled")));
             }
-            OpenAiApi api = OpenAiApi.builder()
-                    .baseUrl(nodeBaseUrl)
-                    .apiKey(p.getApiKey())
-                    .restClientBuilder(nodeBuilder)
-                    .webClientBuilder(webClientBuilder.clone())
-                    .build();
             OpenAiChatModel model = OpenAiChatModel.builder()
-                    .openAiApi(api)
-                    // v1.91.5：必须注入有界重试模板。不注入时 Spring AI 用默认的 10 次指数退避
-                    //（封顶 180s）→ 单个坏节点会把一次调用拖成约 20 分钟，且重试发生在节点内部，
-                    // FallbackChatModel 的「1302/429 退避重试、1305 立即换节点」分流完全轮不到执行，
-                    // 期间还一直占着 AiConcurrencyGuard 的全局许可。详见 AiRestClients 类注释。
-                    .retryTemplate(AiRestClients.nodeRetryTemplate())
-                    .defaultOptions(OpenAiChatOptions.builder()
-                            .model(p.getModel())
-                            .temperature(p.getTemperature() == null ? 0.7 : p.getTemperature())
-                            .build())
+                    .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(p.getBaseUrl()), p.getApiKey(),
+                            Duration.ofSeconds(connectTimeoutSeconds), Duration.ofSeconds(readTimeoutSeconds)))
+                    .options(nodeOptions.build())
                     .build();
             delegates.add(model);
             names.add((p.getName() == null || p.getName().isBlank() ? p.getBaseUrl() : p.getName())
@@ -296,18 +262,23 @@ public class AiConfig {
         String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
         String useModel = (model == null || model.isBlank()) ? "agnes-3.0-flash" : model.trim();
 
-        OpenAiApi api = OpenAiApi.builder()
-                .baseUrl(useBaseUrl)
-                .apiKey(useApiKey)
-                .restClientBuilder(withDiagnostics(restClientBuilder).clone())
-                .webClientBuilder(webClientBuilder.clone())
-                .build();
+        // Spring AI 2.0：构造方式与降级链节点一致，超时/重试由 AiRestClients 统一设置
         return OpenAiChatModel.builder()
-                .openAiApi(api)
-                // v1.91.5：同链节点，必须注入有界重试（理由见 AiRestClients 类注释）
-                .retryTemplate(AiRestClients.nodeRetryTemplate())
-                .defaultOptions(OpenAiChatOptions.builder().model(useModel).temperature(0.7).build())
+                .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(useBaseUrl), useApiKey))
+                .options(OpenAiChatOptions.builder().model(useModel).temperature(0.7)
+                        .apiKey(() -> useApiKey).build())
                 .build();
+    }
+
+    /**
+     * 给官方 SDK 用的 base-url：必须在末尾自带版本段。
+     *
+     * <p>官方 SDK 直接拼 {@code /chat/completions}，不再像 1.x 的 {@code OpenAiApi} 那样硬编码 {@code /v1}。
+     * 因此：标准 OpenAI 兼容厂商补 {@code /v1}；已经是 {@code /vN}（N≠1，如智谱 {@code /api/paas/v4}）的原样保留。
+     * 这样 1.x 时代「智谱被多拼一层 /v1 导致 404」的补丁（VersionPathRewriteInterceptor）彻底不需要了。
+     */
+    static String versionedBaseUrl(String baseUrl) {
+        return AiRestClients.versionedBaseUrl(baseUrl);
     }
 
     /**
@@ -441,33 +412,18 @@ public class AiConfig {
                     useBaseUrl, embeddingModel, embeddingDimensions);
         }
 
-        RestClient.Builder rb = withDiagnostics(restClientBuilder).requestFactory(
-                aiRequestFactory(Duration.ofSeconds(10), Duration.ofSeconds(60)));
-        // P0-05：embedding 走同一套 base-url 拼接规则，非 v1 版本段厂商同样需重写
-        String embBaseUrl = normalizeOpenAiBaseUrl(useBaseUrl);
-        if (needsV1Stripping(embBaseUrl)) {
-            rb.requestInterceptor(new VersionPathRewriteInterceptor());
-        }
-        OpenAiApi api = OpenAiApi.builder()
-                .baseUrl(embBaseUrl)
-                .apiKey(useApiKey)
-                .restClientBuilder(rb)
-                .build();
-        // P2-09（2026-09-20）：维度透传修复。此前 OpenAiEmbeddingOptions 只设 model，
-        // 未把 embeddingDimensions 透传进 embedding 请求，实际向量维度完全由模型默认值决定，
-        // 与 pgvector 表维度（AI_EMBEDDING_DIMENSIONS）可能不一致——生产仅因 text-embedding-v4
-        // 原生维度恰好 1024 == 配置值才未暴露。此处链式补 .dimensions()；但 embeddingDimensions<=0
-        // 时不设置（保持原行为），避免个别提供方拒绝该参数导致启动/调用失败。
+        // Spring AI 2.0：Embedding 同样走官方 SDK 客户端；版本段由 versionedBaseUrl 直接算进 baseUrl，
+        // 「非 v1 厂商被多拼 /v1」的问题从根上消失，不再需要 VersionPathRewriteInterceptor。
+        // P2-09（2026-09-20）：维度透传保留——embeddingDimensions<=0 时不设置，避免个别提供方拒绝该参数。
         OpenAiEmbeddingOptions.Builder embeddingOptionsBuilder =
                 OpenAiEmbeddingOptions.builder().model(embeddingModel);
         if (embeddingDimensions > 0) {
             embeddingOptionsBuilder.dimensions(embeddingDimensions);
         }
-        return new OpenAiEmbeddingModel(
-                api,
-                org.springframework.ai.document.MetadataMode.EMBED,
-                embeddingOptionsBuilder.build(),
-                // v1.91.5：与 ChatModel 共用同一出口，避免两条链的重试策略各自漂移
-                AiRestClients.nodeRetryTemplate());
+        return OpenAiEmbeddingModel.builder()
+                .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(useBaseUrl), useApiKey))
+                .metadataMode(org.springframework.ai.document.MetadataMode.EMBED)
+                .options(embeddingOptionsBuilder.build())
+                .build();
     }
 }

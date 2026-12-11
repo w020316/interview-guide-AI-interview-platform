@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>Mock ChatClient 链式调用：prompt() → user() → stream() → content() 返回 Flux&lt;String&gt;</li>
  *   <li>SseEmitter 异步：MockMvc 先同步返回 200，再通过 asyncDispatch 验证流内容</li>
  *   <li>使用 Flux.just / Flux.error 控制流式响应，避免真实 AI 调用</li>
- *   <li>@MockBean RateLimitInterceptor 绕过限流（并发限流场景单独用真实 Semaphore 测试）</li>
+ *   <li>@MockitoBean RateLimitInterceptor 绕过限流（并发限流场景单独用真实 Semaphore 测试）</li>
  * </ul>
  */
 @WebMvcTest(controllers = InterviewController.class,
@@ -59,28 +59,28 @@ class InterviewControllerSseTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private InterviewService interviewService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
-    @MockBean
+    @MockitoBean
     private ChatClient chatClient;
 
     /** v1.30.0 多模态上传：Controller 新增依赖 SupabaseStorageService，需 mock */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.SupabaseStorageService supabaseStorageService;
 
     /** Mock ChatClient 链式调用：prompt() 和 .user() 都返回 ChatClientRequestSpec */
-    @MockBean
+    @MockitoBean
     private ChatClient.ChatClientRequestSpec chatClientRequestSpec;
 
     /** .stream() 返回 StreamResponseSpec */
-    @MockBean
+    @MockitoBean
     private ChatClient.StreamResponseSpec streamResponseSpec;
 
     private static final String USER_ID = "1";

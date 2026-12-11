@@ -8,8 +8,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link AuthController} MockMvc 集成测试
  *
  * <p>覆盖注册/登录的入参校验、用户名重复、密码错误等核心路径。
- * 通过 @MockBean 隔离 UserRepository / PasswordEncoder / JwtUtil，不连真实数据库。
+ * 通过 @MockitoBean 隔离 UserRepository / PasswordEncoder / JwtUtil，不连真实数据库。
  * 排除 Spring Security 自动配置（AuthController 本就是 permitAll 端点）。
  */
 @WebMvcTest(controllers = AuthController.class,
@@ -45,19 +45,19 @@ class AuthControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private UserRepository userRepository;
 
-    @MockBean
+    @MockitoBean
     private PasswordEncoder passwordEncoder;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.UserBanRegistry userBanRegistry;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.security.TokenVersionCache tokenVersionCache;
 
     @Nested

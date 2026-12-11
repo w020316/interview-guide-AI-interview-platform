@@ -321,7 +321,8 @@ public class AgentService {
         final ChatClient.ChatClientRequestSpec request;
         if (!allowAction) {
             // 收尾调用：温度适中、放宽长度上限，确保完整回答不被截断（v1.31.1 由 1500→2500）
-            request = base.options(OpenAiChatOptions.builder().temperature(0.5).maxTokens(2500).build());
+            // Spring AI 2.0：ChatClient.options(...) 接收的是 Options.Builder，不再是构建好的实例
+            request = base.options(OpenAiChatOptions.builder().temperature(0.5).maxTokens(2500));
         } else {
             request = base;
         }

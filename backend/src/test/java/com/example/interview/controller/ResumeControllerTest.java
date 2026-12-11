@@ -16,8 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -61,35 +61,35 @@ class ResumeControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private ResumeAnalysisService resumeAnalysisService;
 
-    @MockBean
+    @MockitoBean
     private ResumeParseService resumeParseService;
 
-    @MockBean
+    @MockitoBean
     private ResumeService resumeService;
 
     /** v1.45.0：简历图片识别（截图 → 文本）——控制器新增依赖，@WebMvcTest 必须补 mock */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.ResumeImageOcrService resumeImageOcrService;
 
     /** v1.85.0：导出体检（本地 PDFBox 规则） */
-    @MockBean
+    @MockitoBean
     private ResumeExportCheckService resumeExportCheckService;
 
     /** v1.90.0：分享链接 PDF 下载 */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RemotePdfFetcher remotePdfFetcher;
 
     /** v1.90.0：SSRF 校验单一入口（切片测试中可构造合法 URL） */
-    @MockBean
+    @MockitoBean
     private com.example.interview.util.SsrfGuard ssrfGuard;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

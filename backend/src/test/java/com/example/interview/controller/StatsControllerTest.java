@@ -12,8 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link StatsController} MockMvc 集成测试
  *
  * <p>覆盖 GET /api/stats/dashboard 与 GET /api/stats/trend 端点。
- * Controller 直接注入 Repository（无 Service 层），故 @MockBean 三个 Repository。
+ * Controller 直接注入 Repository（无 Service 层），故 @MockitoBean 三个 Repository。
  *
  * <p>v1.23.3：实现改为数据库聚合（count/avg/GROUP BY），
  * 测试按新数据访问契约 mock；业务断言（计数/均分/排序/截断）与重构前保持一致。
@@ -52,19 +52,19 @@ class StatsControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private ResumeRepository resumeRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewSessionRepository sessionRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewQuestionRepository questionRepository;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

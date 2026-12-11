@@ -10,8 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,11 +39,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>关键点：
  * <ul>
- *   <li>@MockBean 隔离 InterviewService 与 ChatClient，避免真实 AI 调用</li>
+ *   <li>@MockitoBean 隔离 InterviewService 与 ChatClient，避免真实 AI 调用</li>
  *   <li>SecurityContext 手动注入认证主体，匹配 Controller 内 {@code currentUserId()}</li>
- *   <li>@MockBean JwtUtil：@WebMvcTest 默认拾取 OncePerRequestFilter 子类（JwtAuthFilter），
+ *   <li>@MockitoBean JwtUtil：@WebMvcTest 默认拾取 OncePerRequestFilter 子类（JwtAuthFilter），
  *       但不拾取普通 @Component（JwtUtil），需显式 mock 避免依赖注入失败</li>
- *   <li>@MockBean RateLimitInterceptor：默认每 IP 10 次/分钟，12 个用例会触发限流；
+ *   <li>@MockitoBean RateLimitInterceptor：默认每 IP 10 次/分钟，12 个用例会触发限流；
  *       mock preHandle 返回 true 绕过限流</li>
  *   <li>Controller 入参校验使用 null 判断（非 trim().isEmpty()），
  *       故"字段缺失"测试用不传字段而非空字符串触发</li>
@@ -59,22 +59,22 @@ class InterviewControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private InterviewService interviewService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
     /** ChatClient 被 Controller @Autowired，需提供 mock 避免启动失败（SSE 端点未测试，但 Bean 必须存在） */
-    @MockBean
+    @MockitoBean
     private org.springframework.ai.chat.client.ChatClient chatClient;
 
     /** v1.30.0 多模态上传：Controller 新增依赖 SupabaseStorageService，需 mock */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.SupabaseStorageService supabaseStorageService;
 
     /** 绕过限流：12 个用例会超过 10 次/分钟的默认阈值 */
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

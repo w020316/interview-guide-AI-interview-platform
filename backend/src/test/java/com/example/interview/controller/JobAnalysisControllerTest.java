@@ -9,8 +9,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link JobAnalysisController} MockMvc 集成测试
  *
  * <p>覆盖 /api/job/analyze、/api/job/gap、/api/job/letter 三个端点的入参校验与正常路径。
- * 通过 @MockBean 隔离 JobAnalysisService（不真正调用 AI）。
+ * 通过 @MockitoBean 隔离 JobAnalysisService（不真正调用 AI）。
  * Controller 内部 {@code currentUserId()} 读取 SecurityContext，故 @BeforeEach 手动注入认证主体。
  */
 @WebMvcTest(controllers = JobAnalysisController.class,
@@ -44,7 +44,7 @@ class JobAnalysisControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private JobAnalysisService jobAnalysisService;
 
     /**
@@ -53,13 +53,13 @@ class JobAnalysisControllerTest {
      * 否则上下文加载失败（NoSuchBeanDefinitionException）——新增注入后忘了补 mock
      * 会让整个测试类报错，而不是给出「缺哪个 bean」的友好提示，容易误判成业务失败。
      */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.job.AtsJobResolver atsJobResolver;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.job.JobPageFetcher jobPageFetcher;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
     private static final String USER_ID = "1";

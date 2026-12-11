@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -46,9 +46,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>关键点：
  * <ul>
- *   <li>@MockBean 隔离 RagSearchService / VectorStore / InterviewSessionService</li>
- *   <li>@MockBean RateLimitInterceptor 绕过 10 次/分钟限流</li>
- *   <li>@MockBean JwtUtil：@WebMvcTest 拾取 JwtAuthFilter 但不拾取 JwtUtil</li>
+ *   <li>@MockitoBean 隔离 RagSearchService / VectorStore / InterviewSessionService</li>
+ *   <li>@MockitoBean RateLimitInterceptor 绕过 10 次/分钟限流</li>
+ *   <li>@MockitoBean JwtUtil：@WebMvcTest 拾取 JwtAuthFilter 但不拾取 JwtUtil</li>
  * </ul>
  */
 @WebMvcTest(controllers = KnowledgeController.class,
@@ -61,19 +61,19 @@ class KnowledgeControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private RagSearchService ragSearchService;
 
-    @MockBean
+    @MockitoBean
     private VectorStore vectorStore;
 
-    @MockBean
+    @MockitoBean
     private InterviewSessionService sessionService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

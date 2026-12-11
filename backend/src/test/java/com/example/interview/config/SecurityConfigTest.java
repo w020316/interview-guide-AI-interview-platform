@@ -10,8 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * </ul>
  *
  * <p>通过 @Import 加载 SecurityConfig + JwtAuthFilter（@WebMvcTest 默认不扫描 @Configuration），
- * @MockBean JwtUtil 控制 token 验证结果，TestSecureController 提供受保护端点载体。
+ * @MockitoBean JwtUtil 控制 token 验证结果，TestSecureController 提供受保护端点载体。
  */
 @WebMvcTest(controllers = {HealthController.class, SecurityConfigTest.TestSecureController.class},
         properties = "app.cors.allowed-origins=http://localhost:5173")
@@ -54,28 +54,28 @@ class SecurityConfigTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     /** HealthController 构造所需（v1.32.0 深度体检依赖） */
-    @MockBean
+    @MockitoBean
     private JdbcTemplate jdbcTemplate;
 
-    @MockBean
+    @MockitoBean
     private RedisTemplate<String, Object> redisTemplate;
 
     /** v1.34.1：深度体检新增 RAG 区块，构造依赖这两个 Bean */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RagSearchService ragSearchService;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RagHealthTracker ragHealthTracker;
 
     /** v1.40.0：深度体检新增 storage 区块，构造依赖此 Bean */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.SupabaseStorageService supabaseStorageService;
 
     /** 测试专用受保护端点（不在 permitAll 列表，需认证） */

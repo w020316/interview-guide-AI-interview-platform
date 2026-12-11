@@ -47,6 +47,8 @@ class AiResponseDiagnosticInterceptorTest {
             @Override public org.springframework.http.HttpMethod getMethod() { return org.springframework.http.HttpMethod.POST; }
             @Override public URI getURI() { return URI.create("https://apihub.agnes-ai.com/v1/chat/completions"); }
             @Override public org.springframework.http.HttpHeaders getHeaders() { return new org.springframework.http.HttpHeaders(); }
+            // Spring Framework 7：HttpRequest 新增 getAttributes()，匿名实现必须补上
+            @Override public java.util.Map<String, Object> getAttributes() { return java.util.Map.of(); }
         };
     }
 

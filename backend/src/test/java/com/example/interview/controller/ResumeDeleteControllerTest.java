@@ -12,8 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -47,22 +47,22 @@ class ResumeDeleteControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean private ResumeService resumeService;
-    @MockBean private ResumeAnalysisService resumeAnalysisService;
-    @MockBean private ResumeParseService resumeParseService;
-    @MockBean private ResumeImageOcrService resumeImageOcrService;
-    @MockBean private com.example.interview.service.ResumeExportCheckService resumeExportCheckService;
-    @MockBean private com.example.interview.service.RemotePdfFetcher remotePdfFetcher;
-    @MockBean private com.example.interview.util.SsrfGuard ssrfGuard;
+    @MockitoBean private ResumeService resumeService;
+    @MockitoBean private ResumeAnalysisService resumeAnalysisService;
+    @MockitoBean private ResumeParseService resumeParseService;
+    @MockitoBean private ResumeImageOcrService resumeImageOcrService;
+    @MockitoBean private com.example.interview.service.ResumeExportCheckService resumeExportCheckService;
+    @MockitoBean private com.example.interview.service.RemotePdfFetcher remotePdfFetcher;
+    @MockitoBean private com.example.interview.util.SsrfGuard ssrfGuard;
 
     /** @WebMvcTest 会装配 WebMvcConfigurer 注册的拦截器；boolean 默认 false → 表现为 503 */
-    @MockBean private RateLimitInterceptor rateLimitInterceptor;
+    @MockitoBean private RateLimitInterceptor rateLimitInterceptor;
 
     /**
      * @WebMvcTest 还会装配 JwtAuthFilter（Filter bean 在切片范围内），它依赖 JwtUtil。
      * 不提供这个 mock，上下文启动就会失败：No qualifying bean of type 'JwtUtil'。
      */
-    @MockBean private com.example.interview.security.JwtUtil jwtUtil;
+    @MockitoBean private com.example.interview.security.JwtUtil jwtUtil;
 
     @BeforeEach
     void setUp() throws Exception {

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -48,23 +48,23 @@ class InterviewEventControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private InterviewEventService eventService;
 
     /**
      * v1.61.0 新增依赖（投递关联归属校验）。
      *
-     * <p>⚠️ {@code @WebMvcTest} 下控制器新依赖<b>必须</b>补 {@code @MockBean}，
+     * <p>⚠️ {@code @WebMvcTest} 下控制器新依赖<b>必须</b>补 {@code @MockitoBean}，
      * 否则整类报 {@code NoSuchBeanDefinitionException}——表现是「所有测试 ERROR」，
      * 极易被误读成业务失败。
      */
-    @MockBean
+    @MockitoBean
     private JobApplicationService applicationService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private static final String USER_ID = "1";

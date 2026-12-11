@@ -122,8 +122,9 @@ class GlobalExceptionHandlerTest {
     @DisplayName("NoResourceFoundException → 404（线上 500 回归防线，2026-09-20 阶段四实测发现）")
     void noResourceFound_returns404() {
         // Spring Boot 3.2+ 未匹配路径由静态资源处理器抛此异常，此前落到兜底返回 500
+        // Spring Boot 4 / Framework 7：构造器新增第三个参数（资源路径说明）
         var ex = new org.springframework.web.servlet.resource.NoResourceFoundException(
-                org.springframework.http.HttpMethod.GET, "stats/overview");
+                org.springframework.http.HttpMethod.GET, "stats/overview", "No static resource");
         Result<Void> result = handler.handleNoResource(ex);
         assertThat(result.code()).isEqualTo(404);
     }

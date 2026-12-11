@@ -4,8 +4,8 @@ import com.example.interview.security.JwtUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 这里 mock JwtUtil 即可让 JwtAuthFilter 注入成功，SecurityConfig 也能正常构建。
  * 同时通过 {@code spring.autoconfigure.exclude} 关闭 SecurityAutoConfiguration，
  * 避免触发 Spring Security 默认过滤器链（HealthController 是 permitAll 端点）。
- * JdbcTemplate/RedisTemplate 由 WebMvc 切片不装配，同样以 @MockBean 提供。
+ * JdbcTemplate/RedisTemplate 由 WebMvc 切片不装配，同样以 @MockitoBean 提供。
  */
 @WebMvcTest(controllers = HealthController.class,
         properties = "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration,org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration")
@@ -39,24 +39,24 @@ class HealthControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private JdbcTemplate jdbcTemplate;
 
-    @MockBean
+    @MockitoBean
     private RedisTemplate<String, Object> redisTemplate;
 
     /** v1.34.1：深度体检新增 RAG 区块，构造依赖这两个 Bean */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RagSearchService ragSearchService;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RagHealthTracker ragHealthTracker;
 
     /** v1.40.0：深度体检新增 storage 区块（作答附图上传 100% 失败却体检全绿），构造依赖此 Bean */
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.SupabaseStorageService supabaseStorageService;
 
     /**

@@ -11,8 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -43,9 +43,9 @@ class StoryUpdateControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
 
-    @MockBean private StoryBankService storyBankService;
-    @MockBean private RateLimitInterceptor rateLimitInterceptor;
-    @MockBean private JwtUtil jwtUtil;
+    @MockitoBean private StoryBankService storyBankService;
+    @MockitoBean private RateLimitInterceptor rateLimitInterceptor;
+    @MockitoBean private JwtUtil jwtUtil;
 
     @BeforeEach
     void setUp() throws Exception {

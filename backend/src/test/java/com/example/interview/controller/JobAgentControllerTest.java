@@ -15,8 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -64,25 +64,25 @@ class JobAgentControllerTest {
     @Autowired
     private JobAgentController controller;
 
-    @MockBean
+    @MockitoBean
     private JobAgentService jobAgentService;
 
-    @MockBean
+    @MockitoBean
     private JobFavoriteService jobFavoriteService;
 
-    @MockBean
+    @MockitoBean
     private JobMatchService jobMatchService;
 
-    @MockBean
+    @MockitoBean
     private ResumeRepository resumeRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewSessionRepository sessionRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewQuestionRepository questionRepository;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
     private static final String USER_ID = "1";

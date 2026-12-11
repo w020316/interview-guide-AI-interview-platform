@@ -13,8 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,28 +47,28 @@ class JobApplicationControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private JobApplicationService applicationService;
-    @MockBean
+    @MockitoBean
     private JobAgentService jobAgentService;
-    @MockBean
+    @MockitoBean
     private JobFavoriteService favoriteService;
-    @MockBean
+    @MockitoBean
     private TailoredResumeService tailoredResumeService;
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.job.ApplicationImportService applicationImportService;
 
-    /** v1.61.0：时序视图服务（新端点 /timeline 的依赖，@WebMvcTest 下必须补 @MockBean） */
-    @MockBean
+    /** v1.61.0：时序视图服务（新端点 /timeline 的依赖，@WebMvcTest 下必须补 @MockitoBean） */
+    @MockitoBean
     private com.example.interview.service.job.ApplicationTimelineService applicationTimelineService;
 
-    /** v1.67.0：一键投递助手（新端点 /apply-kit 的依赖，@WebMvcTest 下必须补 @MockBean） */
-    @MockBean
+    /** v1.67.0：一键投递助手（新端点 /apply-kit 的依赖，@WebMvcTest 下必须补 @MockitoBean） */
+    @MockitoBean
     private com.example.interview.service.job.ApplyKitService applyKitService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private JobApplicationEntity app(Long id, String status) {

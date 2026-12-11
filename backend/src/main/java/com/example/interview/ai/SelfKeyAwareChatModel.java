@@ -141,20 +141,15 @@ public class SelfKeyAwareChatModel implements ChatModel {
      * 与 B-02（OCR 无超时占用许可）同类，故统一走 {@link AiRestClients}。
      */
     private static ChatModel buildUserModel(UserAiKeyService.Setting s) {
-        var api = org.springframework.ai.openai.api.OpenAiApi.builder()
-                .baseUrl(s.baseUrl())
-                .apiKey(s.apiKey())
-                .restClientBuilder(com.example.interview.util.AiRestClients.withTimeouts())
-                .build();
+        // Spring AI 2.0：改用官方 SDK 客户端；超时与「节点层最多重试 1 次」由 AiRestClients 统一设置，
+        // 避免用户填错地址/Key 时被 SDK 默认重试放大成分钟级挂起（原 v1.91.5 缺陷的等价保护）。
         return org.springframework.ai.openai.OpenAiChatModel.builder()
-                .openAiApi(api)
-                // v1.91.5：必须同时注入有界重试。超时只限制「单次等多久」，Spring AI 默认的
-                // 10 次指数退避（封顶 180s）会把「用户填错地址/Key 失效」放大成约 20 分钟挂起，
-                // 而这条链路的 baseUrl 完全由用户运行期填写——与 R10-F01（无超时）同一类缺陷：
-                // 那次修的是「等多久」，这次修的是「试几次」。期间一直占着 AiConcurrencyGuard 许可。
-                .retryTemplate(com.example.interview.util.AiRestClients.nodeRetryTemplate())
-                .defaultOptions(org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .openAiClient(com.example.interview.util.AiRestClients.openAiClient(
+                        com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
+                .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
                         .model(s.model())
+                        // 2.0 的 Builder 在 build() 时会校验 options 中的凭据，缺省直接抛异常
+                        .apiKey(() -> s.apiKey())
                         .temperature(0.7)
                         .build())
                 .build();

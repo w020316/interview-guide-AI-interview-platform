@@ -163,18 +163,13 @@ public class UserAiKeyService {
         try {
             // R10-F01：必须带超时。连通性测试打的是用户填写的任意公网地址，
             // 无超时时「能建连但永不响应」的地址会让该请求永久挂起（并占用请求线程）。
-            var api = org.springframework.ai.openai.api.OpenAiApi.builder()
-                    .baseUrl(s.baseUrl()).apiKey(s.apiKey())
-                    .restClientBuilder(com.example.interview.util.AiRestClients.withTimeouts())
-                    .build();
+            // Spring AI 2.0：超时与「最多重试 1 次」由 AiRestClients 在官方 SDK 的 ClientOptions 上设置，
+            // 避免「测试连接」按钮被默认重试拖成分钟级。
             var model = org.springframework.ai.openai.OpenAiChatModel.builder()
-                    .openAiApi(api)
-                    // v1.91.5：连通性测试打的是用户填写的任意地址，必须同时限制「试几次」——
-                    // 只设超时时，Spring AI 默认 10 次指数退避（封顶 180s）会让「测试连接」
-                    // 这一个按钮挂住约 20 分钟，前端早已超时，用户只看到转圈。
-                    .retryTemplate(com.example.interview.util.AiRestClients.nodeRetryTemplate())
-                    .defaultOptions(org.springframework.ai.openai.OpenAiChatOptions.builder()
-                            .model(s.model()).maxTokens(20).build())
+                    .openAiClient(com.example.interview.util.AiRestClients.openAiClient(
+                            com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
+                    .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
+                            .model(s.model()).maxTokens(20).apiKey(() -> s.apiKey()).build())
                     .build();
             var gen = model.call(new org.springframework.ai.chat.prompt.Prompt("请回复：OK"))
                     .getResult().getOutput();

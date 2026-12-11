@@ -13,8 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -55,31 +55,31 @@ class ResumeExportCheckRateLimitTest {
     @Autowired
     private ResumeController resumeController;
 
-    @MockBean
+    @MockitoBean
     private ResumeAnalysisService resumeAnalysisService;
 
-    @MockBean
+    @MockitoBean
     private ResumeParseService resumeParseService;
 
-    @MockBean
+    @MockitoBean
     private ResumeService resumeService;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.ResumeImageOcrService resumeImageOcrService;
 
-    @MockBean
+    @MockitoBean
     private ResumeExportCheckService resumeExportCheckService;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.service.RemotePdfFetcher remotePdfFetcher;
 
-    @MockBean
+    @MockitoBean
     private com.example.interview.util.SsrfGuard ssrfGuard;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
 
     private Object originalLimiter;

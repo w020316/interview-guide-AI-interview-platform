@@ -14,8 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,8 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link JobAgentController} 岗位收藏端点 MockMvc 测试
  *
  * <p>覆盖 /api/jobs/favorite、/api/jobs/favorite/ids、/api/jobs/favorite/toggle。
- * Controller 直接注入 Repository（列表/详情等既有端点路径），故 @MockBean 三个
- * 统计相关 Repository 满足上下文依赖；收藏行为通过 @MockBean JobFavoriteService 隔离。
+ * Controller 直接注入 Repository（列表/详情等既有端点路径），故 @MockitoBean 三个
+ * 统计相关 Repository 满足上下文依赖；收藏行为通过 @MockitoBean JobFavoriteService 隔离。
  */
 @WebMvcTest(controllers = JobAgentController.class,
         properties = "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration,org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration")
@@ -51,25 +51,25 @@ class JobFavoriteControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private JobAgentService jobAgentService;
 
-    @MockBean
+    @MockitoBean
     private JobFavoriteService jobFavoriteService;
 
-    @MockBean
+    @MockitoBean
     private JobMatchService jobMatchService;
 
-    @MockBean
+    @MockitoBean
     private ResumeRepository resumeRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewSessionRepository sessionRepository;
 
-    @MockBean
+    @MockitoBean
     private InterviewQuestionRepository questionRepository;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
     private static final String USER_ID = "1";

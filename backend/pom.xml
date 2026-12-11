@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.13</version>
+        <version>4.1.3</version>
         <relativePath/>
     </parent>
 
@@ -19,25 +19,15 @@
 
     <properties>
         <java.version>21</java.version>
-        <spring-ai.version>1.1.8</spring-ai.version>
+        <spring-ai.version>2.0.3</spring-ai.version>
         <jjwt.version>0.12.6</jjwt.version>
         <bucket4j.version>8.10.1</bucket4j.version>
-        <springdoc.version>2.6.0</springdoc.version>
-        <!-- ══ 安全补丁批次 1（2026-10-18，见 docs/quality-loop-2026-10-18/04-依赖审计.md）══
-             依据：OSV/GHSA 逐版本比对 182 个构件，28 个命中 107 条漏洞。
-             本批只做**同一大版本线内的补丁升级**，不迁移框架 —— 目的是把
-             「留在 3.3.x 上也能修掉」的那部分先消掉，与「必须升 4.1」的结构性问题分开。
-
-             为什么是覆盖属性而不是升 parent：spring-boot-starter-parent 3.3.13 已把
-             tomcat/postgresql/logback/netty 的版本写死在 spring-boot-dependencies 里，
-             在 <properties> 里声明同名属性即可覆盖，改动面最小。
-
-             ⚠️ 全部为补丁线（10.1.x / 42.7.x / 1.5.x / 4.1.x），务必保持大版本不变，
-             否则会连带改变 Jackson/编译器/API 语义。 -->
-        <tomcat.version>10.1.61</tomcat.version>
-        <postgresql.version>42.7.14</postgresql.version>
-        <logback.version>1.5.38</logback.version>
-        <netty.version>4.1.139.Final</netty.version>
+        <okhttp.version>4.12.0</okhttp.version>
+        <springdoc.version>3.2.1</springdoc.version>
+        <!-- ══ 安全补丁批次 1（2026-10-18）的四组版本覆盖已在 2026-12-11 升级到 Boot 4.1.3 时删除 ══
+             原先覆盖 tomcat/postgresql/logback/netty 是为「留在 3.3.x 上也能修掉」的 CVE 打补丁；
+             Boot 4.1.3 的 BOM 自带更新的版本，继续覆盖反而会压住新版本、制造冲突。
+             历史依据见 docs/quality-loop-2026-10-18/04-依赖审计.md。 -->
         <!-- G8（2026-10-18）：实网探针默认不参与回归。
              背景：全量 1277 用例耗时 5 分 07 秒，其中 7 个 Probe 类合计 194 秒（63%），
              且全部依赖外网 —— 断网/被墙/上游改版都会让 CI 假红，与本次改动无关。
@@ -91,10 +81,12 @@
             <version>1.18.3</version>
         </dependency>
 
-        <!-- OkHttp：支持自定义 Dns，用于把连接固定在已通过 SSRF 校验的 IP 上（版本由 Spring Boot BOM 管理） -->
+        <!-- OkHttp：支持自定义 Dns，用于把连接固定在已通过 SSRF 校验的 IP 上。
+             Boot 4 的 BOM 不再管理 okhttp，改为显式锁版本（API 只用到 OkHttpClient/Dns/Interceptor，4.12 足够稳定）。 -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
+            <version>${okhttp.version}</version>
         </dependency>
 
         <!-- PostgreSQL 驱动 -->
@@ -198,6 +190,22 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- Boot 4 把测试切片独立成模块：@WebMvcTest / @AutoConfigureMockMvc 已从
+             spring-boot-test-autoconfigure 迁到 spring-boot-webmvc-test（包名 org.springframework.boot.webmvc.test.autoconfigure） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 同理：@DataJpaTest 迁到 spring-boot-data-jpa-test
+             （包名 org.springframework.boot.data.jpa.test.autoconfigure） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
@@ -223,7 +231,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.12</version>
+                <version>0.8.16</version>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>

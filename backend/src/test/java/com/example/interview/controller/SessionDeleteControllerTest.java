@@ -10,8 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,10 +48,10 @@ class SessionDeleteControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean private InterviewSessionService sessionService;
-    @MockBean private RateLimitInterceptor rateLimitInterceptor;
+    @MockitoBean private InterviewSessionService sessionService;
+    @MockitoBean private RateLimitInterceptor rateLimitInterceptor;
     /** JwtAuthFilter 在切片内会被装配，它依赖 JwtUtil；缺了上下文起不来 */
-    @MockBean private JwtUtil jwtUtil;
+    @MockitoBean private JwtUtil jwtUtil;
 
     @BeforeEach
     void setUp() throws Exception {
