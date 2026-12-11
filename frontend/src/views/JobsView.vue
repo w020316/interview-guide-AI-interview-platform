@@ -166,6 +166,7 @@
       </div>
       <p v-if="favoriteMode">暂无收藏岗位，在岗位卡片上点击 ♥ 收藏感兴趣的岗位，截止前会在此提醒</p>
       <p v-else>暂无匹配的岗位，试试调整筛选条件或刷新数据</p>
+      <BaseButton v-if="!favoriteMode" variant="ghost" size="sm" style="margin-top: 12px;" @click="resetFilters">清空筛选条件</BaseButton>
     </div>
 
     <!-- 岗位列表 -->
@@ -733,6 +734,15 @@ function showDetail(job: JobPosting) {
 /** C1：列表与 meta 各自的「最后一次请求为准」守卫（快速切筛选时旧响应会覆盖新结果） */
 const jobsGuard = createLatestGuard()
 const metaGuard = createLatestGuard()
+
+function resetFilters() {
+  keyword.value = ''
+  city.value = ''
+  education.value = ''
+  experience.value = ''
+  page.value = 0
+  fetchJobs()
+}
 
 async function fetchJobs() {
   // P2-04：关键词校验必须发生在**发请求之前**——含注入特征的查询串会在到达应用之前
