@@ -67,6 +67,9 @@
                    而且未闭合的代码围栏、半截列表会让版式中途跳变。 -->
               <div v-else-if="streaming && i === messages.length - 1" class="md-body streaming-text">{{ msg.content }}</div>
               <div v-else class="md-body" v-html="renderedContent(msg.content)"></div>
+              <div v-if="msg.role === 'assistant' && !(streaming && i === messages.length - 1) && msg.content" style="margin-top: 6px; display: flex; justify-content: flex-end;">
+                <button type="button" class="msg-copy-btn" style="font-size: 12px; color: var(--c-text-muted); background: transparent; border: none; cursor: pointer; padding: 2px 6px;" @click="copyMsg(msg.content)">复制</button>
+              </div>
             </div>
           </div>
 
@@ -282,6 +285,15 @@ function onEnterKey(e: KeyboardEvent) {
 }
 
 /** 停止本次生成（终止 SSE 流） */
+async function copyMsg(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.error('复制失败，请手动选择文本复制')
+  }
+}
+
 function stopStreaming() {
   abortController?.abort()
   abortController = null
