@@ -163,6 +163,9 @@
             清除（回到平台额度）
           </BaseButton>
         </div>
+        <div v-if="!aiKeyForm.baseUrl || !aiKeyForm.model || (!aiKeyConfigured && !aiKeyForm.apiKey)" style="font-size: 12px; color: var(--c-text-muted); margin-top: 6px;">
+          请填写完整 Base URL、模型名称{{ !aiKeyConfigured ? '和 API Key ' : '' }}后保存
+        </div>
         <div v-if="aiKeyNote" class="data-note" :class="'note-' + aiKeyNoteKind">{{ aiKeyNote }}</div>
         <div class="ai-key-privacy">
           Key 以 AES-256-GCM 加密存储，接口只回显掩码；清除后立刻回到平台内置额度。

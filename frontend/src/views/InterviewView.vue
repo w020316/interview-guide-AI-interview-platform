@@ -212,6 +212,7 @@
 
       <!-- 评估结果卡片 -->
       <div v-if="evalResult" class="eval-card fade-in-up">
+        <p style="font-size: 12px; color: var(--c-text-muted); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
         <div class="eval-head">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M3 3v18h18 M7 14l4-4 4 4 5-5" stroke="var(--brand-primary)" stroke-width="2"
