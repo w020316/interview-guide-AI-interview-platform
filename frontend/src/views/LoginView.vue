@@ -509,7 +509,9 @@ async function handleRegister() {
     return ElMessage.warning('密码至少 6 位')
   if (regPasswordError.value)
     return ElMessage.warning(regPasswordError.value)
-  if (regForm.value.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.value.email))
+  if (!regForm.value.email || !regForm.value.email.trim())
+    return ElMessage.warning('请填写注册邮箱（用于找回密码）')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.value.email))
     return ElMessage.warning('邮箱格式不正确')
   if (loading.value) return // 防双触发：回车与表单 submit 同时触发时兜底
   loading.value = true
