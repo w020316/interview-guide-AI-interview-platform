@@ -29,6 +29,7 @@ const routes = [
   { path: '/favorites', component: () => import('../views/FavoritesView.vue'),  meta: { requiresAuth: true  } },
   { path: '/progress',  component: () => import('../views/ProgressView.vue'),   meta: { requiresAuth: true  } },
   { path: '/profile',   component: () => import('../views/ProfileView.vue'),   meta: { requiresAuth: true  } },
+  { path: '/tasks',     redirect: '/history' },
   { path: '/knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { requiresAuth: true  } },
   { path: '/admin',     component: () => import('../views/AdminView.vue'),    meta: { requiresAuth: true, requiresAdmin: true  } },
   // 404 兜底：未匹配路径显示 404 页
