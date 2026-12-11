@@ -23,7 +23,7 @@
             <span class="hero-em">一个工作台就够了</span>
           </h1>
           <p class="hero-subtitle fade-in-up" style="animation-delay: 160ms">
-            招聘广场聚合 4000+ 岗位，投递看板盯住每一次投递与回复，求职诊断帮你挖出长处——
+            招聘广场聚合 5900+ 精选岗位，投递看板盯住每一次投递与回复，求职诊断帮你挖出长处——
             从找岗位、投递到模拟面试与复盘，求职全流程都在这里完成。
           </p>
           <div class="hero-actions fade-in-up" style="animation-delay: 240ms">
@@ -61,7 +61,7 @@
             </div>
             <div class="stat-divider"></div>
             <div class="stat">
-              <div class="stat-num num-display" v-count-up="1400">4000+</div>
+              <div class="stat-num num-display" v-count-up="5900">5900+</div>
               <div class="stat-label">招聘岗位</div>
             </div>
             <div class="stat-divider"></div>
