@@ -71,6 +71,7 @@ public class AiConfig {
             @Value("${app.ai.read-timeout-seconds:240}") long readTimeoutSeconds,
             @Value("${app.ai.rate-limit.enabled:true}") boolean rateLimitEnabled,
             @Value("${app.ai.rate-limit.max-retries:2}") int rateLimitMaxRetries,
+            @Value("${app.ai.rate-limit.quota-cooldown-seconds:60}") long quotaCooldownSeconds,
             @Value("${spring.ai.openai.base-url:https://apihub.agnes-ai.com}") String springAiBaseUrl,
             @Value("${spring.ai.openai.api-key:sk-placeholder}") String springAiApiKey,
             @Value("${spring.ai.openai.chat.options.model:agnes-3.0-flash}") String springAiModel,
@@ -149,7 +150,8 @@ public class AiConfig {
         // 岗位分类）自动生效。**路由异常一律回落平台模型**，本包装层不能成为 AI 的故障点。
         return new com.example.interview.ai.SelfKeyAwareChatModel(
                 new FallbackChatModel(delegates, names, rateLimitKeys, rateLimiter,
-                        Thread::sleep, Math.max(0, rateLimitMaxRetries)),
+                        Thread::sleep, Math.max(0, rateLimitMaxRetries),
+                        Math.max(0L, quotaCooldownSeconds) * 1000L, System::currentTimeMillis),
                 userAiKeyService);
     }
 

@@ -100,7 +100,7 @@ class AiChainRequestWiringTest {
 
         AiConfig config = new AiConfig();
         ChatModel model = config.fallbackChatModel(
-                props, 1L, 2L, true, 2,
+                props, 1L, 2L, true, 2, 60L,
                 "https://apihub.agnes-ai.com", "sk-placeholder", "agnes-2.5-flash",
                 new com.example.interview.service.UserAiKeyService(
                         org.mockito.Mockito.mock(com.example.interview.repository.UserAiSettingRepository.class),

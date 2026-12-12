@@ -12,6 +12,8 @@ import reactor.core.publisher.Flux;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLongArray;
+import java.util.function.LongSupplier;
 
 /**
  * 多模型降级链 ChatModel
@@ -36,8 +38,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>{@code ACCOUNT_RATE_LIMIT}（1302 / 429）：指数退避（1s / 2s，最多 2 次）+ 抖动后
  *       <b>重试本节点</b>；退避重试耗尽或退避期间本地桶触顶才降级。</li>
  *   <li>{@code PLATFORM_OVERLOAD}（1305）：<b>立即换下一节点</b>（全局过载，重试本节点无意义）。</li>
+ *   <li>{@code QUOTA_EXHAUSTED}（免费档额度耗尽，v1.92.1）：<b>不重试</b>、立即降级，
+ *       并对该节点置一段冷却期，冷却期内整段跳过。</li>
  *   <li>其它（超时 / 5xx / 网络 / 空正文）：换下一节点（保持既有行为）。</li>
  * </ul>
+ *
+ * <h2>v1.92.1（2026-12-12）：区分「瞬时限流」与「额度耗尽」</h2>
+ *
+ * <p>线上日志里 Agnes 反复返回 {@code You've reached the API rate limit for free users}。
+ * 该文案原先被泛化的 {@code rate limit} 关键字判成 {@code ACCOUNT_RATE_LIMIT}，于是对同一个
+ * 已耗尽额度的节点做 2 次退避重试（约 1s + 2s，外加 2 次额外往返）——**每次都是为了一个
+ * 不可能成功的调用白等 5~8 秒**，然后才交给 NVIDIA。
+ *
+ * <p>2026-12-12 用同一厂商做定量探测（37 次调用：极简 / 真实体量 1.9K token / 9.7K token /
+ * 5 并发 ×2 轮）全部 200、且响应头**没有** {@code x-ratelimit-*}，说明限流不在厂商侧，
+ * 而在账号额度侧 —— 这种 429 不会因为等 1~2 秒而恢复，退避重试纯属放大延迟。
+ *
+ * <p>因此把该文案单列为 {@link FailureKind#QUOTA_EXHAUSTED}：不重试，并把该节点冷却
+ * {@code quotaCooldownMillis}（默认 60s，配置项 {@code app.ai.rate-limit.quota-cooldown-seconds}）。
+ * 冷却到期后仍会再试一次——若额度已重置则自动恢复，若仍耗尽则只花一次快速失败的代价。
+ * 智谱 1302 这类「等待即可恢复」的账户级限流保持原有退避语义，不受影响。
  */
 public class FallbackChatModel implements ChatModel {
 
@@ -64,6 +84,18 @@ public class FallbackChatModel implements ChatModel {
     /** 账户级限流（1302/429）时对同一节点的最大重试次数 */
     private final int maxRateLimitRetries;
 
+    /** 额度耗尽（{@link FailureKind#QUOTA_EXHAUSTED}）后该节点的冷却时长；≤0 表示不冷却 */
+    private final long quotaCooldownMillis;
+
+    /** 各节点的冷却截止时间戳（与 {@link #delegates} 平行）；0 表示未冷却 */
+    private final AtomicLongArray cooldownUntil;
+
+    /** 可注入时钟（单测免真实等待） */
+    private final LongSupplier clock;
+
+    /** 额度耗尽的识别特征：厂商免费档文案，出现即视为「等一会儿也不会恢复」 */
+    private static final String QUOTA_EXHAUSTED_MARKER = "rate limit for free users";
+
     /** 退避等待的可注入抽象（默认 {@link Thread#sleep}） */
     @FunctionalInterface
     public interface Sleeper {
@@ -76,6 +108,8 @@ public class FallbackChatModel implements ChatModel {
         ACCOUNT_RATE_LIMIT,
         /** 平台全局过载（智谱 1305）——与本账户无关，重试本节点无意义 */
         PLATFORM_OVERLOAD,
+        /** 免费档额度已耗尽（Agnes「rate limit for free users」）——等待不会恢复，需冷却 */
+        QUOTA_EXHAUSTED,
         /** 其它失败（超时 / 5xx / 网络 / 密钥失效等） */
         OTHER
     }
@@ -100,6 +134,20 @@ public class FallbackChatModel implements ChatModel {
     public FallbackChatModel(List<ChatModel> delegates, List<String> names,
                              List<String> rateLimitKeys, AiRateLimiter rateLimiter,
                              Sleeper sleeper, int maxRateLimitRetries) {
+        this(delegates, names, rateLimitKeys, rateLimiter, sleeper, maxRateLimitRetries, 0L, null);
+    }
+
+    /**
+     * 带限流、退避与「额度耗尽冷却」策略的构造。
+     *
+     * @param quotaCooldownMillis 节点判定额度耗尽后的冷却时长（毫秒，≤0 表示不冷却）；
+     *                            冷却期内该节点被整段跳过，不再付出 429 往返与退避等待
+     * @param clock               冷却计时用的时钟（null 时用 {@link System#currentTimeMillis()}）
+     */
+    public FallbackChatModel(List<ChatModel> delegates, List<String> names,
+                             List<String> rateLimitKeys, AiRateLimiter rateLimiter,
+                             Sleeper sleeper, int maxRateLimitRetries,
+                             long quotaCooldownMillis, LongSupplier clock) {
         if (delegates == null || delegates.isEmpty()) {
             throw new IllegalArgumentException("AI 模型降级链不能为空");
         }
@@ -109,6 +157,25 @@ public class FallbackChatModel implements ChatModel {
         this.rateLimiter = rateLimiter;
         this.sleeper = sleeper == null ? Thread::sleep : sleeper;
         this.maxRateLimitRetries = Math.max(0, maxRateLimitRetries);
+        this.quotaCooldownMillis = Math.max(0L, quotaCooldownMillis);
+        this.clock = clock == null ? System::currentTimeMillis : clock;
+        this.cooldownUntil = new AtomicLongArray(delegates.size());
+    }
+
+    /** 第 {@code i} 个节点是否仍在「额度耗尽」冷却期内 */
+    private boolean inCooldown(int i) {
+        if (quotaCooldownMillis <= 0) {
+            return false;
+        }
+        return cooldownUntil.get(i) > clock.getAsLong();
+    }
+
+    /** 给第 {@code i} 个节点置冷却（冷却时长为 0 时不生效） */
+    private void startCooldown(int i) {
+        if (quotaCooldownMillis <= 0) {
+            return;
+        }
+        cooldownUntil.set(i, clock.getAsLong() + quotaCooldownMillis);
     }
 
     /** 第 {@code i} 个节点的厂商限流 key（越界或未配置返回 null） */
@@ -200,6 +267,14 @@ public class FallbackChatModel implements ChatModel {
             String name = names.get(i);
             String key = rateLimitKey(i);
 
+            // ⓪ 额度耗尽冷却期：该节点上一轮已被判定「免费档额度用完」，
+            //    此时任何调用都只是白付一次往返与退避等待 → 整段跳过。
+            if (inCooldown(i)) {
+                log.warn("AI 模型 {} 处于额度耗尽冷却期，跳过并降级", name);
+                lastDetail = name + " → 额度耗尽冷却中，跳过";
+                continue;
+            }
+
             // ① 本地 RPM 令牌桶（预防性限流）：触顶说明该厂商这一分钟已饱和，
             //    直接降级到下一节点（不同厂商、独立配额），而不是原地阻塞等待——
             //    RPM=15 时补 1 个令牌需 4s，等待收益极低，反而叠加延迟。
@@ -254,8 +329,13 @@ public class FallbackChatModel implements ChatModel {
                         continue;
                     }
 
-                    // ③ 平台全局过载（1305）：立即换下一节点（重试本节点无意义）
-                    if (kind == FailureKind.PLATFORM_OVERLOAD) {
+                    // ③ 额度耗尽：等待不会恢复，立即换下一节点并置冷却
+                    if (kind == FailureKind.QUOTA_EXHAUSTED) {
+                        startCooldown(i);
+                        log.warn("AI 模型 {} 免费档额度已耗尽，不重试，冷却 {}s 后降级：{}",
+                                name, quotaCooldownMillis / 1000, detail);
+                    } else if (kind == FailureKind.PLATFORM_OVERLOAD) {
+                        // 平台全局过载（1305）：立即换下一节点（重试本节点无意义）
                         log.warn("AI 模型 {} 平台服务过载（1305），立即降级：{}", name, detail);
                     } else {
                         log.warn("AI 模型 {} 调用失败，尝试降级：{}", name, detail);
@@ -303,6 +383,8 @@ public class FallbackChatModel implements ChatModel {
      *
      * <ul>
      *   <li>智谱 {@code 1305} = 平台服务过载（全局，与本账户无关）→ {@link FailureKind#PLATFORM_OVERLOAD}</li>
+     *   <li>免费档额度耗尽文案（{@code rate limit for free users}）→
+     *       {@link FailureKind#QUOTA_EXHAUSTED}（等待不会恢复，需冷却节点）</li>
      *   <li>智谱 {@code 1302} = 账户速率限制；HTTP {@code 429} = 免费档 RPM 超限 →
      *       {@link FailureKind#ACCOUNT_RATE_LIMIT}</li>
      *   <li>其余 → {@link FailureKind#OTHER}</li>
@@ -310,21 +392,29 @@ public class FallbackChatModel implements ChatModel {
      *
      * <p>1305 优先于 429：智谱的「访问量过大」可能同时以 429 返回，但语义是全局过载，
      * 必须立即换节点而非退避重试。
+     *
+     * <p>额度耗尽优先于账户限流：该文案本身含 {@code rate limit}，若先按 429 处理就会退避重试
+     * 一个注定失败的节点（每次白等 5~8s），故必须先行判定。
      */
     static FailureKind classifyFailure(Throwable e) {
         Throwable cur = e;
         int depth = 0;
         boolean rateLimit = false;
+        boolean quotaExhausted = false;
         while (cur != null && depth < 8) {
             String msg = cur.getMessage();
             if (msg != null) {
                 if (msg.contains("1305")) {
                     return FailureKind.PLATFORM_OVERLOAD;
                 }
+                String lower = msg.toLowerCase();
+                if (lower.contains(QUOTA_EXHAUSTED_MARKER)) {
+                    quotaExhausted = true;
+                }
                 if (msg.contains("1302")
                         || msg.contains("429")
                         || msg.contains("Too Many Requests")
-                        || msg.toLowerCase().contains("rate limit")) {
+                        || lower.contains("rate limit")) {
                     rateLimit = true;
                 }
             }
@@ -334,6 +424,9 @@ public class FallbackChatModel implements ChatModel {
             }
             cur = cur.getCause();
             depth++;
+        }
+        if (quotaExhausted) {
+            return FailureKind.QUOTA_EXHAUSTED;
         }
         return rateLimit ? FailureKind.ACCOUNT_RATE_LIMIT : FailureKind.OTHER;
     }
@@ -430,6 +523,10 @@ public class FallbackChatModel implements ChatModel {
 
         // 本地 RPM 令牌桶：触顶则流式跳过本节点（预防性限流；流式路径不做退避重试，
         // 避免首字节延迟被放大——退避重试只在同步 call 路径生效）。
+        if (inCooldown(idx)) {
+            log.warn("AI 模型 {} 处于额度耗尽冷却期，流式跳过并降级", names.get(idx));
+            return streamFrom(idx + 1, prompt, tokenSent, lastError);
+        }
         String key = rateLimitKey(idx);
         if (rateLimiter != null && key != null && !rateLimiter.tryAcquire(key)) {
             log.warn("AI 模型 {} 本地 RPM 令牌桶触顶（rpm={}），流式跳过并降级",
@@ -461,6 +558,11 @@ public class FallbackChatModel implements ChatModel {
                     }
                     log.warn("AI 模型 {} 流式调用失败（未发出 token），尝试降级：{}",
                             names.get(idx), describeFailure(e));
+                    if (classifyFailure(e) == FailureKind.QUOTA_EXHAUSTED) {
+                        startCooldown(idx);
+                        log.warn("AI 模型 {} 免费档额度已耗尽，冷却 {}s 内不再尝试",
+                                names.get(idx), quotaCooldownMillis / 1000);
+                    }
                     lastError.set(e);
                     return streamFrom(idx + 1, prompt, tokenSent, lastError);
                 });

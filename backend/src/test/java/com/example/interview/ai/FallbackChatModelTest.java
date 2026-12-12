@@ -343,10 +343,21 @@ class FallbackChatModelTest {
                 .isEqualTo(FallbackChatModel.FailureKind.ACCOUNT_RATE_LIMIT);
         assertThat(FallbackChatModel.classifyFailure(new RuntimeException("HTTP 429 Too Many Requests")))
                 .isEqualTo(FallbackChatModel.FailureKind.ACCOUNT_RATE_LIMIT);
-        assertThat(FallbackChatModel.classifyFailure(new RuntimeException("You've reached the API rate limit for free users")))
-                .isEqualTo(FallbackChatModel.FailureKind.ACCOUNT_RATE_LIMIT);
         assertThat(FallbackChatModel.classifyFailure(new RuntimeException("网关 502")))
                 .isEqualTo(FallbackChatModel.FailureKind.OTHER);
+    }
+
+    @Test
+    @DisplayName("classifyFailure: 免费档额度耗尽单列为 QUOTA_EXHAUSTED，优先于泛化的 rate limit")
+    void classifyFailure_quotaExhausted() {
+        // 该文案本身含 "rate limit"，若按泛化规则会落进 ACCOUNT_RATE_LIMIT 并触发无意义的退避重试
+        assertThat(FallbackChatModel.classifyFailure(new RuntimeException(
+                "You've reached the API rate limit for free users")))
+                .isEqualTo(FallbackChatModel.FailureKind.QUOTA_EXHAUSTED);
+        // 包在多层 cause 里同样要认出来
+        assertThat(FallbackChatModel.classifyFailure(new RuntimeException("wrapped",
+                new IllegalStateException("429 You've reached the API RATE LIMIT FOR FREE USERS"))))
+                .isEqualTo(FallbackChatModel.FailureKind.QUOTA_EXHAUSTED);
     }
 
     @Test
@@ -404,6 +415,100 @@ class FallbackChatModelTest {
         verify(primary, times(1)).call(any(Prompt.class)); // 不重试本节点
         verify(secondary, times(1)).call(any(Prompt.class));
         assertThat(sleeps).as("平台过载不应退避等待").isEmpty();
+    }
+
+    // ══════════ v1.92.1（2026-12-12）：额度耗尽不重试 + 节点冷却 ══════════
+    // 背景：Agnes 免费档额度耗尽返回 "You've reached the API rate limit for free users"，
+    // 旧逻辑把它当普通 429 退避重试 2 次（约 1s+2s + 2 次额外往返），每个请求白付 5~8s。
+    // 现改为不重试、立即降级，并在一段时间内整段跳过该节点。
+
+    /** 可拨动的假时钟（免真实等待） */
+    private static final class FakeClock {
+        private final java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(0L);
+
+        long get() {
+            return now.get();
+        }
+
+        void advance(long millis) {
+            now.addAndGet(millis);
+        }
+    }
+
+    private FallbackChatModel withCooldown(List<ChatModel> delegates, List<String> names,
+                                          List<Long> sleeps, long cooldownMillis, FakeClock clock) {
+        return new FallbackChatModel(delegates, names, null, null, sleeps::add, 2,
+                cooldownMillis, clock::get);
+    }
+
+    @Test
+    @DisplayName("额度耗尽：不重试本节点、立即降级，冷却期内整段跳过，到期后重新尝试")
+    void quotaExhausted_noRetry_thenCooldownSkipAndRecover() {
+        List<Long> sleeps = new java.util.ArrayList<>();
+        FakeClock clock = new FakeClock();
+        when(primary.call(any(Prompt.class)))
+                .thenThrow(new RuntimeException("You've reached the API rate limit for free users"));
+        when(secondary.call(any(Prompt.class))).thenReturn(response("备模型回答"));
+        FallbackChatModel model = withCooldown(List.of(primary, secondary), List.of("Agnes", "备"),
+                sleeps, 60_000L, clock);
+
+        // ① 首次：只调用一次 primary（无退避重试），直接落到 secondary
+        assertThat(model.call(new Prompt("问")).getResult().getOutput().getText()).isEqualTo("备模型回答");
+        verify(primary, times(1)).call(any(Prompt.class));
+        assertThat(sleeps).as("额度耗尽不应退避等待").isEmpty();
+
+        // ② 冷却期内（30s）：完全不碰 primary，直接 secondary
+        clock.advance(30_000L);
+        assertThat(model.call(new Prompt("问")).getResult().getOutput().getText()).isEqualTo("备模型回答");
+        verify(primary, times(1)).call(any(Prompt.class));
+        verify(secondary, times(2)).call(any(Prompt.class));
+
+        // ③ 冷却到期（累计 61s）：重新尝试 primary
+        clock.advance(31_000L);
+        assertThat(model.call(new Prompt("问")).getResult().getOutput().getText()).isEqualTo("备模型回答");
+        verify(primary, times(2)).call(any(Prompt.class));
+    }
+
+    @Test
+    @DisplayName("额度耗尽：冷却关闭（0s）时退化为「不重试但每次都试」，不残留状态")
+    void quotaExhausted_cooldownDisabled_stillNoRetry() {
+        List<Long> sleeps = new java.util.ArrayList<>();
+        FakeClock clock = new FakeClock();
+        when(primary.call(any(Prompt.class)))
+                .thenThrow(new RuntimeException("You've reached the API rate limit for free users"));
+        when(secondary.call(any(Prompt.class))).thenReturn(response("备模型回答"));
+        FallbackChatModel model = withCooldown(List.of(primary, secondary), List.of("Agnes", "备"),
+                sleeps, 0L, clock);
+
+        model.call(new Prompt("问"));
+        model.call(new Prompt("问"));
+
+        verify(primary, times(2)).call(any(Prompt.class));
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    @DisplayName("stream: 额度耗尽同样不重试，且冷却期内流式跳过该节点")
+    void stream_quotaExhausted_coolsDownNode() {
+        FakeClock clock = new FakeClock();
+        when(primary.stream(any(Prompt.class))).thenReturn(Flux.error(
+                new RuntimeException("You've reached the API rate limit for free users")));
+        when(secondary.stream(any(Prompt.class))).thenReturn(Flux.just(response("备流式")));
+        FallbackChatModel model = withCooldown(List.of(primary, secondary), List.of("Agnes", "备"),
+                new java.util.ArrayList<>(), 60_000L, clock);
+
+        List<ChatResponse> first = model.stream(new Prompt("问")).collectList().block(Duration.ofSeconds(5));
+        assertThat(first).hasSize(1);
+        assertThat(first.get(0).getResult().getOutput().getText()).isEqualTo("备流式");
+
+        clock.advance(10_000L);
+        List<ChatResponse> second = model.stream(new Prompt("问")).collectList().block(Duration.ofSeconds(5));
+        assertThat(second).hasSize(1);
+        assertThat(second.get(0).getResult().getOutput().getText()).isEqualTo("备流式");
+
+        // 冷却期内 primary 只被碰过一次（首次失败），第二次整段跳过
+        verify(primary, times(1)).stream(any(Prompt.class));
+        verify(secondary, times(2)).stream(any(Prompt.class));
     }
 
     @Test

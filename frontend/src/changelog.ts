@@ -86,9 +86,30 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.91.4'
+export const CURRENT_VERSION = '1.92.1'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.92.1',
+    date: '2026-12-12',
+    title: '版本 1.92.1 · 免费额度用完时不再白等',
+    items: [
+      { text: 'AI 主通道的免费额度用完后，请求会立刻换到备用通道，不再先多等 5~8 秒才给结果', level: 'user' },
+      { text: '后端：降级链新增 QUOTA_EXHAUSTED 失败语义，识别「免费档额度耗尽」文案后不重试、立即降级', level: 'tech' },
+      { text: '后端：额度耗尽的节点进入冷却期（默认 60 秒，AI_RATE_LIMIT_QUOTA_COOLDOWN_SECONDS 可调），冷却期内整段跳过，到期自动重试', level: 'tech' },
+      { text: '后端：智谱 1302 这类「等待即可恢复」的账户级限流保持原有退避重试语义，行为不变', level: 'tech' },
+    ],
+  },
+  {
+    version: '1.92.0',
+    date: '2026-12-12',
+    title: '版本 1.92.0 · 升级 Spring Boot 4.1 / Spring AI 2.0',
+    items: [
+      { text: 'AI 服务恢复正常：升级依赖后曾出现所有 AI 功能统一报「服务暂时不可用」，已修复', level: 'user' },
+      { text: '后端：修复 Spring AI 2.0 下 ChatClient 传入 DefaultChatOptions 被 OpenAiChatModel 强转导致的全链路 503，降级链改为按节点重建同类型选项', level: 'tech' },
+      { text: '部署：Render 的 Metaspace 上限由 128m 提高到 192m，修复 Boot 4.1 启动后段 OOM 导致健康检查超时', level: 'tech' },
+    ],
+  },
   {
     version: '1.91.4',
     date: '2026-12-11',

@@ -52,6 +52,7 @@ class AiConfigFallbackTest {
                 2L,
                 true,
                 2,
+                60L,
                 springAiBaseUrl,
                 "sk-placeholder",
                 "agnes-2.5-flash",

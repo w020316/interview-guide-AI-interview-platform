@@ -247,6 +247,11 @@ interview-guide/
 ### 4.3 AI 降级链与 Embedding（config/AiConfig）
 
 - **Chat 降级链** `app.ai.chain`：按顺序尝试，`api-key` 为空的节点自动跳过；主节点失败自动降级。每个节点显式 HTTP 超时（连接 10s / 读 240s，可配 `app.ai.connect-timeout-seconds`、`app.ai.read-timeout-seconds`），保证闸门许可必然释放。
+- **失败语义与冷却**（`FallbackChatModel`，v1.92.1）：
+  - `ACCOUNT_RATE_LIMIT`（智谱 1302 / HTTP 429）：退避 1s、2s 后重试本节点，等待可能换来成功；
+  - `PLATFORM_OVERLOAD`（智谱 1305）：立即换下一节点；
+  - `QUOTA_EXHAUSTED`（Agnes `You've reached the API rate limit for free users`）：**不重试**、立即降级，并把该节点冷却 `app.ai.rate-limit.quota-cooldown-seconds`（默认 60s，环境变量 `AI_RATE_LIMIT_QUOTA_COOLDOWN_SECONDS`），冷却期内整段跳过，到期自动再试。
+  - 为什么单列第三种：该文案本身含 `rate limit`，若按普通 429 处理会退避重试一个额度已耗尽的节点，每个请求白付 5~8s 才降级。2026-12-12 同厂商探测 37 次（极简 / 1.9K / 9.7K token 输入 / 5 并发）全部 200 且无 `x-ratelimit-*` 响应头，证明这类 429 出在**账号额度**而非厂商瞬时限流。
 - **Embedding（独立 Bean，显式装配）**：
   - 优先读 `app.ai.embedding.base-url/api-key`（即 `AI_EMBEDDING_*` 环境变量），未配置回退 `spring.ai.openai.*`；
   - base-url **不要带 `/v1`**（OpenAiApi 自动拼接 `/v1/embeddings`，代码已兼容剥离误配）；

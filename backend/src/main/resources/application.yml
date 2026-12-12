@@ -158,6 +158,13 @@ app:
     rate-limit:
       enabled: ${AI_RATE_LIMIT_ENABLED:true}
       max-retries: ${AI_RATE_LIMIT_MAX_RETRIES:2}
+      # 额度耗尽（如 Agnes「You've reached the API rate limit for free users」）后的节点冷却秒数。
+      # 2026-12-12 实测：同一厂商 37 次调用（含 5 并发、9.7K token 输入）全部 200，且响应头
+      # 没有 x-ratelimit-*，说明这类 429 出在**账号额度**而非厂商瞬时限流——等 1~2s 不会恢复。
+      # 旧行为把它当普通 429 退避重试 2 次，每个请求白付 5~8s 才降级到 NVIDIA。
+      # 现改为：命中该文案即不重试、立即降级，并在下面这段时间内整段跳过该节点。
+      # 到期后会再试一次：额度已重置则自动恢复，仍耗尽则只花一次快速失败的代价。
+      quota-cooldown-seconds: ${AI_RATE_LIMIT_QUOTA_COOLDOWN_SECONDS:60}
     # P2-06 后续（2026-09-19）：embedding 提供方可插拔——Agnes 已下线全部 embedding 模型，
     # 配置 AI_EMBEDDING_BASE_URL + AI_EMBEDDING_API_KEY + AI_EMBEDDING_MODEL 即指向第三方
     # （如硅基流动 https://api.siliconflow.cn/v1 + BAAI/bge-m3 + AI_EMBEDDING_DIMENSIONS=1024），
@@ -272,7 +279,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.91.4}
+    version: ${APP_INFO_VERSION:1.92.1}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}
