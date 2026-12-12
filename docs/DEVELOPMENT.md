@@ -419,7 +419,7 @@ npm run build             # 产物验证（需设置 VITE_API_BASE_URL 占位）
 | `APP_ADMIN_USERNAMES` | `小吴同学`（逗号分隔可多个） | 固定 |
 | `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` | 种子管理员（仅首次创建时生效） | secret |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` / `SUPABASE_BUCKET` | `https://<REF>.supabase.co` / service key / `resumes` | secret |
-| `JAVA_OPTS` | `-Xmx220m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:+UseContainerSupport -XX:MaxRAMPercentage=50.0`（Metaspace 不得低于 128m） | 固定 |
+| `JAVA_OPTS` | `-Xmx220m -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=64m -XX:ReservedCodeCacheSize=96m -XX:+UseSerialGC -XX:TieredStopAtLevel=1`（Boot 4.1 + Spring AI 2.0 实测 Metaspace 需 >128m，192m 为下限留 33% 余量；勿再加 `-XX:+UseContainerSupport`，部分 JDK 21 构建不认） | 固定 |
 
 前端托管侧：Cloudflare Pages 构建时注入 `VITE_API_BASE_URL=https://interview-guide-backend.onrender.com`（后端 CORS 已放行该 pages.dev 域名）——前端跨域直连后端，不走同源代理。
 

@@ -217,9 +217,22 @@ services:
         value: "false"
 
       # ══ 8. JVM 参数（适配 Render 免费层 512MB / 极低 CPU 配额）═══════
-      # Metaspace 必须 ≥128m，否则 Spring Boot + AI + Security 栈类加载失败。
+      # ⚠️ 2026-12-12（Boot 4 迁移）：Metaspace 128m 已不够，改为 192m。
+      #   证据：第二次部署失败日志尾部（Render Deploys → 8bbf489）为
+      #     Started InterviewGuideApplication → Application run failed:
+      #     java.lang.OutOfMemoryError: Metaspace → GracefulShutdown → Hikari 关闭，
+      #     顶部提示 Timed out after waiting for internal health check...
+      #   即「应用已跑到连库，但上下文刷新后段类加载撑爆 Metaspace → 进程退出 → 健康检查超时」。
+      #   本地按同一组参数二分复现：128m 必失败，144m/160m/176m 正常
+      #   → 取 192m（相对实测下限留约 33% 余量，覆盖 prod 专属类）。
+      #   同时给 MaxDirectMemorySize（默认等于 -Xmx=220m）和 CodeCache 加上限。
+      #   容器 512MB 分配：堆 220m + Metaspace 实测约 145m + 其余原生约 80m。
       #
-      # 2026-09-22 新增 -XX:TieredStopAtLevel=1：
+      # ⚠️ 本项由 Blueprint 管理：改完**必须点一次 Blueprint「Sync」**才会同步到面板，
+      #   普通 auto-deploy 不会重写环境变量。为防漏点，backend/Dockerfile 的 ENTRYPOINT
+      #   里把这几个内存参数又写了一遍（HotSpot 同名参数后者生效），面板仍是旧值时也能启动。
+      #
+      # -XX:TieredStopAtLevel=1（2026-09-22 新增）：
       #   免费层实例 CPU 被严重限制，冷启动实测 **209~488s（中位约 256s）**，
       #   而热态响应只需 6~8s —— 说明耗时几乎全在「JVM 启动 + Spring 上下文刷新」
       #   这一段纯 CPU 工作上（已确认启动期没有阻塞式外部调用：唯一的
@@ -236,7 +249,7 @@ services:
       # 改完如何验证：等下一次保活工作流被触发（GitHub 限流，约 3~6 小时一次），
       #   用 scripts/coldstart-report.mjs 读它的运行时长，即可看到冷启动的变化趋势。
       - key: JAVA_OPTS
-        value: "-Xmx220m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:+UseContainerSupport -XX:TieredStopAtLevel=1"
+        value: "-Xmx220m -XX:MaxMetaspaceSize=192m -XX:MaxDirectMemorySize=64m -XX:ReservedCodeCacheSize=96m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
 
 # ══════════════════════════════════════════════════════════════════
 # 自托管 Embedding 服务（免费方案，v1.34.1）
