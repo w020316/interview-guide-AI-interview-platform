@@ -309,7 +309,15 @@ onMounted(async () => {
   // 今日待办与首页统计并行拉取（互不阻塞）
   void loadTodo()
   try {
-    const resumes = (await api.get('/api/resume/history')) as unknown as Array<{
+    // 统计区两段数据互不依赖：首页统计（简历历史）与会话数必须并发拉取。
+    // 此前是「先取简历历史 → 解析维度 → 再取会话列表」的串行瀑布，
+    // 后端单请求 1~3s（Render 免费层），串行等于让用户多等一整轮 RTT。
+    const [resumesRaw, sessionsRaw] = await Promise.all([
+      api.get('/api/resume/history'),
+      // 会话数取不到不影响主指标；chip 显示「待开启」也不构成事实错误
+      api.get('/api/session/list').catch(() => [] as unknown[]),
+    ])
+    const resumes = resumesRaw as unknown as Array<{
       overallScore?: number | null
       analysisResult?: string
     }>
@@ -342,13 +350,7 @@ onMounted(async () => {
         // AI JSON 不可解析：维度条按不可用处理，不影响大数字的真实性
       }
     }
-    let sessionCount = 0
-    try {
-      const sessions = (await api.get('/api/session/list')) as unknown as unknown[]
-      sessionCount = Array.isArray(sessions) ? sessions.length : 0
-    } catch {
-      // 会话数取不到不影响主指标；chip 显示「待开启」也不构成事实错误
-    }
+    const sessionCount = Array.isArray(sessionsRaw) ? sessionsRaw.length : 0
     realStats.value = {
       overallScore: Number(latest.overallScore),
       dims,

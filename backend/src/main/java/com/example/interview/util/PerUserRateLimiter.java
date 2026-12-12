@@ -64,6 +64,13 @@ public final class PerUserRateLimiter {
         long now = System.currentTimeMillis();
         if (buckets.size() >= MAX_KEYS) {
             evictStale(now);
+            // B-10（v1.96.0）：evictStale 只能清掉「2 倍窗口内没再出现」的键。
+            // 攻击者（或被 WAF 放行的批量扫描）用大量不同 IP/userId 在窗口内轮换时，
+            // 一个都清不掉，Map 会越过 MAX_KEYS 继续无界增长 —— 512MB 的免费实例上
+            // 百万级键足以 OOM。这里再按最后访问时间淘汰最老的一批，保证内存有界。
+            if (buckets.size() >= MAX_KEYS) {
+                evictOldest(MAX_KEYS / 10);
+            }
         }
         Bucket bucket = buckets.computeIfAbsent(key, k -> new Bucket());
         synchronized (bucket) {
@@ -92,6 +99,29 @@ public final class PerUserRateLimiter {
                 it.remove();
             }
         }
+    }
+
+    /**
+     * 键数达到上限时的兜底淘汰：按 lastAccess 升序移除最老的一批。
+     *
+     * <p>被移除的键会丢失当前窗口的计数（等价于重置配额），这是有意的取舍：
+     * 限流器是防刷的近似手段，内存有界优先于「个别键的计数绝对精确」。
+     */
+    private synchronized void evictOldest(int count) {
+        if (count <= 0 || buckets.isEmpty()) {
+            return;
+        }
+        buckets.entrySet().stream()
+                .sorted(java.util.Comparator.comparingLong(e -> e.getValue().lastAccess))
+                .limit(count)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(buckets::remove);
+    }
+
+    /** 当前键数（诊断/单测用：验证内存有界） */
+    int bucketCount() {
+        return buckets.size();
     }
 
     /** 窗口内当前剩余配额（仅用于日志/展示，非精确） */

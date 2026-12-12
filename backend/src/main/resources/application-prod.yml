@@ -27,19 +27,33 @@ spring:
     url: ${DATABASE_URL}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 2
+      # B-24（v1.96.0 落地）：2 → 5。
+      # 池 2 是早期「免费层连接数紧张」的保守取值，但代价是并发能力只有 2：
+      # 任意两条慢请求同时在跑，第三个请求就要在 connectionTimeout(30s) 里排队。
+      # 配合下面关闭 OSIV 后，连接只在单次 SQL 期间被占用，5 条足够撑住免费层。
+      # Supabase Session pooler 免费额度 ≥15，留出余量给管理/运维连接。
+      maximum-pool-size: ${DB_POOL_MAX:5}
       minimum-idle: 1
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
-      # v1.32.0：连接有效性检测 + 泄漏预警（供运维在日志中发现 SQL 长期占用）
+      # 连接有效性检测 + 泄漏预警（供运维在日志中发现 SQL 长期占用）。
+      # 不再配置 connection-test-query：对 PostgreSQL 属反模式，配了它会让 Hikari
+      # 放弃 JDBC4 isValid() 快速探测、改发一条真实 SQL（每次取连接多一次往返）。
       validation-timeout: 5000
-      connection-test-query: SELECT 1
       leak-detection-threshold: 30000
 
   jpa:
+    # v1.96.0（性能 P0）：关闭 OSIV。
+    # 默认 true 时 Hibernate 把 EntityManager 绑到整个 HTTP 请求上，且连接会一直
+    # 被这个 session 占着 —— 于是「先查库、再调 AI」的接口（出题/评分/简历分析）
+    # 会在 **AI 调用的全部 10~240 秒**里持有一条池连接。池只有 2 条时，两个用户
+    # 同时点「开始面试」，第三个用户的任何请求都要等到 30s 超时。
+    # 本工程实体没有懒加载集合（唯一 @ManyToOne 在 AgentMessageEntity，
+    # 两个查询均为 JOIN FETCH），关闭 OSIV 不会引入 LazyInitializationException。
+    open-in-view: false
     hibernate:
-      # 生产表通过 schema.sql + SchemaInitializer（启动时幂等建表）维护，
+      # 生产表通过 schema.sql + SchemaInitializer 启动时幂等建表维护，
       # 不使用 validate，避免新增实体/表在部署时因尚未手动建表而启动失败。
       ddl-auto: none
 

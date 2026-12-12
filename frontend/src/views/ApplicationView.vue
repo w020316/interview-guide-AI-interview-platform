@@ -619,6 +619,7 @@ import { asArray } from '../utils/safeData'
 import { createLatestGuard } from '../utils/latestRequest'
 // P1-04：applyUrl 来自外部（第三方源 / Excel 导入 / AI），渲染前必须过协议白名单
 import { safeExternalUrl } from '../utils/safeLink'
+import { toCsv } from '../utils/csvExport'
 
 interface Application {
   id: number
@@ -714,16 +715,20 @@ async function load() {
   loading.value = true
   loadError.value = false
   try {
-    const listData = (await api.get('/api/application/list')) as unknown as { items?: Application[] }
+    // 台账与看板互不依赖，必须并发拉取。
+    // 此前是两段串行 await —— 后端单请求 1~3s（Render 免费层），用户要白等一整轮 RTT
+    // 才能同时看到列表与统计；两者任一失败仍走同一个 catch（行为不变）。
+    const [listData, board] = await Promise.all([
+      api.get('/api/application/list') as unknown as Promise<{ items?: Application[] }>,
+      api.get('/api/application/board') as unknown as Promise<{
+        counts?: Record<string, number>
+        funnel?: Record<string, number>
+        byChannel?: ChannelStat[]
+        followUps?: Application[]
+      }>,
+    ])
     if (!loadGuard.isLatest(ticket)) return
     items.value = asArray<Application>(listData?.items)
-    const board = (await api.get('/api/application/board')) as unknown as {
-      counts?: Record<string, number>
-      funnel?: Record<string, number>
-      byChannel?: ChannelStat[]
-      followUps?: Application[]
-    }
-    if (!loadGuard.isLatest(ticket)) return
     counts.value = board?.counts || {}
     funnel.value = board?.funnel || {}
     insights.value = normalizeInsights(board)
@@ -1013,12 +1018,13 @@ function exportCsv() {
     ElMessage.warning('暂无投递记录可导出')
     return
   }
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const header = ['公司', '岗位', '阶段', '投递日期', '地点', '薪资', '备注'].map(esc).join(',')
+  // v1.96.0：统一走 utils/csvExport —— 公司/岗位/备注来自第三方岗位源，
+  // 必须做公式注入防护（`=cmd|...` 这类标题在 Excel 打开时会被当公式执行）。
+  const header = ['公司', '岗位', '阶段', '投递日期', '地点', '薪资', '备注']
   const rows = items.value.map(a =>
-    [a.companyName, a.title, statusLabel(a.status), a.appliedAt, a.location, a.salary, a.note].map(esc).join(',')
+    [a.companyName, a.title, statusLabel(a.status), a.appliedAt, a.location, a.salary, a.note]
   )
-  const csv = '﻿' + [header, ...rows].join('\r\n')
+  const csv = toCsv([header, ...rows])
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')

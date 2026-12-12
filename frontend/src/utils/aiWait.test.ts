@@ -103,4 +103,37 @@ describe('useAiWait', () => {
     wrapper.unmount()
     expect(captured!.aborted).toBe(true)
   })
+
+  /**
+   * v1.96.0：重复触发 run（连点「重新分析」/换参数重试）时，
+   * 旧一轮必须被中止，且它的 finally 不得停掉新一轮的计时器或把 phase 改回 idle。
+   */
+  it('连续两次 run：上一轮被中止，且不会覆盖新一轮的状态', async () => {
+    const wait = useAiWait()
+    let firstSignal: AbortSignal | null = null
+    const first = wait.run((signal) => {
+      firstSignal = signal
+      return new Promise<string>((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          const err = new Error('canceled') as Error & { code?: string }
+          err.code = 'ERR_CANCELED'
+          reject(err)
+        })
+      })
+    })
+    // 第二轮：永不结束，用于观察「旧轮收尾不影响新轮」
+    void wait.run(() => new Promise<string>(() => {}))
+
+    expect(firstSignal!.aborted).toBe(true)
+    expect(await first).toEqual({ ok: false, cancelled: true })
+    await nextTick()
+    expect(wait.phase.value).toBe('running')
+    expect(wait.cancelVisible.value).toBe(false)
+
+    vi.advanceTimersByTime(9_000)
+    await nextTick()
+    // 计时器仍在为新轮推进（旧轮 finally 若误停 timer，这里会停在 0）
+    expect(wait.elapsedMs.value).toBeGreaterThanOrEqual(8_000)
+    expect(wait.cancelVisible.value).toBe(true)
+  })
 })

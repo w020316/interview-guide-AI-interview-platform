@@ -73,8 +73,12 @@ export function useAiWait(options: { cancelAfterMs?: number } = {}): AiWaitHandl
   }
 
   async function run<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<AiWaitResult<T>> {
-    controller = new AbortController()
-    const signal = controller.signal
+    // 上一轮若还在等（重复点击 / 换参数重试），必须先中止：
+    // 否则它的响应回来会写进新一轮的状态，且旧请求会继续占用 AI 额度。
+    controller?.abort()
+    const myController = new AbortController()
+    controller = myController
+    const signal = myController.signal
     phase.value = 'running'
     startedAt = Date.now()
     elapsedMs.value = 0
@@ -91,10 +95,14 @@ export function useAiWait(options: { cancelAfterMs?: number } = {}): AiWaitHandl
       if (isRequestCanceled(error)) return { ok: false, cancelled: true }
       return { ok: false, cancelled: false, error }
     } finally {
-      stopTimer()
-      // 取消时 phase 已被 cancel() 置为 'cancelled'，不要覆盖回 idle
-      if (phase.value === 'running') phase.value = 'idle'
-      controller = null
+      // 只有「当前这一轮」才有权收尾：被新一轮顶掉的旧 run 结束后
+      // 不能停掉新轮的计时器，也不能把新轮的 phase 改回 idle。
+      if (controller === myController) {
+        stopTimer()
+        // 取消时 phase 已被 cancel() 置为 'cancelled'，不要覆盖回 idle
+        if (phase.value === 'running') phase.value = 'idle'
+        controller = null
+      }
     }
   }
 

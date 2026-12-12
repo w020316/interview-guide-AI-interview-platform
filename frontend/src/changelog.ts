@@ -91,9 +91,22 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.95.0'
+export const CURRENT_VERSION = '1.96.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.96.0',
+    date: '2026-12-12',
+    title: '版本 1.96.0 · 速度与稳定性打磨',
+    items: [
+      { text: '招聘广场翻页、切筛选、从详情返回列表时响应明显更快：重复查询在 30 秒内直接复用结果，不再每次都等一次数据库往返', level: 'user' },
+      { text: '首页与投递看板改为并发加载：统计数据与列表同时请求，首屏少等一整轮时间', level: 'user' },
+      { text: '多人同时使用 AI 功能时不再互相排队：长耗时 AI 请求不再占着数据库连接不放，其他人的页面操作不会因此卡住或超时', level: 'tech' },
+      { text: '导出投递记录 CSV 时增加公式注入防护：即使岗位标题/备注以 = + - @ 开头，用 Excel 打开也只会显示为文本，不会被执行', level: 'tech' },
+      { text: '重复点击「重新分析 / 重新生成」会先中止上一次等待，避免同一份内容重复消耗 AI 额度', level: 'user' },
+      { text: '限流器的内存占用加上硬上限：异常流量（大量不同来源同时访问）不会再让服务内存持续增长', level: 'tech' },
+    ],
+  },
   {
     version: '1.95.0',
     date: '2026-12-12',

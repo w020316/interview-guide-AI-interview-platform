@@ -59,6 +59,30 @@ public class JobAgentService {
 
     private static final long META_CACHE_TTL_MS = 5 * 60 * 1000L;
 
+    /**
+     * 岗位列表短 TTL 缓存（v1.96.0）。
+     *
+     * <p><b>为什么需要</b>：一次列表查询是两条 SQL（count + 分页取数），且带
+     * {@code CASE WHEN deadline < today} 排序，无法走索引；线上实测单次 1.0~4.0s
+     * （Render 免费层 CPU + Supabase 跨区 RTT 两项叠加）。而列表数据只在
+     * {@link #doRefresh()} 后才可能变化，30s 内的重复请求（首屏 → 翻页 → 切筛选 →
+     * 返回列表）完全没必要重算。
+     *
+     * <p><b>为什么是 30s 且带容量上限</b>：刷新是低频动作，30s 陈旧度用户无感；
+     * key 含全部筛选参数，任何人都能用不同 keyword 打满缓存，故上限 128 条、
+     * 超限整体清空（比 LRU 简单且不会泄漏内存）。
+     *
+     * <p><b>为什么默认关闭时也不出错</b>：TTL 由 {@code app.jobs.list-cache-ms} 控制，
+     * 单测里直接 new 出来的实例取不到 {@code @Value}，字段保持 0 → 缓存整体旁路，
+     * 与改造前行为完全一致（不污染任何既有断言）。
+     */
+    private final Map<String, CachedList> listCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Value("${app.jobs.list-cache-ms:30000}")
+    private long listCacheTtlMs = 0L;
+
+    private static final int LIST_CACHE_MAX_ENTRIES = 128;
+
     private final java.util.concurrent.atomic.AtomicBoolean refreshRunning =
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
@@ -294,6 +318,8 @@ public class JobAgentService {
                 inserted, updated, expired, duplicatesHidden, deactivated, removed);
         // 数据已变，meta 缓存必须立刻失效（否则最多 5 分钟内筛选面板显示旧计数）
         metaCache.clear();
+        // 列表缓存同理：刷新后仍返回旧列表会让用户以为刷新没生效
+        listCache.clear();
         return new RefreshResult(upserted, inserted, updated,
                 expired == null ? 0 : expired,
                 deactivated == null ? 0 : deactivated,
@@ -488,6 +514,17 @@ public class JobAgentService {
                                          String location, String recruitType, String source,
                                          String degree, String experience, Boolean overseas,
                                          boolean hideExpired, int page, int size) {
+        // 列表缓存（v1.96.0）：key 必须覆盖全部入参，否则不同筛选条件会互相串结果
+        String cacheKey = String.join("|",
+                String.valueOf(page), String.valueOf(size), String.valueOf(hideExpired),
+                String.valueOf(overseas), nz(keyword), nz(industry), nz(jobType), nz(location),
+                nz(recruitType), nz(source), nz(degree), nz(experience));
+        if (listCacheTtlMs > 0) {
+            CachedList hit = listCache.get(cacheKey);
+            if (hit != null && hit.expiresAt() > System.currentTimeMillis()) {
+                return hit.page();
+            }
+        }
         var spec = org.springframework.data.jpa.domain.Specification.where(emptySpec());
         if (!isBlank(keyword)) {
             // 转义 LIKE 通配符（% _ \），避免用户输入破坏精确匹配语义
@@ -569,7 +606,23 @@ public class JobAgentService {
             return cb.conjunction();
         });
         var pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50));
-        return repository.findAll(spec, pageable);
+        Page<JobPostingEntity> result = repository.findAll(spec, pageable);
+        if (listCacheTtlMs > 0) {
+            if (listCache.size() >= LIST_CACHE_MAX_ENTRIES) {
+                listCache.clear();
+            }
+            listCache.put(cacheKey, new CachedList(result, System.currentTimeMillis() + listCacheTtlMs));
+        }
+        return result;
+    }
+
+    /** 缓存 key 的空值归一：null 与空串在筛选语义上完全等价，合并成一个 key 可提高命中率 */
+    private static String nz(String v) {
+        return v == null ? "" : v;
+    }
+
+    /** 列表缓存条目：分页结果 + 过期时间戳（毫秒） */
+    private record CachedList(Page<JobPostingEntity> page, long expiresAt) {
     }
 
     private static org.springframework.data.jpa.domain.Specification<JobPostingEntity> emptySpec() {

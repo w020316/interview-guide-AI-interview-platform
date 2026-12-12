@@ -60,4 +60,21 @@ class PerUserRateLimiterTest {
         assertFalse(limiter.allow("u1", -1));
         assertFalse(limiter.allow(null, 1));
     }
+
+    /**
+     * B-10（v1.96.0）：窗口内大量互不相同的新键（典型场景：批量 IP 扫描）会让
+     * evictStale 一个都清不掉。此时必须按最老访问淘汰，否则 Map 越过上限无界增长，
+     * 免费层 512MB 实例会被 OOM 拖垮。
+     */
+    @Test
+    @DisplayName("键数达到上限后内存有界（不会无界增长）")
+    void allow_keyCountStaysBounded() {
+        PerUserRateLimiter limiter = new PerUserRateLimiter(5, 60_000L);
+        for (int i = 0; i < 12_000; i++) {
+            assertTrue(limiter.allow("ip-" + i), "前 12000 个唯一键都应放行");
+        }
+        // 上限 10000；超过后应淘汰最老的一批而不是继续增长
+        assertTrue(limiter.bucketCount() <= 10_000,
+                "键数必须保持有界，实际=" + limiter.bucketCount());
+    }
 }

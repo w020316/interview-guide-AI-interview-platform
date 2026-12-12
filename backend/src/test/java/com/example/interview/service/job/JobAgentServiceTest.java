@@ -225,6 +225,29 @@ class JobAgentServiceTest {
         verify(root, never()).get("title");
     }
 
+    /**
+     * v1.96.0：列表缓存。同一组筛选参数在 TTL 内只应打一次库；
+     * 分页/筛选任一不同必须各自查库（否则会串结果，这是最坏的一类缺陷）。
+     *
+     * <p>生产环境下 TTL 由 {@code app.jobs.list-cache-ms} 注入；单测里手工构造的实例
+     * 字段为 0（缓存旁路），所以这里显式注入 TTL 来验证缓存本身的行为。
+     */
+    @Test
+    @DisplayName("search: 相同参数命中列表缓存，不同分页不共享")
+    void searchReusesListCacheForIdenticalQuery() {
+        JobAgentService service = newService();
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "listCacheTtlMs", 30_000L);
+        when(repository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 0, 10);
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 0, 10);
+        verify(repository, times(1)).findAll(any(Specification.class), any(Pageable.class));
+
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 1, 10);
+        verify(repository, times(2)).findAll(any(Specification.class), any(Pageable.class));
+    }
+
     // ─────────────────── refresh：真实 H2 仓库 upsert / 分类 / 去重 / 隔离 ───────────────────
 
     @Test
