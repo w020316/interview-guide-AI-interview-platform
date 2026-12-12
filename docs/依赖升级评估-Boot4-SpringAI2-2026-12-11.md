@@ -184,9 +184,35 @@
 | 修复 | 改为 4.x 的真实类名（`DataRedisAutoConfiguration` / `DataRedisRepositoriesAutoConfiguration`） |
 | 防复发 | 新增 `ProdAutoConfigurationExcludeTest`：解析真实 `application-prod.yml`，断言 exclude 中每个类都存在于 classpath，并锁定「Redis 自动装配必须继续被排除」 |
 
+### S8：第二次部署失败 —— Metaspace 128m 撑不住（2026-12-12）
+
+Redis 排除项修好后再推，部署仍 failure。这次**应用代码没问题，是 JVM 内存参数到期了**：
+
+| 项 | 内容 |
+|---|---|
+| 现象 | Render 顶部提示 `Timed out after waiting for internal health check to return a successful response code at: interview-guide-backend.onrender.com:10000/actuator/health`；日志尾部是 `Started InterviewGuideApplication` → `Application run failed: java.lang.OutOfMemoryError: Metaspace` → `GracefulShutdown` → `HikariPool-1 - Shutdown completed` |
+| 根因 | `JAVA_OPTS` 里的 `-XX:MaxMetaspaceSize=128m` 是 Boot 3.3 时代的实测值；Boot 4.1 + Spring AI 2.0 的类元数据多出约 15%，128m 已贴天花板。**应用确实跑到连库那一步**，是上下文刷新后段类加载把 Metaspace 撑爆，进程退出 → 健康检查必然超时 |
+| 为什么本地看不出 | 本地机器内存充足且默认不设 Metaspace 上限，只有显式按 prod 参数启动才会复现 |
+| 修复 | Metaspace 提到 192m（本地二分：128m 必失败，144/160/176m 正常，取 192m 留 33% 余量）；同时给默认等于 `-Xmx` 的 `MaxDirectMemorySize` 和 CodeCache 加上限；移除冗余且部分 JDK 21 构建会直接报 `Unrecognized VM option` 的 `-XX:+UseContainerSupport` |
+| 防复发 | `backend/Dockerfile` 的 ENTRYPOINT 在 `$JAVA_OPTS` 之后再写一遍内存参数（HotSpot 同名参数后者生效）——Blueprint 管理的服务改 `render.yaml` 后需人工点 Sync 才同步到面板，这样即便面板仍是旧值 128m 也不会再失败。本地已用「旧面板值 + 尾部覆盖」场景实测通过 |
+
+### S9：第三次部署成功，但 AI 全链路 503（2026-12-12）
+
+`/api/info` 已变成 `Spring Boot 4.1 + Spring AI 2.0`，但 `POST /api/interview/questions` 稳定 503 且只耗时 2~3 秒：
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 每次请求 4 个节点全部失败，日志：`AI 模型 agnes-primary/agnes-3.0-flash 调用失败，尝试降级：class org.springframework.ai.chat.prompt.DefaultChatOptions cannot be cast to class org.springframework.ai.openai.OpenAiChatOptions` |
+| 根因 | Spring AI 2.0 的 `OpenAiChatModel.createRequest(Prompt, boolean)` 是**无条件强转** `(OpenAiChatOptions) prompt.getOptions()`（已用 `javap -c` 核实字节码），而 2.0 的 `ChatClient` 在没有显式模型选项时塞进 Prompt 的是 `DefaultChatOptions`。1.x 由 `ModelOptionsUtils.copyToTarget` 兜住，2.0 已删掉这条兼容路径（只剩 `mergeOption`） |
+| 为什么测试没拦住 | 全部 AI 单测都用 mock `ChatModel`，请求在进入真实 `OpenAiChatModel` 之前就被拦掉；`ApplicationContextSmokeTest` 只验证上下文能起来。**这一条只有真机调用能暴露** |
+| 修复 | `FallbackChatModel#promptFor(节点, Prompt)`：用节点自己的默认选项 `mutate()` 派生 Builder 重建选项，只搬运通用采样参数（temperature / maxTokens / topP / topK / 惩罚项 / stop），**刻意不透传 model**（否则降级链所有节点会被打到同一个模型名上）；`SelfKeyAwareChatModel` 的自持 Key 路径同步适配 |
+| 验证 | 新增 3 项单测（含「选项类型一致时原样透传」「stream 路径同样适配」）；全量 1757 项回归通过；本地用真实密钥端到端调用出题接口返回 200（Agnes 失败后按预期降级到 NVIDIA） |
+
 ### 下一步
 
-1. 合并 `feat/boot4-springai2` → `main` 与线上灰度部署需你确认后执行（含 Render 启动内存、`/api/info`、AI 主链路三项冒烟）；
+1. ~~合并 `feat/boot4-springai2` → `main` 与线上灰度部署~~：已完成，线上 `a69fa1c` 起为 Boot 4.1；
+2. 三项冒烟已完成：`/api/info` 200（描述为 Spring Boot 4.1 + Spring AI 2.0 / Java 21）、`/api/interview/questions` 200（10s）、`/api/interview/evaluate` 200（5.5s，返回结构化评分）；
+3. 遗留观察项：Agnes 免费档经常 429 限流（日志 `You've reached the API rate limit for free users`），现由 NVIDIA / 智谱节点接管，属既有降级设计；若长期高频可考虑调低 `agnes-primary` 的 RPM 或提高后两位的权重。
 
 ## 十、来源
 
