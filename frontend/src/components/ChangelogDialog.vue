@@ -27,7 +27,7 @@
             <!-- v1.97.0：日期旁补具体发布时间。同一天连发多版时，只写日期无法分辨先后；
                  时间只在有值时渲染（历史条目当时未记录，不编造）。 -->
             <time class="version-date" :datetime="isoOf(latest)">
-              {{ latest.date }}<template v-if="latest.time"> {{ latest.time }}</template>
+              {{ formatEntryDate(latest) }}
             </time>
           </div>
         </div>
@@ -52,7 +52,7 @@
             <div class="history-head">
               <span class="version-badge sm">v{{ entry.version }}</span>
               <time class="version-date" :datetime="isoOf(entry)">
-                {{ entry.date }}<template v-if="entry.time"> {{ entry.time }}</template>
+                {{ formatEntryDate(entry) }}
               </time>
             </div>
             <ul class="history-items">
@@ -82,6 +82,7 @@ import {
   CHANGELOG_AUTO_OPEN_DELAY_MS,
   CURRENT_VERSION,
   decideChangelogAction,
+  formatEntryDate,
   isTechItem,
   itemText,
 } from '../changelog'

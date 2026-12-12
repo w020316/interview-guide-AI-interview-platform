@@ -4,6 +4,7 @@ import {
   CHANGELOG_AUTO_OPEN_DELAY_MS,
   CURRENT_VERSION,
   decideChangelogAction,
+  formatEntryDate,
   isTechItem,
   itemText,
 } from './changelog'
@@ -91,6 +92,11 @@ describe('changelog 内容分级', () => {
 
     it('最新版本必须带具体发布时间（同日多版可区分先后）', () => {
       expect(CHANGELOG[0].time, `最新版本 ${CHANGELOG[0].version} 缺少 time`).toBeTruthy()
+    })
+
+    it('日期与时间的展示文案必须有空格分隔（v1.97.3 线上粘连回归）', () => {
+      expect(formatEntryDate({ date: '2026-12-13', time: '00:45' })).toBe('2026-12-13 00:45')
+      expect(formatEntryDate({ date: '2026-12-12' })).toBe('2026-12-12')
     })
   })
 })

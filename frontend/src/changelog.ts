@@ -27,6 +27,17 @@ export interface ChangelogEntry {
   items: Array<string | { text: string; level?: ChangelogLevel }>
 }
 
+/**
+ * 展示用日期文案：日期与时间之间必须有空格（v1.97.3）。
+ *
+ * <p>此前模板写成 `{{ date }}<template v-if="time"> {{ time }}`，Vue 编译器会裁掉
+ * `<template>` 内的前导空白，线上渲染成 `2026-12-1300:45`。改为纯函数拼接，
+ * 不依赖模板空白处理，并且可以被单测直接锁住。
+ */
+export function formatEntryDate(entry: { date: string; time?: string }): string {
+  return entry.time ? `${entry.date} ${entry.time}` : entry.date
+}
+
 /** 技术类条目特征词：命中即视为「程序员的更新」，对用户隐藏 */
 const TECH_ITEM_PATTERNS: RegExp[] = [
   /^\s*(后端|前端|架构|依赖|构建|工程|运维|测试)\s*[:：]/,
@@ -98,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.97.2'
+export const CURRENT_VERSION = '1.97.3'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.97.3',
+    date: '2026-12-13',
+    time: '01:00',
+    title: '版本 1.97.3 · 版本时间显示修正',
+    items: [
+      { text: '版本更新记录里的日期与时间不再粘在一起（此前会显示成 2026-12-1300:45 这种形式）', level: 'user' },
+      { text: '日期拼接抽成纯函数并补单测，避免模板空白处理导致同类回归', level: 'tech' },
+    ],
+  },
   {
     version: '1.97.2',
     date: '2026-12-13',
