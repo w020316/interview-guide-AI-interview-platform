@@ -98,9 +98,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.97.0'
+export const CURRENT_VERSION = '1.97.1'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.97.1',
+    date: '2026-12-13',
+    time: '00:20',
+    title: '版本 1.97.1 · 深色模式弹窗统一',
+    items: [
+      { text: '深色模式下所有弹窗、抽屉与确认框统一为与页面卡片相同的底色：此前个别情况下会退回白底，文字几乎看不清', level: 'user' },
+      { text: '版本更新记录、导出检查等弹窗的边框与文字层级在深色下更一致', level: 'user' },
+      { text: 'Element Plus 颜色令牌在深色主题下直接映射到项目色板，主题不再依赖单一 class 生效', level: 'tech' },
+    ],
+  },
   {
     version: '1.97.0',
     date: '2026-12-12',
