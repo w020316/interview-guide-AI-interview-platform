@@ -7,6 +7,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -455,5 +456,85 @@ class FallbackChatModelTest {
         assertThat(second.get(0).getResult().getOutput().getText()).isEqualTo("备流式");
         verify(primary, times(1)).stream(any(Prompt.class));
         verify(secondary, times(1)).stream(any(Prompt.class));
+    }
+
+    // ══════════ v1.92.0（2026-12-12 线上事故回归）：Prompt 选项类型适配 ══════════
+    // 背景：Spring AI 2.0 的 OpenAiChatModel.createRequest 无条件强转
+    //   (OpenAiChatOptions) prompt.getOptions()，而 ChatClient 塞进去的是 DefaultChatOptions
+    //   → 所有 ChatClient 链路 ClassCastException，降级链 4 个节点全挂，接口统一 503。
+    //   单测用 mock ChatModel 不经过真实模型，故必须显式锁住「降级链已把选项换成节点自身类型」。
+
+    /** 记录最近一次收到的 Prompt，并按构造时给定的默认选项实现 getDefaultOptions() */
+    private static final class CapturingChatModel implements ChatModel {
+        private final ChatOptions defaultOptions;
+        private Prompt lastPrompt;
+
+        private CapturingChatModel(ChatOptions defaultOptions) {
+            this.defaultOptions = defaultOptions;
+        }
+
+        @Override
+        public ChatResponse call(Prompt prompt) {
+            this.lastPrompt = prompt;
+            return response("ok");
+        }
+
+        @Override
+        public Flux<ChatResponse> stream(Prompt prompt) {
+            this.lastPrompt = prompt;
+            return Flux.just(response("ok"));
+        }
+
+        @Override
+        public ChatOptions getDefaultOptions() {
+            return defaultOptions;
+        }
+    }
+
+    private static OpenAiChatOptions nodeOptions(String model) {
+        return OpenAiChatOptions.builder().model(model).temperature(0.3).apiKey(() -> "sk-node").build();
+    }
+
+    @Test
+    @DisplayName("call: 调用方 DefaultChatOptions 会被换成节点自身类型，且不带上调用方的 model")
+    void call_adaptsRuntimeOptionsToNodeType() {
+        CapturingChatModel node = new CapturingChatModel(nodeOptions("node-model"));
+        FallbackChatModel model = new FallbackChatModel(List.of(node), List.of("节点"));
+
+        model.call(new Prompt("问", ChatOptions.builder().temperature(0.9).maxTokens(64).build()));
+
+        assertThat(node.lastPrompt.getOptions()).isInstanceOf(OpenAiChatOptions.class);
+        OpenAiChatOptions got = (OpenAiChatOptions) node.lastPrompt.getOptions();
+        assertThat(got.getTemperature()).isEqualTo(0.9);
+        assertThat(got.getMaxTokens()).isEqualTo(64);
+        // 节点专属字段必须保留：model 用节点自己的，apiKey 丢了会直接报「缺少凭据」
+        assertThat(got.getModel()).isEqualTo("node-model");
+        assertThat(got.getApiKey()).isEqualTo("sk-node");
+    }
+
+    @Test
+    @DisplayName("call: 选项类型已一致时原样透传，不额外造 Prompt")
+    void call_sameOptionsType_passesThrough() {
+        OpenAiChatOptions opts = nodeOptions("node-model");
+        CapturingChatModel node = new CapturingChatModel(opts);
+        FallbackChatModel model = new FallbackChatModel(List.of(node), List.of("节点"));
+        Prompt prompt = new Prompt("问", opts);
+
+        model.call(prompt);
+
+        assertThat(node.lastPrompt).isSameAs(prompt);
+    }
+
+    @Test
+    @DisplayName("stream: 流式路径同样做选项类型适配")
+    void stream_adaptsRuntimeOptionsToNodeType() {
+        CapturingChatModel node = new CapturingChatModel(nodeOptions("node-model"));
+        FallbackChatModel model = new FallbackChatModel(List.of(node), List.of("节点"));
+
+        model.stream(new Prompt("问", ChatOptions.builder().temperature(0.5).build()))
+                .collectList().block(Duration.ofSeconds(5));
+
+        assertThat(node.lastPrompt.getOptions()).isInstanceOf(OpenAiChatOptions.class);
+        assertThat(((OpenAiChatOptions) node.lastPrompt.getOptions()).getTemperature()).isEqualTo(0.5);
     }
 }

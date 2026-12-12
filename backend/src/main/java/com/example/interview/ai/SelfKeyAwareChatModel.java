@@ -77,7 +77,9 @@ public class SelfKeyAwareChatModel implements ChatModel {
             return platformModel.call(prompt);
         }
         try {
-            return user.call(prompt);
+            // 与平台链同一口径：ChatClient 传下来的是 DefaultChatOptions，
+            // 直接交给 OpenAiChatModel 会 ClassCastException（见 FallbackChatModel#promptFor）
+            return user.call(FallbackChatModel.promptFor(user, prompt));
         } catch (Exception e) {
             // 自持 Key 失败**不回落平台链**（会静默消耗平台额度、掩盖配置问题），
             // 转为可读的业务异常（503）：用户能明确知道是自己的 Key 出了问题
@@ -173,7 +175,7 @@ public class SelfKeyAwareChatModel implements ChatModel {
         if (user == null) {
             return platformModel.stream(prompt);
         }
-        return user.stream(prompt)
+        return user.stream(FallbackChatModel.promptFor(user, prompt))
                 .onErrorMap(e -> userKeyFailure(e));
     }
 

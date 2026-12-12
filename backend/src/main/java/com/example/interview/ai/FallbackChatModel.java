@@ -119,6 +119,79 @@ public class FallbackChatModel implements ChatModel {
         return rateLimitKeys.get(i);
     }
 
+    /**
+     * 把调用方 Prompt 里的「通用选项」改写为目标节点自己类型的选项。
+     *
+     * <h2>为什么必须做这一步（v1.92.0，2026-12-12 线上事故）</h2>
+     *
+     * <p>Spring AI 2.0 的 {@code OpenAiChatModel.createRequest(Prompt, boolean)} 里是
+     * <b>无条件强转</b>：{@code (OpenAiChatOptions) prompt.getOptions()}（已用字节码核实），
+     * 而同版本的 {@code ChatClient} 在没有显式设置模型选项时，塞进 Prompt 的是
+     * {@code DefaultChatOptions}。两者相遇就是
+     * {@code ClassCastException: DefaultChatOptions cannot be cast to OpenAiChatOptions}。
+     *
+     * <p>1.x 时代这个转换由框架内部的 {@code ModelOptionsUtils.copyToTarget} 兜住，
+     * 2.0 已经删掉这条兼容路径（{@code ModelOptionsUtils} 只剩 {@code mergeOption}），
+     * 于是「所有走 ChatClient 的 AI 功能」在升级后**全军覆没**：降级链 4 个节点逐个抛同一个
+     * ClassCastException，最终统一返回 503「AI 服务暂时不可用」。单测全部用 mock ChatModel，
+     * 不经过真实的 OpenAiChatModel，所以全量回归是绿的——这条只有真机调用能暴露。
+     *
+     * <h2>适配规则</h2>
+     *
+     * <ul>
+     *   <li>节点默认选项用 {@code mutate()} 派生同类型的 Builder：OpenAiChatOptions 的
+     *       apiKey / model / extraBody 等节点专属字段天然保留（apiKey 丢了会直接报
+     *       「At least one credential source must be specified」）。</li>
+     *   <li>只从调用方选项里搬运「与厂商无关的通用采样参数」（temperature / maxTokens / topP /
+     *       topK / 惩罚项 / stop）。</li>
+     *   <li><b>刻意不搬运 model</b>：每个节点本来就是不同厂商的不同模型，若把调用方的
+     *       model 透传下去，降级链会全部打到同一个模型名上（这是比崩溃更隐蔽的错误）。</li>
+     * </ul>
+     *
+     * @param delegate 本轮的候选节点
+     * @param prompt   调用方原始 Prompt（可能带 DefaultChatOptions）
+     * @return 选项类型与节点匹配的 Prompt；无法判定时原样返回，绝不因此抛错
+     */
+    static Prompt promptFor(ChatModel delegate, Prompt prompt) {
+        if (prompt == null) {
+            return null;
+        }
+        ChatOptions runtime = prompt.getOptions();
+        ChatOptions nodeDefaults;
+        try {
+            nodeDefaults = delegate.getDefaultOptions();
+        } catch (RuntimeException e) {
+            // 取默认选项属于「优化路径」，失败时退回原始 Prompt，不能成为新的故障点
+            return prompt;
+        }
+        if (runtime == null || nodeDefaults == null || nodeDefaults.getClass().isInstance(runtime)) {
+            return prompt;
+        }
+        ChatOptions.Builder<?> builder = nodeDefaults.mutate();
+        if (runtime.getTemperature() != null) {
+            builder.temperature(runtime.getTemperature());
+        }
+        if (runtime.getMaxTokens() != null) {
+            builder.maxTokens(runtime.getMaxTokens());
+        }
+        if (runtime.getTopP() != null) {
+            builder.topP(runtime.getTopP());
+        }
+        if (runtime.getTopK() != null) {
+            builder.topK(runtime.getTopK());
+        }
+        if (runtime.getFrequencyPenalty() != null) {
+            builder.frequencyPenalty(runtime.getFrequencyPenalty());
+        }
+        if (runtime.getPresencePenalty() != null) {
+            builder.presencePenalty(runtime.getPresencePenalty());
+        }
+        if (runtime.getStopSequences() != null && !runtime.getStopSequences().isEmpty()) {
+            builder.stopSequences(runtime.getStopSequences());
+        }
+        return new Prompt(prompt.getInstructions(), builder.build());
+    }
+
     @Override
     public ChatResponse call(Prompt prompt) {
         Exception last = null;
@@ -140,7 +213,7 @@ public class FallbackChatModel implements ChatModel {
             int attempt = 0;
             while (true) {
                 try {
-                    ChatResponse resp = delegates.get(i).call(prompt);
+                    ChatResponse resp = delegates.get(i).call(promptFor(delegates.get(i), prompt));
                     // P1（2026-09-20 免费模型实测发现）：把「HTTP 200 但正文为空」判定为失败并继续降级。
                     //
                     // 背景：智谱 glm-4.7-flash / glm-4.5-flash 默认开启思考模式，reasoning_content
@@ -366,7 +439,7 @@ public class FallbackChatModel implements ChatModel {
 
         // 过滤空正文 chunk：既避免下游把空白 token 推给用户，也让「全空正文流」自然退化为
         // empty，从而被 switchIfEmpty 捕获并触发降级
-        Flux<ChatResponse> current = Flux.defer(() -> delegates.get(idx).stream(prompt))
+        Flux<ChatResponse> current = Flux.defer(() -> delegates.get(idx).stream(promptFor(delegates.get(idx), prompt)))
                 .filter(FallbackChatModel::hasUsableContent)
                 .doOnNext(resp -> tokenSent.set(true));
 
