@@ -156,6 +156,28 @@ watch(() => props.modelValue, (v) => {
 /** 输入内容恰好就是一个候选项时按「未搜索」处理，方便继续浏览其他分组 */
 const isExactMatch = computed(() => ALL_ITEMS.includes(text.value.trim()))
 
+/**
+ * QA 反馈（2026-12-12）：输入时面板自动展开并浮在「开始分析」上方，
+ * 打字停顿后仍保持展开，遮挡下方按钮。输入停顿 2s 后自动收起——
+ * 面板只是「少打字」的辅助，用户明显停止输入时就该让出视野；
+ * 键盘上下浏览会不断重置计时器，不影响主动挑选。
+ */
+let typeIdleTimer: number | null = null
+function scheduleIdleClose() {
+  if (typeIdleTimer !== null) window.clearTimeout(typeIdleTimer)
+  typeIdleTimer = window.setTimeout(() => {
+    typeIdleTimer = null
+    if (open.value) open.value = false
+  }, 2000)
+}
+function cancelIdleClose() {
+  if (typeIdleTimer !== null) {
+    window.clearTimeout(typeIdleTimer)
+    typeIdleTimer = null
+  }
+}
+onBeforeUnmount(cancelIdleClose)
+
 const groups = computed(() => {
   const q = isExactMatch.value ? '' : text.value.trim().toLowerCase()
   if (!q) return JOB_GROUPS
@@ -179,6 +201,7 @@ function onType() {
   emit('update:modelValue', text.value)
   open.value = true
   activeIndex.value = -1
+  scheduleIdleClose()
 }
 
 /**
@@ -200,12 +223,14 @@ function pick(item: string) {
   emitValue(item)
   open.value = false
   activeIndex.value = -1
+  cancelIdleClose()
   focusInput()
 }
 
 function clear() {
   emitValue('')
   activeIndex.value = -1
+  cancelIdleClose()
   focusInput()
   open.value = true
 }
@@ -215,6 +240,7 @@ function toggle() {
   if (open.value) {
     activeIndex.value = -1
   } else {
+    cancelIdleClose()
     inputRef.value?.blur()
   }
 }
@@ -231,6 +257,7 @@ function onKeydown(e: KeyboardEvent) {
     const len = flat.value.length
     activeIndex.value = (activeIndex.value + step + len) % len
     scrollActiveIntoView()
+    scheduleIdleClose()
     return
   }
   if (e.key === 'Enter') {
@@ -240,11 +267,13 @@ function onKeydown(e: KeyboardEvent) {
     } else if (open.value) {
       open.value = false
     }
+    cancelIdleClose()
     return
   }
   if (e.key === 'Escape' && open.value) {
     e.preventDefault()
     open.value = false
+    cancelIdleClose()
   }
 }
 
@@ -501,6 +530,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDo
 .tjp-drop-enter-active,
 .tjp-drop-leave-active {
   transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+/* QA 反馈（2026-12-12）：收起动画的 0.14s 内面板仍会拦截下方的点击
+   （点「开始分析」被面板吃掉），leave 期间禁用指针事件让点击穿透 */
+.tjp-drop-leave-active {
+  pointer-events: none;
 }
 
 .tjp-drop-enter-from,

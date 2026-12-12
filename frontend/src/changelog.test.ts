@@ -102,6 +102,16 @@ describe('版本更新自动弹出决策 decideChangelogAction', () => {
     expect(d.unread).toBe(true)
   })
 
+  it('本会话已弹过（即使 localStorage 还是旧版本）：不再自动弹出，但保留未读标记（QA 反馈：同会话重复弹窗）', () => {
+    const d = decideChangelogAction('0.0.1', true)
+    expect(d.open).toBe(false)
+    expect(d.unread).toBe(true)
+  })
+
+  it('已看过当前版本 + 会话弹过：完全无动作', () => {
+    expect(decideChangelogAction(CURRENT_VERSION, true)).toEqual({ open: false, unread: false })
+  })
+
   it('自动弹窗存在延迟，给首屏渲染留出时间', () => {
     expect(CHANGELOG_AUTO_OPEN_DELAY_MS).toBeGreaterThanOrEqual(1000)
   })

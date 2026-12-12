@@ -622,7 +622,8 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
   },
   feedback: {
     title: '意见反馈',
-    html: `<p>欢迎将使用中遇到的问题、功能建议或异常截图发送至 1181264839@qq.com，我们会持续跟进并优化体验。</p>`,
+    html: `<p>把使用中遇到的问题、功能建议或异常截图发送至 <b>1181264839@qq.com</b>，我们会持续跟进并优化体验。</p>
+      <p style="font-size:13px;color:var(--c-text-secondary)">建议附上：所在页面、操作步骤、异常截图或提示文案——信息越全，处理越快。邮件回复即为处理进度回执。</p>`,
   },
   about: {
     title: '关于我们',
@@ -1733,20 +1734,20 @@ function logout() {
   margin: 6px 0;
   font-size: 13px;
   line-height: 1.8;
-  color: var(--c-text-secondary, #555);
+  color: var(--c-text-secondary);
 }
 
 .legal-dialog .el-message-box__message p.legal-meta {
   font-size: 12px;
-  color: var(--c-text-tertiary, #888);
+  color: var(--c-text-tertiary);
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--c-border, #e5e7eb);
+  border-bottom: 1px solid var(--c-border);
 }
 
 .legal-dialog .el-message-box__message h4 {
   margin: 14px 0 4px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-text, #1f2937);
+  color: var(--c-text);
 }
 </style>

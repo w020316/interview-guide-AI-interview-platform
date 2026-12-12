@@ -137,6 +137,13 @@ public final class AiRestClients {
                 Duration.ofSeconds(readTimeoutSeconds()));
     }
 
+    /** 用默认超时构造 OpenAI 异步客户端（stream() 路径专用，见类注释「async client 缺陷」）。 */
+    public static com.openai.client.OpenAIClientAsync openAiClientAsync(String baseUrl, String apiKey) {
+        return openAiClientAsync(baseUrl, apiKey,
+                Duration.ofSeconds(connectTimeoutSeconds()),
+                Duration.ofSeconds(readTimeoutSeconds()));
+    }
+
     /**
      * 构造 OpenAI 客户端（官方 SDK，OkHttp 传输，带超时与有界重试）。
      *
@@ -147,6 +154,33 @@ public final class AiRestClients {
      */
     public static OpenAIClient openAiClient(String baseUrl, String apiKey,
                                            Duration connectTimeout, Duration readTimeout) {
+        return new OpenAIClientImpl(clientOptions(baseUrl, apiKey, connectTimeout, readTimeout));
+    }
+
+    /**
+     * 构造 OpenAI 异步客户端（官方 SDK）。
+     *
+     * <p><b>为什么必须存在（P0，2026-12-12）</b>：Spring AI 2.0 的 {@code OpenAiChatModel}
+     * 的 {@code stream()} 走的是 {@code openAiClientAsync}——若 builder 只注入 blocking
+     * client，Spring AI 会从 options **自建默认 async client**，而 options 里没有 baseUrl，
+     * 默认回落 {@code https://api.openai.com/v1}：所有流式请求（面试「AI 实时提示」）
+     * 实际打到了 OpenAI 官方端点，第三方 key 全部 401，表现为 stream 持续失败而 call 正常。
+     * 因此凡 {@code .openAiClient(...)} 必须配对 {@code .openAiClientAsync(...)}。
+     *
+     * @param baseUrl        必须自带版本段（见类注释）
+     * @param apiKey         为空时用占位符，只保证应用能启动（调用时由上游返回 401）
+     * @param connectTimeout 连接超时
+     * @param readTimeout    读超时
+     */
+    public static com.openai.client.OpenAIClientAsync openAiClientAsync(String baseUrl, String apiKey,
+                                                                        Duration connectTimeout, Duration readTimeout) {
+        return new com.openai.client.OpenAIClientAsyncImpl(
+                clientOptions(baseUrl, apiKey, connectTimeout, readTimeout));
+    }
+
+    /** 统一构建 ClientOptions（同步/异步客户端共用同一套超时、重试与诊断拦截器）。 */
+    private static ClientOptions clientOptions(String baseUrl, String apiKey,
+                                               Duration connectTimeout, Duration readTimeout) {
         String useApiKey = (apiKey == null || apiKey.isBlank()) ? "sk-placeholder" : apiKey.trim();
         SpringAiOpenAiHttpClient httpClient = SpringAiOpenAiHttpClient.builder()
                 .timeout(readTimeout)
@@ -161,6 +195,6 @@ public final class AiRestClients {
                 .maxRetries(Math.max(0, nodeMaxAttempts() - 1))
                 .timeout(Timeout.builder().connect(connectTimeout).read(readTimeout).build())
                 .build();
-        return new OpenAIClientImpl(options);
+        return options;
     }
 }

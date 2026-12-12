@@ -133,9 +133,9 @@
           placeholder="粘贴简历核心内容（技能/项目/技术栈），自动为你推荐最吻合的岗位"></textarea>
         <!-- P1-8：没有简历内容时必须告诉用户下一步，而不是静默无反应 -->
         <p v-if="!matchResume.trim()" class="field-hint">
-          还没有可用简历？先到
+          在上方粘贴简历核心内容即可开始匹配；也可以先到
           <button type="button" class="link-btn" @click="router.push('/resume')">「简历分析」</button>
-          上传或粘贴一份，回到这里即可自动带入。
+          完成一次分析（上传文件或粘贴文本均可），回到这里会自动带入最近一份简历。
         </p>
         <div class="match-actions">
           <BaseButton variant="gradient" :loading="matching" :disabled="matching || !matchResume.trim()" @click="runMatch">
@@ -316,8 +316,9 @@
             target="_blank"
             rel="noopener noreferrer"
             class="apply-btn"
+            :title="trustOf(job).kind === 'community' ? '该岗位来自社区发帖，链接指向原帖' : ''"
           >
-            立即申请
+            {{ trustOf(job).actionLabel }}
           </a>
         </div>
       </article>
@@ -459,7 +460,7 @@
             rel="noopener noreferrer"
             class="apply-btn primary"
           >
-            前往官方申请入口 →
+            {{ trustOf(detail).actionLabel === '查看原帖' ? '前往原帖查看投递方式 →' : '前往官方申请入口 →' }}
           </a>
           <button
             class="apply-btn"

@@ -144,10 +144,17 @@
                为什么必须无条件：无发信能力时，这是受害者在「旧密码登不进去」这个必经位置
                唯一能看到的东西。上面的 resetNotice 只出现在**执行重置的那个浏览器**里，
                对受害者是不可见的 —— 它解决的是「我刚做的事成功了」，不是「别人改了我的密码」。
-               ⚠️ 不要改成「该账号密码已于 X 时间修改」这类条件文案：那是干净的用户名存在性探针。 -->
-          <p class="auth-security-hint">
-            若你近期没有修改过密码，账号可能已被他人重置，请立即联系管理员（1181264839@qq.com）。
-          </p>
+               ⚠️ 不要改成「该账号密码已于 X 时间修改」这类条件文案：那是干净的用户名存在性探针。
+               QA 反馈（2026-12-12）：完整文案直接放在密码框下方对新用户过于突兀——
+               改为折叠式：中性摘要常驻（受害者一眼能认出入口），细节展开才显示。 -->
+          <details class="auth-security-hint">
+            <summary>登录遇到问题？（密码突然不对 / 疑似账号异常）</summary>
+            <p>
+              若你近期没有修改过密码但旧密码登不进去，账号可能已被他人重置，
+              请立即联系管理员：<a href="mailto:1181264839@qq.com">1181264839@qq.com</a>。
+              连续输错密码会临时锁定，稍等片刻再试。
+            </p>
+          </details>
           <!-- v1.39.0：此处原有一个「还没账号？立即注册」链接，
                与卡片底部 auth-foot 的入口、以及顶部导航的「免费注册」构成
                同一意图的三处入口（taste-skill 的 DUPLICATE CTA INTENT 反模式）。
@@ -319,6 +326,23 @@ import { validatePassword } from '../utils/passwordPolicy'
 const router = useRouter()
 const route = useRoute()
 const activeTab = ref<'login' | 'register'>(route.path === '/register' ? 'register' : 'login')
+
+// QA 反馈（2026-12-12）：注册复用 /login 路由导致浏览器标题恒为「登录」、注册页无法直达分享。
+// tab ↔ 路由双向同步：点「注册」tab 时 URL 变为 /register（标题随之变为「注册」），
+// 浏览器前进/后退也同步 tab 状态，/register 可直接分享给新用户。
+watch(activeTab, (tab) => {
+  const target = tab === 'register' ? '/register' : '/login'
+  if (route.path !== target && route.path !== '/forgot-password') {
+    router.replace(target)
+  }
+})
+watch(() => route.path, (path) => {
+  if (path === '/register') {
+    activeTab.value = 'register'
+  } else if (path === '/login') {
+    activeTab.value = 'login'
+  }
+})
 
 /** 当前是否在独立的「找回密码」页（/forgot-password） */
 const isForgotPage = computed(() => route.path === '/forgot-password')
@@ -879,6 +903,29 @@ async function handleRegister() {
   font-size: 12px;
   line-height: 1.6;
   color: var(--c-text-tertiary);
+}
+
+/* 折叠式安全提示：summary 中性常驻，细节展开才显示（QA 反馈：完整文案对新用户突兀） */
+.auth-security-hint summary {
+  cursor: pointer;
+  user-select: none;
+  color: var(--c-text-tertiary);
+  transition: color var(--transition-fast);
+}
+
+.auth-security-hint summary:hover {
+  color: var(--c-text-secondary);
+}
+
+.auth-security-hint p {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--c-bg-alt);
+}
+
+.auth-security-hint a {
+  color: var(--brand-primary);
 }
 
 .auth-form {

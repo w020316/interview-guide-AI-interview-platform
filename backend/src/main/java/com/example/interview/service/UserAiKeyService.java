@@ -168,6 +168,10 @@ public class UserAiKeyService {
             var model = org.springframework.ai.openai.OpenAiChatModel.builder()
                     .openAiClient(com.example.interview.util.AiRestClients.openAiClient(
                             com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
+                    // P0（2026-12-12）：配对注入 async client——当前仅用 call()，但保持
+                    // 「凡 openAiClient 必配对 openAiClientAsync」的规则，防止未来改动踩坑
+                    .openAiClientAsync(com.example.interview.util.AiRestClients.openAiClientAsync(
+                            com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
                     .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
                             .model(s.model()).maxTokens(20).apiKey(() -> s.apiKey()).build())
                     .build();

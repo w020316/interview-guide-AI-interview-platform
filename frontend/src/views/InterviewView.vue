@@ -1182,7 +1182,11 @@ async function streamHint() {
     const handleEvents = async (events: { event: string; data: string }[]) => {
       for (const evt of events) {
         if (evt.event === 'error') {
-          ElMessage.error(evt.data || 'AI 服务异常，请重试')
+          // QA 反馈（2026-12-12）：失败只有一句「AI 服务异常」缺少重试引导。
+          // 补充：可重试 + 不影响已作答的评分与追问（降低焦虑、给出下一步）
+          ElMessage.error(evt.data && evt.data !== 'AI 服务异常，请重试'
+            ? evt.data
+            : 'AI 提示暂时不可用，请点击「获取提示」重试；不影响你已作答的评分与追问')
           await reader?.cancel()
           return 'stop'
         }

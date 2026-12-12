@@ -170,6 +170,19 @@ describe('jobTrust —— 汇总标注', () => {
     expect(t.kind).toBe('unknown')
     expect(t.needsVerify).toBe(false)
   })
+
+  it('社区发帖 + 有链接：按钮文案是「查看原帖」（QA 反馈：社区链接指向帖子而非投递入口）', () => {
+    const t = jobTrust('V2EX 酷工作', 'https://v2ex.com/t/123')
+    expect(t.actionLabel).toBe('查看原帖')
+  })
+
+  it('官方来源 + 有链接：按钮文案是「立即申请」', () => {
+    expect(jobTrust('RemoteOK 全球远程', 'https://remoteok.com/x').actionLabel).toBe('立即申请')
+  })
+
+  it('平台精选 + 有链接：按钮文案是「立即申请」', () => {
+    expect(jobTrust('内置精选', 'https://example.com/job').actionLabel).toBe('立即申请')
+  })
 })
 
 describe('jobFreshness —— 新鲜度（如实转述，不评分）', () => {

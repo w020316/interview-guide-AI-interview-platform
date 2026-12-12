@@ -279,6 +279,8 @@
           <div class="story-item"><span class="s-tag">任务</span>{{ s.task || '待补充' }}</div>
           <div class="story-item"><span class="s-tag">行动</span>{{ s.action || '待补充' }}</div>
           <div class="story-item"><span class="s-tag">结果</span>{{ s.result || '待补充' }}</div>
+          <!-- QA 反馈（2026-12-12）：候选里有证据字段但卡片没展示，核对链路断了一环 -->
+          <div v-if="s.evidence" class="story-item"><span class="s-tag">证据</span>{{ s.evidence }}</div>
         </div>
         <div v-if="s.capabilityTags" class="tags">
           <BaseTag v-for="t in s.capabilityTags.split(',').filter(Boolean)" :key="t" variant="info" size="sm">{{ t.trim() }}</BaseTag>
@@ -567,7 +569,7 @@ async function doExtractStories() {
 async function saveStory(c: StoryCandidate) {
   if (!c.title?.trim()) return ElMessage.warning('该候选缺少标题，无法保存')
   try {
-    await api.post('/api/story-bank', {
+    const saved = await api.post('/api/story-bank', {
       title: c.title.trim(),
       situation: c.situation || null,
       task: c.task || null,
@@ -576,10 +578,18 @@ async function saveStory(c: StoryCandidate) {
       evidence: c.evidence || null,
       capabilityTags: (c.capabilities || []).join(',') || null,
       targetTrack: storyTrack.value.trim() || null,
-    })
+    }) as unknown as StoryItem
     ElMessage.success('已存入故事库')
     candidates.value = candidates.value.filter(x => x !== c)
-    loadStories()
+    // QA 反馈（2026-12-12）：保存成功后列表立即反映新故事——用后端返回的实体做乐观更新，
+    // 不再依赖第二次 GET 往返；同时后台再同步一次，保证排序/计数与库完全一致
+    if (saved && saved.id) {
+      if (!stories.value.some(s => s.id === saved.id)) {
+        stories.value = [saved, ...stories.value]
+      }
+      storiesError.value = false
+    }
+    await loadStories()
   } catch (e: unknown) {
     ElMessage.error(getErrMessage(e, '保存失败，请稍后重试'))
   }

@@ -148,6 +148,10 @@ public class SelfKeyAwareChatModel implements ChatModel {
         return org.springframework.ai.openai.OpenAiChatModel.builder()
                 .openAiClient(com.example.interview.util.AiRestClients.openAiClient(
                         com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
+                // P0（2026-12-12）：stream() 必须配对注入 async client，否则 Spring AI 从 options
+                // 自建默认 async client 回落 api.openai.com，自持 Key 用户的流式请求全部打到 OpenAI 官方
+                .openAiClientAsync(com.example.interview.util.AiRestClients.openAiClientAsync(
+                        com.example.interview.util.AiRestClients.versionedBaseUrl(s.baseUrl()), s.apiKey()))
                 .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
                         .model(s.model())
                         // 2.0 的 Builder 在 build() 时会校验 options 中的凭据，缺省直接抛异常

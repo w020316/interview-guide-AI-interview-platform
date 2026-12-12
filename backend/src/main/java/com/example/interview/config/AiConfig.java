@@ -115,6 +115,11 @@ public class AiConfig {
             OpenAiChatModel model = OpenAiChatModel.builder()
                     .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(p.getBaseUrl()), p.getApiKey(),
                             Duration.ofSeconds(connectTimeoutSeconds), Duration.ofSeconds(readTimeoutSeconds)))
+                    // P0（2026-12-12）：stream() 走 openAiClientAsync——不注入时 Spring AI 从 options
+                    // 自建默认 async client（options 无 baseUrl，回落 api.openai.com），导致
+                    // 「AI 实时提示」所有流式请求打到 OpenAI 官方端点而持续失败。必须配对注入。
+                    .openAiClientAsync(AiRestClients.openAiClientAsync(versionedBaseUrl(p.getBaseUrl()), p.getApiKey(),
+                            Duration.ofSeconds(connectTimeoutSeconds), Duration.ofSeconds(readTimeoutSeconds)))
                     .options(nodeOptions.build())
                     .build();
             delegates.add(model);
@@ -170,6 +175,8 @@ public class AiConfig {
         // Spring AI 2.0：构造方式与降级链节点一致，超时/重试由 AiRestClients 统一设置
         return OpenAiChatModel.builder()
                 .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(useBaseUrl), useApiKey))
+                // P0（2026-12-12）：stream() 必须配对注入 async client，否则回落 api.openai.com
+                .openAiClientAsync(AiRestClients.openAiClientAsync(versionedBaseUrl(useBaseUrl), useApiKey))
                 .options(OpenAiChatOptions.builder().model(useModel).temperature(0.7)
                         .apiKey(() -> useApiKey).build())
                 .build();

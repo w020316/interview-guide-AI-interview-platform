@@ -183,6 +183,12 @@ export interface JobTrust {
   /** 可申请性说明 */
   applyHint: string
   /**
+   * 申请按钮文案（QA 反馈 2026-12-12）：社区发帖（V2EX / HN）的链接指向原帖
+   * 而非投递入口，按钮统一叫「立即申请」会误导用户以为点了就能投。
+   * 按来源事实区分：community → 「查看原帖」，其余 → 「立即申请」。
+   */
+  actionLabel: string
+  /**
    * 是否需要提醒用户「去原始链接核实」。
    *
    * <p>仅当**两个条件同时成立**：来源是社区发帖（详情由发帖人自述）
@@ -212,6 +218,7 @@ export function jobTrust(
     hasApplyUrl: apply.hasApplyUrl,
     applyLabel: apply.label,
     applyHint: apply.hint,
+    actionLabel: kind === 'community' ? '查看原帖' : '立即申请',
     needsVerify: kind === 'community' && !apply.hasApplyUrl,
   }
 }

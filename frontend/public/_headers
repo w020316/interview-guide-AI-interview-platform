@@ -34,6 +34,16 @@
 /*.html
   Cache-Control: no-cache
 
+# 根路径（QA 反馈 2026-12-12：首页被 Cloudflare 边缘缓存了旧版 index，
+# 新用户拿到新旧混合资源）。注意 _headers 对 SPA 回退改写的路径不生效
+# （见文件头约束③），此处对「真实请求路径」生效；SW 侧已同步把导航请求
+# 改为 NetworkFirst（vite.config.ts），双保险。
+/
+  Cache-Control: no-cache, no-store
+
+/index.html
+  Cache-Control: no-cache, no-store
+
 # API 响应不缓存（避免敏感数据被浏览器/代理缓存）
 /api/*
   Cache-Control: no-store

@@ -301,7 +301,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
@@ -345,8 +345,35 @@ const {
 
 // ── 公共状态 ──
 const tab = ref<'analyze' | 'gap' | 'letter'>('analyze')
-const jdText = ref('')
-const resumeText = ref('')
+
+/**
+ * QA 反馈（2026-12-12）：三个 tab 本就共享同一份 jdText/resumeText（同一 ref），
+ * 但页面刷新/浏览器直达会让输入丢失，表现为「切 tab 后清空、重复粘贴 3 次」。
+ * 把 JD 与简历输入持久化到 sessionStorage（会话级）：刷新、误关标签页后重进都还在。
+ */
+const JD_DRAFT_KEY = 'offergo_jd_draft'
+const RESUME_DRAFT_KEY = 'offergo_resume_draft'
+
+function restoreDraft(key: string): string {
+  try {
+    return sessionStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function persistDraft(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    // 存储不可用（隐私模式）：仅当前会话内存生效
+  }
+}
+
+const jdText = ref(restoreDraft(JD_DRAFT_KEY))
+const resumeText = ref(restoreDraft(RESUME_DRAFT_KEY))
+watch(jdText, (v) => persistDraft(JD_DRAFT_KEY, v))
+watch(resumeText, (v) => persistDraft(RESUME_DRAFT_KEY, v))
 
 /**
  * 输入长度上限（P2-06）：与后端 `JobAnalysisService.MAX_TEXT_LEN` 同口径。

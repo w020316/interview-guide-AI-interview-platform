@@ -776,6 +776,16 @@ function handleResult(data: unknown) {
   }
   // 兼容旧格式：纯字符串
   result.value = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
+  // QA 反馈（2026-12-12）：粘贴文本分析成功后，招聘广场「简历匹配推荐」应能自动带入
+  // 这份简历（后端 /analyze 本就会入库，但匹配面板的自动带入依赖 history 查询链路；
+  // 这里同步写入预填缓存，双保险保证「粘贴成功 → 可作为匹配来源」）
+  if (resumeText.value.trim()) {
+    try {
+      sessionStorage.setItem(PREFILL_RESUME_KEY, resumeText.value.slice(0, 4000))
+    } catch {
+      /* 存储不可用：仍可走 history 自动带入 */
+    }
+  }
   return true
 }
 
@@ -1710,8 +1720,8 @@ function formatDate() {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: var(--c-danger-light, rgba(220, 38, 38, 0.08));
-  color: var(--c-danger, #dc2626);
+  background: var(--c-danger-light);
+  color: var(--c-danger);
   font-size: 13px;
   line-height: 1.6;
 }

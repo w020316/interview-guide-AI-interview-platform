@@ -70,7 +70,7 @@ export interface ChangelogDecision {
   unread: boolean
 }
 
-export function decideChangelogAction(seen: string | null): ChangelogDecision {
+export function decideChangelogAction(seen: string | null, sessionShown: boolean = false): ChangelogDecision {
   if (seen === CURRENT_VERSION) {
     return { open: false, unread: false }
   }
@@ -79,6 +79,11 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
     // P1-15：首访也不标「有更新」——用户本来就在最新版本，"有更新"与页脚版本号自相矛盾。
     return { open: false, unread: false }
   }
+  // QA 反馈（2026-12-12）：同一次会话内弹窗重复出现，打断填表/点击操作。
+  // 本会话已经自动弹过（或被用户确认过）就不再弹，改为每次会话最多一次。
+  if (sessionShown) {
+    return { open: false, unread: true }
+  }
   // 老用户 + 新版本
   return { open: true, unread: true }
 }
@@ -86,9 +91,27 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.94.0'
+export const CURRENT_VERSION = '1.95.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.95.0',
+    date: '2026-12-12',
+    title: '版本 1.95.0 · 全站真实测试问题修复',
+    items: [
+      { text: '面试「AI 实时提示」修复：此前流式请求被发到了错误的官方端点导致持续失败，现已恢复正常，失败时也会给出重试引导', level: 'user' },
+      { text: '版本公告弹窗每次会话最多自动弹出一次，点击「我知道了」后同一会话内不再重复出现，也不会打断填表操作', level: 'user' },
+      { text: '注册页有了独立地址与浏览器标题：/register 可直接分享，页内切换登录/注册不再「标题一直是登录」', level: 'user' },
+      { text: 'JD 拆解三个功能（岗位分析/差距诊断/求职信）的输入在页面刷新后不再丢失，粘贴一次即可', level: 'user' },
+      { text: 'STAR 故事「存入故事库」后列表立即显示新故事，不再需要手动点刷新；故事卡补上了「证据」字段展示', level: 'user' },
+      { text: '简历分析里粘贴文本完成后，招聘广场「简历匹配推荐」现在能自动带入这份简历', level: 'user' },
+      { text: '招聘广场来自社区发帖（V2EX / HN）的岗位按钮改为「查看原帖」，不再误导你以为是直达投递入口', level: 'user' },
+      { text: '简历分析的目标岗位下拉：输入停顿后自动收起，收起过程不再拦截下方「开始分析」按钮的点击', level: 'user' },
+      { text: '登录页的账号安全提示改为折叠式：新用户不再被突兀的重置警告困扰，需要帮助时展开即可', level: 'user' },
+      { text: '新版本发布后立即生效：修复首页可能缓存到旧版页面（与新版资源混用）的问题', level: 'user' },
+      { text: '意见反馈弹窗补充了提交建议（附页面/步骤/截图，回复即进度回执）', level: 'user' },
+    ],
+  },
   {
     version: '1.94.0',
     date: '2026-12-12',

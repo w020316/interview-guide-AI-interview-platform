@@ -149,6 +149,45 @@ class AiChainRequestWiringTest {
     }
 
     /**
+     * P0 回归（2026-12-12）：Spring AI 2.0 的 {@code stream()} 走 {@code openAiClientAsync}——
+     * 若 builder 只注入 blocking client，Spring AI 会从 options 自建默认 async client，
+     * options 无 baseUrl 时回落 {@code https://api.openai.com/v1}，所有流式请求（面试
+     * 「AI 实时提示」）实际打到 OpenAI 官方端点，第三方 key 全部 401。
+     *
+     * <p>断言方式：本地 HttpServer 充当 baseUrl，调用 {@code stream()} 后断言本地服务
+     * 接到了请求。若 async client 未配对注入，请求会发往 api.openai.com，本地收不到 → 失败。
+     */
+    @Test
+    @DisplayName("stream() 请求必须打到注入的 baseUrl，而非 api.openai.com（P0 async 配对锁定）")
+    void streamGoesToConfiguredBaseUrl() {
+        AiProviderProperties props = new AiProviderProperties();
+        props.getChain().add(provider("glm-4-flash", null));
+        AiConfig config = new AiConfig();
+        ChatModel model = config.fallbackChatModel(
+                props, 1L, 2L, true, 2, 60L,
+                "https://apihub.agnes-ai.com", "sk-placeholder", "agnes-2.5-flash",
+                new com.example.interview.service.UserAiKeyService(
+                        org.mockito.Mockito.mock(com.example.interview.repository.UserAiSettingRepository.class),
+                        new com.example.interview.common.UserKeyCipher("0123456789abcdef0123456789abcdef")));
+
+        synchronized (received) {
+            received.clear();
+        }
+        try {
+            // 本地服务返回的是普通 JSON 而非 SSE，流式解析可能报错/为空——不影响断言：
+            // 关键是请求必须到达本地 baseUrl，证明 async client 用的是注入的地址
+            model.stream(new Prompt("hi")).blockLast(java.time.Duration.ofSeconds(15));
+        } catch (Exception ignored) {
+            // 流式解析本地 JSON 响应的异常可忽略
+        }
+        synchronized (received) {
+            assertThat(received)
+                    .as("stream() 请求必须到达配置的 baseUrl（若为空说明走了 api.openai.com 默认端点）")
+                    .isNotEmpty();
+        }
+    }
+
+    /**
      * 诊断拦截器是否真的被调用、被调用几次。
      *
      * <p>两个疑问都要回答：

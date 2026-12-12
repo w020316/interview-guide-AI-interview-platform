@@ -59,10 +59,24 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/^\/api\//],
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
           // ⭐ /api/** 显式 NetworkOnly：绝不缓存 API 响应
+          // ⭐ HTML 导航 NetworkFirst（QA 反馈 2026-12-12）：index.html 被 precache 后，
+          //    新部署的首次访问仍由旧 SW 返回缓存里的旧 index（用户看到旧版本，
+          //    与 CDN 新资源混用）。generateSW 的 runtimeCaching 路由注册在
+          //    NavigationRoute 之前、Router 顺序匹配——导航请求先命中本规则，
+          //    网络优先（3s 超时回退缓存），新版本部署后立即生效。
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
               handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'html-pages',
+                networkTimeoutSeconds: 3,
+              },
             },
           ],
         },
