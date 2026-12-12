@@ -661,7 +661,7 @@ public class AuthController {
             // 文案必须给出出口：账号被锁时用户自助路径已断，只报「请稍后再试」等于让他干等。
             throw new RateLimitExceededException(
                     "该账号找回密码失败次数过多，请 " + lockedMin + " 分钟后再试；"
-                            + "也可以联系管理员人工重置（support@offergo.dev）");
+                            + "也可以联系管理员人工重置（1181264839@qq.com）");
         }
 
         UserEntity user = userRepository.findByUsername(username).orElse(null);

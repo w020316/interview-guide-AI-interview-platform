@@ -86,9 +86,20 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.92.1'
+export const CURRENT_VERSION = '1.92.2'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.92.2',
+    date: '2026-12-12',
+    title: '版本 1.92.2 · 弹窗终于像个弹窗了',
+    items: [
+      { text: '页脚「用户协议 / 隐私政策 / 帮助与 FAQ / 意见反馈 / 关于我们」恢复为居中弹窗，不再以裸文字贴在页面左上角并压住导航', level: 'user' },
+      { text: '全站二次确认（删除会话、删除岗位、放弃未保存修改等）一并恢复浮层层级与遮罩，确认按钮改为品牌墨绿', level: 'user' },
+      { text: '联系邮箱统一为 1181264839@qq.com（找回密码锁号提示、登录页安全提示、隐私政策、意见反馈、关于我们）', level: 'user' },
+      { text: '前端：按需引入漏了 ElMessageBox 的样式入口，补 main.ts 的 message-box style 并加守卫单测；弹窗关闭时的 Promise reject 不再冒泡到全局', level: 'tech' },
+    ],
+  },
   {
     version: '1.92.1',
     date: '2026-12-12',

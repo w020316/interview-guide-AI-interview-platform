@@ -671,3 +671,20 @@ p {
   border-color: var(--c-danger-border);
   color: var(--c-danger);
 }
+
+/* ── Element Plus 桥接：弹窗确认按钮回归品牌墨绿 ──
+ * EP 主色默认 #409eff，和本项目「深墨绿 + 暖中性」并排时像另一个产品。
+ * v1.92.2 把 ElMessageBox 的样式补回来之后，这颗蓝按钮是第一眼最刺眼的冲突。
+ * 只覆盖 message box 内的按钮变量（选择器比 EP 的 .el-button--primary 更具体，
+ * 不依赖样式表加载顺序），不动 EP 全局主题，避免波及别的按需组件。 */
+.el-message-box__btns .el-button--primary {
+  --el-button-bg-color: var(--brand-primary);
+  --el-button-border-color: var(--brand-primary);
+  --el-button-hover-bg-color: var(--brand-primary-hover);
+  --el-button-hover-border-color: var(--brand-primary-hover);
+  --el-button-active-bg-color: var(--brand-primary-active);
+  --el-button-active-border-color: var(--brand-primary-active);
+}
+.el-message-box__btns .el-button--primary:hover {
+  color: var(--c-on-primary);
+}

@@ -554,7 +554,7 @@ function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about
     },
     privacy: {
       title: '隐私政策',
-      body: '我们仅在提供核心功能所需的范围内收集并存储您的账号信息、简历文本与面试记录。您可随时在个人中心或历史记录中删除相关数据，或联系 support@offergo.dev 申请注销与清理。'
+      body: '我们仅在提供核心功能所需的范围内收集并存储您的账号信息、简历文本与面试记录。您可随时在个人中心或历史记录中删除相关数据，或联系 1181264839@qq.com 申请注销与清理。'
     },
     faq: {
       title: '帮助中心 / FAQ',
@@ -562,14 +562,16 @@ function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about
     },
     feedback: {
       title: '意见反馈',
-      body: '欢迎将使用中遇到的问题、功能建议或异常截图发送至 support@offergo.dev，我们会持续跟进并优化体验。'
+      body: '欢迎将使用中遇到的问题、功能建议或异常截图发送至 1181264839@qq.com，我们会持续跟进并优化体验。'
     },
     about: {
       title: '关于我们',
-      body: 'OfferGo（AI 面试助手）致力于为求职者提供从岗位匹配、简历优化到模拟面试的全流程备战工具。如有建议或问题反馈，请联系 support@offergo.dev。'
+      body: 'OfferGo（AI 面试助手）致力于为求职者提供从岗位匹配、简历优化到模拟面试的全流程备战工具。如有建议或问题反馈，请联系 1181264839@qq.com。'
     }
   }[type]
-  ElMessageBox.alert(map.body, map.title, { confirmButtonText: '我知道了' })
+  // ESC / 点遮罩关闭时 ElMessageBox 会 reject('cancel')，这里吞掉，
+  // 避免落到全局 unhandledrejection 里刷噪音（用户主动关掉不是异常）
+  ElMessageBox.alert(map.body, map.title, { confirmButtonText: '我知道了' }).catch(() => {})
 }
 
 function openChangelog() {
@@ -1281,6 +1283,9 @@ function logout() {
   margin-left: auto;
   margin-right: auto;
   line-height: 1.6;
+  /* 这句话常落在两行：balance 让两行长度接近，
+     避免出现「AI 生成内 / 容仅供参考」这种尾部只剩几个字的断行 */
+  text-wrap: balance;
 }
 
 .footer-copy {

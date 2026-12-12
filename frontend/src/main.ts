@@ -2,6 +2,14 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router/index'
 import 'element-plus/es/components/message/style/css'
+// v1.92.2：box 样式必须显式引入。
+// 按需引入改造（434bbab）只留了 message 的 CSS，而 ElMessageBox 在各页面里是
+// `import { ElMessageBox } from 'element-plus'` 的显式导入 —— unplugin 的 resolver
+// 只处理模板标签与自动导入的标识符，不会为它补样式。缺 el-message-box.css 的后果：
+// 页脚「用户协议 / 隐私政策」与全站二次确认无浮层层级，裸文本块直接铺在页面左上角，
+// 用户连「这是一次确认」都看不出来，还会重复点开多个弹窗叠在一起。
+// 该 style 入口已连带引入 base / input / button / overlay 依赖样式。
+import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/variables.css'
 import './styles/markdown.css'
