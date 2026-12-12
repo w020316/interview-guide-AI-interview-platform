@@ -98,6 +98,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { text: '全站二次确认（删除会话、删除岗位、放弃未保存修改等）一并恢复浮层层级与遮罩，确认按钮改为品牌墨绿', level: 'user' },
       { text: '联系邮箱统一为 1181264839@qq.com（找回密码锁号提示、登录页安全提示、隐私政策、意见反馈、关于我们）', level: 'user' },
       { text: '前端：按需引入漏了 ElMessageBox 的样式入口，补 main.ts 的 message-box style 并加守卫单测；弹窗关闭时的 Promise reject 不再冒泡到全局', level: 'tech' },
+      { text: '前端：dompurify 3.4.17 → 3.5.1，清掉阻断 CI 的两条 high 级 XSS 通告（SAFE_FOR_TEMPLATES 相关，本项目未启用该选项）', level: 'tech' },
     ],
   },
   {

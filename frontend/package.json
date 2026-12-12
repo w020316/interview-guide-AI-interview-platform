@@ -16,7 +16,7 @@
     "@formkit/auto-animate": "^0.10.0",
     "@vueuse/core": "^15.0.0",
     "axios": "^1.6.8",
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.1",
     "element-plus": "^2.7.0",
     "markdown-it": "^14.1.0",
     "read-excel-file": "^5.8.0",
