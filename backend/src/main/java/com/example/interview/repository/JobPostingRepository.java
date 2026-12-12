@@ -178,6 +178,28 @@ public interface JobPostingRepository extends JpaRepository<JobPostingEntity, Lo
     @Modifying
     @Query("DELETE FROM JobPostingEntity j WHERE j.platform <> :builtin AND j.updatedAt < :date")
     int deleteStaleThirdParty(@Param("builtin") String builtin, @Param("date") LocalDateTime date);
+
+    /**
+     * 历史重复岗位 → <b>下架</b>（v1.94.0，体验审计 #3）。
+     *
+     * <p><b>为什么需要它</b>：{@code refreshJobs} 的跨源去重（dedupKey）只防「本轮新插入」，
+     * 而库里早已存在的重复行（同 platform + 公司 + 岗位 + 地点、不同 externalId——
+     * 例如内置精选数据调整 externalId 生成规则后新旧两行并存）会一直出现在列表里。
+     * upsert 键是 (platform, external_id)，对「同岗位不同 id」无能为力，必须在展示口径上收口。
+     *
+     * <p>规则：同一 platform + companyName + title + location 分组内，仅保留 updatedAt
+     * 最新的一行（同时间戳时保留 id 较大者，保证确定性），其余 {@code active = false} 下架。
+     * 下架而非删除：与 {@link #deactivateStaleThirdParty} 同一恢复哲学——重新抓到即复活。
+     *
+     * <p>{@code AND j.active = true}：只统计「本次真正被下架」的行数，幂等（第二次调用必须是 0）。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE JobPostingEntity j SET j.active = false WHERE j.active = true AND EXISTS ("
+            + "SELECT k.id FROM JobPostingEntity k WHERE k.active = true "
+            + "AND k.platform = j.platform AND k.companyName = j.companyName AND k.title = j.title "
+            + "AND COALESCE(k.location, '') = COALESCE(j.location, '') "
+            + "AND (k.updatedAt > j.updatedAt OR (k.updatedAt = j.updatedAt AND k.id > j.id)))")
+    int deactivateDuplicates();
 }
     // 多条件筛选搜索已迁移至 JobAgentService 的 Specification 动态查询
     // （PostgreSQL 无法推断 @Query 中 IS NULL 参数类型，H2 本地正常而生产 500）

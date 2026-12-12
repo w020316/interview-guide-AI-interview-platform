@@ -15,7 +15,7 @@
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </span>
-          <span class="brand-text">AI 面试助手</span>
+          <span class="brand-text">OfferGo</span>
         </div>
         <h1 class="aside-title">
           让每一次面试<br />
@@ -190,7 +190,7 @@
             <span v-if="regForm.username && !isUsernameValid" class="field-error">用户名只能包含中文、字母、数字和下划线</span>
           </div>
           <div class="field">
-            <label>密码 <span class="hint">至少 6 位，建议包含字母与数字</span></label>
+            <label>密码 <span class="hint">6-64 位，建议字母 + 数字组合</span></label>
             <div class="input-wrap">
               <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4"

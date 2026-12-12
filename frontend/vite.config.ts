@@ -32,8 +32,8 @@ export default defineConfig(({ mode }) => {
           'icon-maskable-512.png',
         ],
         manifest: {
-          name: 'AI 智能面试辅助平台',
-          short_name: '面试工作台',
+          name: 'OfferGo · AI 智能面试辅助平台',
+          short_name: 'OfferGo',
           description: '简历分析、岗位匹配、模拟面试、智能体问答，助力求职者高效备战面试',
           start_url: '/',
           scope: '/',

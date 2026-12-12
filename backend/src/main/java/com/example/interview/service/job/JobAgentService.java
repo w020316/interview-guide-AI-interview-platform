@@ -282,13 +282,16 @@ public class JobAgentService {
         // @Modifying 查询需要事务：用 TransactionTemplate 短事务包裹，不再依赖外部长事务
         Integer expired = transactionTemplate.execute(status ->
                 repository.deactivateExpired(LocalDate.now().minusDays(30)));
+        // 体验审计 #3：下架历史重复岗位（同 platform + 公司 + 岗位 + 地点仅保留最新一行）。
+        // 必须在 upsert 之后执行：本轮刚写入的行 updatedAt 最新，天然成为保留行
+        Integer duplicatesHidden = transactionTemplate.execute(status -> repository.deactivateDuplicates());
         Integer deactivated = transactionTemplate.execute(status ->
                 repository.deactivateStaleThirdParty("内置精选", LocalDateTime.now().minusDays(60)));
         Integer removed = transactionTemplate.execute(status ->
                 repository.deleteStaleThirdParty("内置精选", LocalDateTime.now().minusDays(180)));
 
-        log.info("招聘信息刷新完成：新增 {} / 更新 {} / 过期下架 {} / 长期未更新下架 {} / 物理清理 {}",
-                inserted, updated, expired, deactivated, removed);
+        log.info("招聘信息刷新完成：新增 {} / 更新 {} / 过期下架 {} / 重复岗位下架 {} / 长期未更新下架 {} / 物理清理 {}",
+                inserted, updated, expired, duplicatesHidden, deactivated, removed);
         // 数据已变，meta 缓存必须立刻失效（否则最多 5 分钟内筛选面板显示旧计数）
         metaCache.clear();
         return new RefreshResult(upserted, inserted, updated,

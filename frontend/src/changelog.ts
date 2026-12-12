@@ -86,9 +86,28 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.93.0'
+export const CURRENT_VERSION = '1.94.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.94.0',
+    date: '2026-12-12',
+    title: '版本 1.94.0 · 全站体验审计修复',
+    items: [
+      { text: '「简历匹配推荐」等待期间显示骨架屏与已等待时长，超过 8 秒可停止等待，不再一片空白干等', level: 'user' },
+      { text: '招聘广场「刷新数据」显示实时已等待时长与停止等待按钮，后端刷新会继续完成，不用再猜是不是卡死了', level: 'user' },
+      { text: '招聘广场重复岗位清理：同一公司同一岗位只保留一张卡片，历史重复数据会在下次刷新时自动下架', level: 'user' },
+      { text: 'JD 岗位分析、差距诊断、求职信生成全部强制中文输出，英文 JD 也能拿到中文结果', level: 'user' },
+      { text: '投递看板「一键投递」改名「投递助手」，弹窗整理材料时显示已等待时长，消除"平台会代投"的误解', level: 'user' },
+      { text: '简历编辑器「从已有简历填充」修复：新建简历不必先手动保存，点击后自动创建草稿并读取你上传过的简历', level: 'user' },
+      { text: '从表格导入投递记录时，「阶段 / 投递状态 / 备注」等列现在能自动识别映射，本站导出的 CSV 可原样导回', level: 'user' },
+      { text: '个人中心平均分显示为整数，与成长趋势页口径一致', level: 'user' },
+      { text: '用户协议与隐私政策补全为结构化条款（含版本号、生效日期、数据用途、第三方 AI 服务商说明）', level: 'user' },
+      { text: '帮助与 FAQ 从 3 条扩充到 7 条：新增免费额度说明、数据存储位置、常见报错处理、找回密码等', level: 'user' },
+      { text: '站名统一为 OfferGo：导航、页脚、浏览器标题、PWA 名称不再出现三种叫法', level: 'user' },
+      { text: '注册页密码规则提示精确为「6-64 位」；简历 URL 导入失败原因改为页面内常驻提示', level: 'user' },
+    ],
+  },
   {
     version: '1.93.0',
     date: '2026-12-12',

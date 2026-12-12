@@ -96,8 +96,16 @@
           数据更新于 {{ formatTime(meta.lastUpdatedAt) }}
         </span>
         <button class="refresh-btn" :disabled="refreshing" @click="refreshData">
-          {{ refreshing ? '刷新中...' : '刷新数据' }}
+          {{ refreshing ? `刷新中 ${refreshElapsedLabel}` : '刷新数据' }}
         </button>
+      </div>
+
+      <!-- 刷新等待反馈（体验审计二轮 #1）：多源抓取 + AI 分类最长可达数分钟。
+           只报已用时长，不做假进度；超过 8s 给「停止等待」出口 —— 停止的只是前端轮询，
+           后端任务继续跑，文案必须如实告知。 -->
+      <div v-if="refreshing" class="refresh-wait" role="status" aria-live="polite">
+        <span>正在刷新岗位数据，已等待 <b>{{ refreshElapsedLabel }}</b>（多源抓取通常 1-3 分钟，冷启动更久）</span>
+        <button v-if="refreshElapsedSec >= 8" type="button" class="refresh-cancel" @click="stopRefreshWait">停止等待</button>
       </div>
 
       <!-- 数据来源快捷筛选（v1.37.0）：多源聚合后来源变多，用 chips 直选比下拉更直观，
@@ -162,6 +170,26 @@
       </div>
       <p>岗位数据加载失败，可能是后端正在冷启动，请稍后重试</p>
       <BaseButton variant="gradient" @click="fetchJobs">重新加载</BaseButton>
+    </div>
+
+    <!-- 匹配推荐等待态（体验审计 #1）：匹配是同步 AI 接口，实测 10-30s、冷启动可达 2 分钟。
+         此前等待期间列表被清空、只显示「暂无匹配」空态，用户以为功能挂了。
+         现在与列表加载骨架同构展示 + AiWaitHint（已等待时长 + 停止等待），与简历分析页一致。 -->
+    <div v-else-if="matching" class="jobs-skeleton" aria-busy="true" aria-label="正在匹配推荐岗位">
+      <div v-for="i in 4" :key="`mk-${i}`" class="sk-card">
+        <SkeletonBlock width="46%" height="17px" rounded="sm" />
+        <SkeletonBlock width="26%" height="13px" rounded="sm" />
+        <div class="sk-meta">
+          <SkeletonBlock width="72px" height="12px" rounded="xs" />
+          <SkeletonBlock width="52px" height="12px" rounded="xs" />
+        </div>
+      </div>
+      <AiWaitHint
+        :elapsed-label="matchElapsedLabel"
+        :cancel-visible="matchCancelVisible"
+        hint="典型 10-30s，冷启动可达 2 分钟"
+        @cancel="cancelMatch"
+      />
     </div>
 
     <!-- 空态 -->
@@ -466,6 +494,8 @@ import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, MapOpenLink, SkeletonBlock } from '../components'
+import AiWaitHint from '../components/AiWaitHint.vue'
+import { useAiWait } from '../utils/aiWait'
 import JobPostingScanBlock from '../components/JobPostingScanBlock.vue'
 import { validateJobKeyword } from '../utils/jobKeyword'
 import { toQueryRecruitType } from '../utils/recruitType'
@@ -559,6 +589,14 @@ interface JobFavorite {
 const loading = ref(false)
 const loadError = ref(false)
 const refreshing = ref(false)
+/** 刷新等待反馈（体验审计二轮 #1）：已等待秒数 + 用户停止等待标记 */
+const refreshElapsedSec = ref(0)
+const refreshCancelled = ref(false)
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+const refreshElapsedLabel = computed(() => {
+  const s = refreshElapsedSec.value
+  return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`
+})
 const jobs = ref<JobPosting[]>([])
 const total = ref(0)
 const page = ref(0)
@@ -632,6 +670,10 @@ const matchOpen = ref(false)
 const matchActive = ref(false)
 const matching = ref(false)
 const matchResume = ref('')
+// 体验审计 #1：匹配是同步 AI 接口，等待期间必须有已用时长与停止出口（与简历分析页一致）
+const matchWait = useAiWait()
+const matchElapsedLabel = matchWait.elapsedLabel
+const matchCancelVisible = matchWait.cancelVisible
 interface MatchedResult { job: JobPosting; matchScore: number; matchedSkills: string[]; missingSkills?: string[] }
 const matched = ref<MatchedResult[]>([])
 try {
@@ -675,20 +717,39 @@ async function toggleMatchPanel() {
 async function runMatch() {
   if (!matchResume.value.trim()) return ElMessage.warning('请粘贴简历内容')
   matching.value = true
-  try {
-    const res = (await api.post('/api/jobs/match', { resumeText: matchResume.value })) as unknown as { items?: MatchedResult[] }
-    matched.value = asArray<MatchedResult>(res?.items).filter((i) => i.job && i.job.id != null)
-    if (matched.value.length) {
-      matchActive.value = true
-      ElMessage.success(`为你推荐 ${matched.value.length} 个岗位`)
+  const result = await matchWait.run(async (signal) =>
+    api.post('/api/jobs/match', { resumeText: matchResume.value }, { signal }) as unknown as Promise<{ items?: MatchedResult[] }>,
+  )
+  matching.value = false
+  if (!result.ok) {
+    if (result.cancelled) {
+      // 取消只是前端停止等待（同步链路服务端仍在算），不进入匹配态，回原列表
+      ElMessage.info('已停止等待，推荐结果出来后可在历史岗位中查看')
     } else {
-      ElMessage.info('暂未找到与你简历匹配的岗位，可试试调整')
+      ElMessage.error(getErrMessage(result.error, '匹配失败'))
     }
-  } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '匹配失败'))
-  } finally {
-    matching.value = false
+    return
   }
+  const res = result.value
+  // 体验审计 #3：历史数据中同一公司+岗位+地点可能有多行（不同 externalId），推荐列表同样去重
+  const seen = new Set<string>()
+  matched.value = asArray<MatchedResult>(res?.items)
+    .filter((i) => i.job && i.job.id != null)
+    .filter((i) => {
+      const key = jobDedupeKey(i.job)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  if (matched.value.length) {
+    matchActive.value = true
+    ElMessage.success(`为你推荐 ${matched.value.length} 个岗位`)
+  } else {
+    ElMessage.info('暂未找到与你简历匹配的岗位，可试试调整')
+  }
+}
+function cancelMatch() {
+  matchWait.cancel()
 }
 function exitMatch() {
   matchActive.value = false
@@ -823,6 +884,11 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  // 离页即停：刷新等待的秒表不能继续跑（内存泄漏 + 对已卸载组件的写入）
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
 })
 
 /** C1：列表与 meta 各自的「最后一次请求为准」守卫（快速切筛选时旧响应会覆盖新结果） */
@@ -846,6 +912,28 @@ function clearKeyword() {
   keyword.value = ''
   page.value = 0
   fetchJobs()
+}
+
+/**
+ * 岗位展示去重（体验审计 #3）：不同数据源 / 历史脏数据可能存在
+ * 同公司 + 同岗位 + 同地点的多行（externalId 不同，数据库唯一键拦不住）。
+ * 后端在刷新时会对历史重复行做下架清理（JobAgentService#refreshJobs），
+ * 这里再在展示层兜底同一页内的重复卡片 —— 两者口径一致（company|title|location|platform）。
+ */
+function jobDedupeKey(j: Pick<JobPosting, 'companyName' | 'title' | 'location' | 'platform'>): string {
+  return `${(j.companyName || '').trim()}|${(j.title || '').trim()}|${(j.location || '').trim()}|${(j.platform || '').trim()}`
+}
+
+function dedupeJobs(list: JobPosting[]): JobPosting[] {
+  const seen = new Set<string>()
+  const out: JobPosting[] = []
+  for (const j of list) {
+    const key = jobDedupeKey(j)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(j)
+  }
+  return out
 }
 
 async function fetchJobs() {
@@ -888,7 +976,8 @@ async function fetchJobs() {
     const data = res as unknown as { total: number; items: JobPosting[] }
     if (!jobsGuard.isLatest(ticket)) return
     const fetchedTotal = asFiniteNumber(data?.total)
-    jobs.value = asArray<JobPosting>(data?.items)
+    // 展示层去重（体验审计 #3）：同一页内同公司+同岗位+同地点只保留一张卡片
+    jobs.value = dedupeJobs(asArray<JobPosting>(data?.items))
     total.value = fetchedTotal
     // C5：切换筛选后总数变小会让当前页越界（列表空白但页码显示「第 4 / 3 页」），
     // 收敛到最后一页重取；修正后的页码必然在界内，不会二次触发
@@ -1036,26 +1125,39 @@ function onJumpPage() {
 }
 
 /**
- * 手动刷新（P2-03，2026-10-30 质量循环）。
+ * 手动刷新（P2-03，2026-10-30 质量循环；v1.94.0 体验审计二轮 #1 补等待反馈）。
  *
  * <p>后端已改为异步：POST 立刻返回 202 + 状态，真正的抓取/入库在后台跑。
  * 这里轮询 `/api/jobs/refresh/status` 直到 DONE / FAILED / BUSY，再重新拉列表。
  *
  * <p>为什么不再等单个 120s 请求：多源抓取 + AI 分类可能远超 120s，
  * 同步接口超时后后端仍在跑，用户重试又撞上「刷新中」——看起来永远失败。
+ *
+ * <p>v1.94.0：等待期间显示已用时长（此前只有一个静止的「刷新中...」，用户以为卡死）；
+ * 超过 8s 出现「停止等待」——停止的只是前端轮询，后端任务继续执行，文案如实告知。
  */
 async function refreshData() {
   refreshing.value = true
+  refreshCancelled.value = false
+  refreshElapsedSec.value = 0
+  const refreshStartedAt = Date.now()
+  if (refreshTimer) clearInterval(refreshTimer)
+  refreshTimer = setInterval(() => {
+    refreshElapsedSec.value = Math.floor((Date.now() - refreshStartedAt) / 1000)
+  }, 1000)
   try {
     const started = await api.post('/api/jobs/refresh', null, { timeout: 30000 }) as unknown as RefreshStatus
     let state = started?.state || 'RUNNING'
     // 最多轮询 100 次 × 3s = 5 分钟；超时后如实提示「仍在进行」，不谎报成功
     for (let i = 0; i < 100 && (state === 'RUNNING' || state === 'IDLE'); i++) {
       await new Promise((resolve) => setTimeout(resolve, 3000))
+      if (refreshCancelled.value) break
       const s = await api.get('/api/jobs/refresh/status') as unknown as RefreshStatus
       state = s?.state || 'RUNNING'
     }
-    if (state === 'DONE') {
+    if (refreshCancelled.value) {
+      ElMessage.info('已停止等待：刷新仍在后台进行，完成后数据会自动更新')
+    } else if (state === 'DONE') {
       ElMessage.success('岗位数据已刷新')
     } else if (state === 'FAILED') {
       ElMessage.warning('刷新失败，请稍后重试')
@@ -1066,8 +1168,17 @@ async function refreshData() {
   } catch (e) {
     ElMessage.error(getErrMessage(e, '刷新失败，请稍后重试'))
   } finally {
+    if (refreshTimer) {
+      clearInterval(refreshTimer)
+      refreshTimer = null
+    }
     refreshing.value = false
   }
+}
+
+/** 用户主动停止等待：只终止前端轮询，后端任务继续（与 useAiWait 的「停止等待」同一语义） */
+function stopRefreshWait() {
+  refreshCancelled.value = true
 }
 
 /** 刷新任务状态（与后端 JobAgentService.RefreshStatus 对应） */
@@ -1382,6 +1493,43 @@ onMounted(() => {
 .refresh-btn:hover:not(:disabled) {
   border-color: var(--brand-primary);
   color: var(--brand-primary);
+}
+
+/* 刷新等待反馈条（体验审计二轮 #1）：与 .ddl-banner 同族的轻量提示条 */
+.refresh-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
+  flex-wrap: wrap;
+}
+
+.refresh-wait b {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+
+.refresh-cancel {
+  padding: 4px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--c-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.refresh-cancel:hover {
+  color: var(--c-text);
+  border-color: var(--c-text-tertiary);
 }
 
 /* ── 数据来源快捷筛选 chips（v1.37.0）── */

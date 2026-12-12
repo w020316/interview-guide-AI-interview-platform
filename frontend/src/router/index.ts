@@ -115,7 +115,8 @@ router.afterEach((to) => {
   const title = (to.meta?.title as string)
     || ROUTE_TITLES[to.path]
     || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
-  document.title = title ? `${title} - AI 智能面试辅助平台` : 'AI 智能面试辅助平台'
+  // 品牌统一（v1.94.0）：站名统一为 OfferGo，副标语保留在 title 中
+  document.title = title ? `${title} - OfferGo · AI 智能面试辅助平台` : 'OfferGo · AI 智能面试辅助平台'
 })
 
 export default router

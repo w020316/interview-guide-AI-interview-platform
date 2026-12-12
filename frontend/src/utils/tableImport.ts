@@ -34,7 +34,9 @@ export interface ImportFieldDef {
   aliases: string[]
 }
 
-/** 字段定义（顺序即展示顺序） */
+/** 字段定义（顺序即展示顺序）。
+ *  v1.94.0（体验审计二轮 #4）：补充「阶段 / 投递状态 / 进展」等常用表头，
+ *  并让本站「导出 CSV」的表头（公司/岗位/阶段/投递日期/地点/薪资/备注）能原样导回。 */
 export const IMPORT_FIELDS: ImportFieldDef[] = [
   { field: 'companyName', label: '公司名称', required: true, aliases: ['公司', '公司名称', '企业', '企业名称', '单位', 'company', 'companyname', 'employer'] },
   { field: 'title', label: '岗位名称', required: true, aliases: ['岗位', '岗位名称', '职位', '职位名称', 'title', 'position', 'job', 'jobtitle', 'role'] },
@@ -42,8 +44,8 @@ export const IMPORT_FIELDS: ImportFieldDef[] = [
   { field: 'salary', label: '薪资', required: false, aliases: ['薪资', '薪水', '待遇', '工资', 'salary', 'pay'] },
   { field: 'deadline', label: '截止日期', required: false, aliases: ['截止', '截止日期', '截止时间', 'deadline', 'duedate', 'enddate'] },
   { field: 'applyUrl', label: '投递链接', required: false, aliases: ['链接', '投递链接', '申请链接', '官网', 'applyurl', 'url', 'link'] },
-  { field: 'status', label: '当前状态', required: false, aliases: ['状态', '进度', '当前状态', 'status', 'stage'] },
-  { field: 'note', label: '备注', required: false, aliases: ['备注', '说明', 'note', 'remark', 'memo'] },
+  { field: 'status', label: '当前状态', required: false, aliases: ['状态', '阶段', '进度', '当前状态', '投递状态', '应聘状态', '进展', 'status', 'stage', 'phase'] },
+  { field: 'note', label: '备注', required: false, aliases: ['备注', '说明', '注释', '评价', 'note', 'remark', 'memo', 'comments'] },
 ]
 
 export interface ParsedTable {
@@ -150,9 +152,13 @@ export function parseDelimited(text: string, delimiter: ',' | '\t'): string[][] 
   return rows
 }
 
-/** 表头归一化：小写、去空白与常见标点，便于别名比对 */
+/** 表头归一化：小写、去空白与常见标点、去零宽字符（Excel 复制出来的表头常带 \u200b 等），便于别名比对 */
 function normHeader(s: string): string {
-  return (s || '').trim().toLowerCase().replace(/[\s_\-:：.．、()（）/]/g, '')
+  return (s || '')
+    .replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_\-:：.．、()（）/]/g, '')
 }
 
 /** 单个单元格是否命中某字段的别名 */

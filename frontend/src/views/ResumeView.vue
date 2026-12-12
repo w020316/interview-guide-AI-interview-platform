@@ -167,6 +167,12 @@
           <span v-if="importLoading" class="spinner"></span>
           {{ importLoading ? '抓取分析中...' : '从 URL 导入' }}
         </button>
+        <!-- 体验审计·缺失内容 #7：导入失败原因不能只靠 toast——落成页面内常驻提示，
+             toast 消失后用户仍能看到失败原因与下一步建议 -->
+        <div v-if="importError" class="url-import-error" role="alert">
+          <span>{{ importError }}</span>
+          <button type="button" class="import-error-close" aria-label="关闭提示" @click="importError = ''">×</button>
+        </div>
 
         <TargetJobPicker v-model="targetJob" class="import-job" />
       </div>
@@ -545,6 +551,8 @@ const uploadProgressHint = computed(() => {
 // 从其他平台导入相关状态
 const importUrl = ref('')
 const importLoading = ref(false)
+/** URL 导入失败的页面内常驻提示（toast 一闪而过，用户来不及照着做） */
+const importError = ref('')
 
 /* ─────────────────────────────────────────────────────────────
    取件区（v1.46.0 重写）
@@ -954,6 +962,7 @@ async function importFromUrl() {
   importLoading.value = true
   loading.value = true
   result.value = ''
+  importError.value = ''
   try {
     const data = await api.post('/api/resume/import-url',
       { url: importUrl.value, targetJob: targetJob.value || '通用岗位' },
@@ -962,7 +971,8 @@ async function importFromUrl() {
       ElMessage.success('导入分析完成')
     }
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '导入失败'))
+    importError.value = getErrMessage(e, '导入失败：可稍后重试，或直接把简历内容粘贴到「粘贴文本」')
+    ElMessage.error(importError.value)
   } finally {
     importLoading.value = false
     loading.value = false
@@ -1689,6 +1699,31 @@ function formatDate() {
   margin: 0;
   font-size: 12px;
   color: var(--c-text-quaternary);
+}
+
+/* URL 导入失败的页面内常驻提示（与 JobAnalysisView 的 .import-error 同族形态） */
+.url-import-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--c-danger-light, rgba(220, 38, 38, 0.08));
+  color: var(--c-danger, #dc2626);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.url-import-error .import-error-close {
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1.2;
+  padding: 0 2px;
 }
 
 .btn-import {

@@ -598,7 +598,8 @@ async function applyImport(payload: BackupPayload, dry: ImportDryRunResult, forc
 
 function formatScore(s?: number | null): string {
   if (s == null || isNaN(s)) return EMPTY
-  return s.toFixed(1)
+  // 体验审计 #6：与成长趋势页（Math.round 整数）口径统一，不再出现「69.0」这类小数
+  return String(Math.round(s))
 }
 
 function fmtRelative(iso: string): string {

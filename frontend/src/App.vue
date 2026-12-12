@@ -47,8 +47,8 @@
               </svg>
             </span>
             <div class="brand-text-wrap">
-              <span class="brand-text">AI 面试助手</span>
-              <span class="brand-sub">智能面试准备平台</span>
+              <span class="brand-text">OfferGo</span>
+              <span class="brand-sub">AI 智能面试辅助平台</span>
             </div>
           </div>
 
@@ -313,15 +313,15 @@
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span>AI 面试助手</span>
+            <span>OfferGo</span>
           </div>
-          <p class="footer-desc">基于 Spring Boot 4.1 + Spring AI 2.0 + Vue 3 构建，为求职者打造的智能面试准备平台 · AI 生成内容仅供参考</p>
+          <p class="footer-desc">OfferGo · AI 智能面试辅助平台 —— 基于 Spring Boot 4.1 + Spring AI 2.0 + Vue 3 构建的智能面试准备平台 · AI 生成内容仅供参考</p>
           <!-- v1.93.0 移动端修复：版权与链接拆成两层 flex 容器。
                此前是一段行内文字后面跟 6 个 48px 高的胶囊按钮，靠 margin-left 挤在一起，
                窄屏换行后行与行之间没有 gap（还带着 -4px 负边距），实测 390 宽下
                两行按钮直接叠在一起，看起来像一堆错位的标签。 -->
           <div class="footer-copy">
-            <span class="footer-copyright">© 2026 AI 面试助手 · MIT License</span>
+            <span class="footer-copyright">© 2026 OfferGo（AI 智能面试辅助平台） · MIT License</span>
             <div class="footer-links">
               <button class="version-link" @click="openLegalDialog('terms')">用户协议</button>
               <button class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
@@ -552,32 +552,93 @@ watch(
 )
 
 /** 手动打开版本更新：用户主动查看，视为已读 */
+/**
+ * 页脚法务弹窗（v1.94.0 体验审计·缺失内容 #1-#3 结构化补全）。
+ *
+ * 内容为静态字符串（不含任何用户输入），故可用 dangerouslyUseHTMLString 渲染条款结构；
+ * 弹窗宽度与排版见下方全局样式 .legal-dialog（ElMessageBox 挂在 body 下，scoped 样式够不到）。
+ */
+const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { title: string; html: string }> = {
+  terms: {
+    title: '用户协议',
+    html: `
+      <p class="legal-meta">版本 v1.0 · 生效日期 2026-12-12</p>
+      <h4>一、服务性质</h4>
+      <p>OfferGo（AI 智能面试辅助平台，下称"本平台"）提供简历分析、JD 拆解、模拟面试、投递跟踪等辅助工具。所有 AI 生成内容仅供参考，不构成录用承诺、职业建议或法律意见。</p>
+      <h4>二、账号与安全</h4>
+      <p>请妥善保管账号与密码。当前注册邮箱未经验证流程，请勿将其作为唯一的找回凭据；连续输错密码会触发临时锁定保护。平台可在账号违规时限制或终止服务。</p>
+      <h4>三、用户行为规范</h4>
+      <p>请勿上传涉密、虚假或违法违规信息；不得利用平台进行自动化刷量、恶意请求或其他破坏服务的行为。</p>
+      <h4>四、知识产权</h4>
+      <p>您上传的简历内容归您所有。平台基于您的内容生成的结果，仅供您个人求职使用，不得用于商业转售。</p>
+      <h4>五、免责声明</h4>
+      <p>AI 输出可能存在错误或遗漏，重要决策（如薪酬谈判、是否接受 offer）请自行核实判断。对于因使用 AI 建议造成的直接或间接损失，平台不承担责任。</p>
+      <h4>六、服务变更与终止</h4>
+      <p>平台有权调整、暂停或终止部分功能（免费实例的可用性受部署平台影响）；重大变更会在站内公告。</p>
+      <h4>七、联系我们</h4>
+      <p>1181264839@qq.com</p>
+    `,
+  },
+  privacy: {
+    title: '隐私政策',
+    html: `
+      <p class="legal-meta">版本 v1.0 · 生效日期 2026-12-12</p>
+      <h4>一、我们收集的信息</h4>
+      <p>账号信息（用户名、可选邮箱）、简历文本、面试作答与评分记录、投递记录、必要的使用日志。</p>
+      <h4>二、数据用途</h4>
+      <p>仅用于提供与改进本站功能（简历分析、出题、评分、统计），不用于广告投放，不出售给任何第三方。</p>
+      <h4>三、第三方 AI 服务商</h4>
+      <p>分析、生成类功能会把相关文本传输给平台接入的大模型服务商处理。请勿在简历中填写身份证号、银行卡号、住址等敏感个人信息。</p>
+      <h4>四、数据存储</h4>
+      <p>数据存储于平台数据库。上传的简历文件仅用于解析，解析完成后不保留原文件；「导出体检」只在本站服务端解析，不调用 AI、不保存文件。</p>
+      <h4>五、数据保留与删除</h4>
+      <p>简历、面试记录、投递记录可随时在站内对应页面删除；导出备份请在「个人中心 → 数据与备份」操作。注销账号与全面清理请联系邮箱。</p>
+      <h4>六、Cookie 与本地存储</h4>
+      <p>仅保存登录令牌与偏好设置（主题、记住用户名等），不用于跨站跟踪。</p>
+      <h4>七、未成年人</h4>
+      <p>本服务面向求职者，不面向 14 岁以下儿童。</p>
+      <h4>八、联系我们</h4>
+      <p>1181264839@qq.com</p>
+    `,
+  },
+  faq: {
+    title: '帮助中心 / FAQ',
+    html: `
+      <h4>1. 首次使用 AI 功能很慢？</h4>
+      <p>免费实例冷启动约 1-2 分钟。等待时页面会显示已用时长；超过 8 秒可点「停止等待」稍后再试，已填内容不会丢失。</p>
+      <h4>2. 免费额度有多少？</h4>
+      <p>免费档有速率限制：常规 AI 接口每分钟 60 次、智能体对话每分钟 20 次，超限会提示稍后再试。也可以在「个人中心 → AI 设置」配置自持 Key 提高稳定性。</p>
+      <h4>3. 我的简历和数据存在哪里？</h4>
+      <p>保存在平台数据库。简历文件解析后不保留原文件；可随时在站内删除，或在「个人中心」导出 JSON 备份。</p>
+      <h4>4. 忘记密码怎么办？</h4>
+      <p>登录页 →「忘记密码？」，用注册用户名 + 邮箱自助重置。注册邮箱未经验证，请务必记牢密码；连续输错会临时锁定。</p>
+      <h4>5. 常见报错怎么处理？</h4>
+      <p>提示"操作过于频繁"= 触发限流，请稍后重试；"AI 服务暂时不可用"= 后端冷启动或节点波动，等 30-60 秒重试；请求超时同理。</p>
+      <h4>6. 平台会替我投递简历吗？</h4>
+      <p>不会。「投递助手」只整理定制要点、话术与检查清单，实际投递请点击官方申请入口自行完成。</p>
+      <h4>7. 历史记录在哪里看？</h4>
+      <p>简历分析与模拟面试结果在「历史记录」页查看与删除；学习相关数据在「学习中心」。</p>
+    `,
+  },
+  feedback: {
+    title: '意见反馈',
+    html: `<p>欢迎将使用中遇到的问题、功能建议或异常截图发送至 1181264839@qq.com，我们会持续跟进并优化体验。</p>`,
+  },
+  about: {
+    title: '关于我们',
+    html: `<p>OfferGo（AI 智能面试辅助平台）致力于为求职者提供从岗位匹配、简历优化到模拟面试的全流程备战工具。如有建议或问题反馈，请联系 1181264839@qq.com。</p>`,
+  },
+}
+
 function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about') {
-  const map = {
-    terms: {
-      title: '用户协议',
-      body: '本平台（OfferGo / AI 面试助手）提供简历分析、JD 拆解、模拟面试与求职追踪等辅助工具。所有 AI 生成内容仅供参考，不构成录用或法律承诺；请勿上传涉密或违法违规信息。'
-    },
-    privacy: {
-      title: '隐私政策',
-      body: '我们仅在提供核心功能所需的范围内收集并存储您的账号信息、简历文本与面试记录。您可随时在个人中心或历史记录中删除相关数据，或联系 1181264839@qq.com 申请注销与清理。'
-    },
-    faq: {
-      title: '帮助中心 / FAQ',
-      body: '1. 首次使用 AI 功能若遇冷启动，请稍候片刻重试；2. 简历分析与模拟面试均支持在历史记录中查看与删除；3. 如需在个人中心使用自持 Key，可前往个人中心 → AI 设置配置。'
-    },
-    feedback: {
-      title: '意见反馈',
-      body: '欢迎将使用中遇到的问题、功能建议或异常截图发送至 1181264839@qq.com，我们会持续跟进并优化体验。'
-    },
-    about: {
-      title: '关于我们',
-      body: 'OfferGo（AI 面试助手）致力于为求职者提供从岗位匹配、简历优化到模拟面试的全流程备战工具。如有建议或问题反馈，请联系 1181264839@qq.com。'
-    }
-  }[type]
+  const map = LEGAL_HTML[type]
   // ESC / 点遮罩关闭时 ElMessageBox 会 reject('cancel')，这里吞掉，
   // 避免落到全局 unhandledrejection 里刷噪音（用户主动关掉不是异常）
-  ElMessageBox.alert(map.body, map.title, { confirmButtonText: '我知道了' }).catch(() => {})
+  ElMessageBox.alert(map.html, map.title, {
+    confirmButtonText: '我知道了',
+    dangerouslyUseHTMLString: true,
+    customClass: 'legal-dialog',
+  }).catch(() => {})
 }
 
 function openChangelog() {
@@ -1655,5 +1716,37 @@ function logout() {
 <style>
 .el-message {
   transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* ── 法务弹窗（用户协议 / 隐私政策 / FAQ）：结构化条款排版（v1.94.0）──
+   ElMessageBox 挂在 body 下，scoped 样式够不到，必须写在这里。 */
+.legal-dialog {
+  width: min(620px, 92vw);
+}
+
+.legal-dialog .el-message-box__content {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.legal-dialog .el-message-box__message p {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--c-text-secondary, #555);
+}
+
+.legal-dialog .el-message-box__message p.legal-meta {
+  font-size: 12px;
+  color: var(--c-text-tertiary, #888);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-border, #e5e7eb);
+}
+
+.legal-dialog .el-message-box__message h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text, #1f2937);
 }
 </style>

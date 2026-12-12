@@ -242,7 +242,9 @@
           </select>
 
           <button class="mini-btn" :disabled="busyId === a.id" @click="openTailor(a)">定制简历</button>
-          <button class="mini-btn primary" :disabled="busyId === a.id" @click="openApplyKit(a)">一键投递</button>
+          <!-- 体验审计 #7/二轮 #3：原名「一键投递」会让用户以为平台代投，实际只整理材料；
+               改名「投递助手」消除歧义，弹窗内等待期显示已用时长 -->
+          <button class="mini-btn primary" :disabled="busyId === a.id" @click="openApplyKit(a)">投递助手</button>
           <button class="mini-btn danger" :disabled="busyId === a.id" @click="remove(a)">移除</button>
         </div>
 
@@ -318,17 +320,24 @@
       </div>
     </div>
 
-    <!-- 一键投递助手弹窗（v1.67.0）：
+    <!-- 投递助手弹窗（v1.67.0；v1.94.0 改名 + 等待反馈）：
          把「投这一份」需要的东西一次给全，用户自己点提交。
          合规：本弹窗不代理任何平台请求，只在新标签页打开 applyUrl。 -->
     <div v-if="kitTarget" class="modal-mask" @click.self="closeApplyKit">
       <div class="modal">
         <div class="modal-head">
-          <div class="modal-title">一键投递 · {{ kitTarget.title }}</div>
+          <div class="modal-title">投递助手 · {{ kitTarget.title }}</div>
           <button class="modal-close" @click="closeApplyKit" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 6L6 18 M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
 
-        <div v-if="kitLoading" class="modal-sub">正在整理投递材料…</div>
+        <div v-if="kitLoading" class="modal-sub">正在整理投递材料…（AI 生成，通常 10-30s，冷启动可达 2 分钟）</div>
+        <AiWaitHint
+          v-if="kitLoading"
+          :elapsed-label="kitElapsedLabel"
+          :cancel-visible="kitCancelVisible"
+          hint="首次调用可能因后端冷启动需要 1-2 分钟"
+          @cancel="cancelKitWait"
+        />
         <div v-else-if="kitError" class="modal-sub is-error">{{ kitError }}</div>
 
         <template v-else-if="kit">
@@ -568,6 +577,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, BaseTag, LoadErrorState, MapOpenLink } from '../components'
+import AiWaitHint from '../components/AiWaitHint.vue'
+import { useAiWait } from '../utils/aiWait'
 import ApplicationInsightsCard from '../components/ApplicationInsightsCard.vue'
 import { normalizeInsights, type ApplicationInsights } from '../utils/applicationInsights'
 import { EMPTY } from '../utils/format'
@@ -851,19 +862,34 @@ const kitTarget = ref<Application | null>(null)
 const kit = ref<ApplyKit | null>(null)
 const kitLoading = ref(false)
 const kitError = ref('')
+// 体验审计二轮 #3：整理投递材料是 AI 调用，弹窗内必须有已等待时长与停止出口
+const kitWait = useAiWait()
+const kitElapsedLabel = kitWait.elapsedLabel
+const kitCancelVisible = kitWait.cancelVisible
 
 async function openApplyKit(a: Application) {
   kitTarget.value = a
   kit.value = null
   kitError.value = ''
   kitLoading.value = true
-  try {
-    kit.value = (await api.get(`/api/application/${a.id}/apply-kit`)) as unknown as ApplyKit
-  } catch (e) {
-    kitError.value = getErrMessage(e, '整理投递材料失败，请重试')
-  } finally {
-    kitLoading.value = false
+  const result = await kitWait.run(async (signal) =>
+    api.get(`/api/application/${a.id}/apply-kit`, { signal }) as unknown as Promise<ApplyKit>,
+  )
+  kitLoading.value = false
+  if (!result.ok) {
+    if (result.cancelled) {
+      closeApplyKit()
+      ElMessage.info('已停止等待，可稍后重试「投递助手」')
+    } else {
+      kitError.value = getErrMessage(result.error, '整理投递材料失败，请重试')
+    }
+    return
   }
+  kit.value = result.value
+}
+
+function cancelKitWait() {
+  kitWait.cancel()
 }
 
 function closeApplyKit() {

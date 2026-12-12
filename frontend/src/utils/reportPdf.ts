@@ -184,7 +184,7 @@ export function buildReportHtml(p: ReportExportPayload): string {
   <h2>逐题得分</h2>
   <ol class="qlist">${questions}</ol>
 
-  <div class="foot">由 AI 智能面试辅助平台生成</div>
+  <div class="foot">由 OfferGo 生成</div>
 </body>
 </html>`
 }

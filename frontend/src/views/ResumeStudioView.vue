@@ -449,9 +449,21 @@ async function save() {
  */
 async function onAutofill() {
   if (docId.value == null) {
-    // 自动填充按「已保存的简历文档」抽取；未保存时先告知，而不是静默无反应
-    ElMessage.warning('请先点「保存」创建这份简历，再从已有简历填充')
-    return
+    // 体验审计二轮 #2：此前这里只弹一个易错过的 toast 让用户「先点保存」，
+    // 用户感知就是「点了没反应」。现在直接把当前编辑内容落库为草稿（与「保存」
+    // 的创建分支同一接口），再继续填充 —— 按钮不再形同虚设。
+    try {
+      const created = (await api.post('/api/resume/documents', {
+        templateId: templateId.value,
+        title: docTitle.value || '未命名简历',
+        docData: JSON.stringify(doc.value),
+      })) as unknown as { id: number }
+      docId.value = created.id
+      ElMessage.success('已为这份简历创建草稿，开始读取你上传过的简历')
+    } catch (e) {
+      ElMessage.error(getErrMessage(e, '创建简历草稿失败，请先手动点「保存」再试'))
+      return
+    }
   }
   if (!isDocEmpty(doc.value)) {
     try {

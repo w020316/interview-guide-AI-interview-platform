@@ -70,7 +70,8 @@ public class JobAnalysisService {
                 .append("2. 所有字符串必须使用 ASCII 双引号 \"，禁止使用单引号或中文引号\n")
                 .append("3. 字符串值内禁止裸换行符、回车符、制表符；如需换行请用分号分隔\n")
                 .append("4. 不要输出任何注释、解释、前后缀文字\n")
-                .append("5. 输出格式：\n")
+                .append("5. 全部字段值必须使用简体中文（岗位名称、ATS 关键词等技术专有名词可保留英文原文）；即使 JD 本身是英文，分析结论也必须用中文输出\n")
+                .append("6. 输出格式：\n")
                 .append("{\n")
                 .append("  \"jobTitle\": \"岗位名称\",\n")
                 .append("  \"summary\": \"一句话概括这个岗位做什么\",\n")
@@ -109,7 +110,8 @@ public class JobAnalysisService {
                 .append("2. 所有字符串必须使用 ASCII 双引号 \"，禁止使用单引号或中文引号\n")
                 .append("3. 字符串值内禁止裸换行符、回车符、制表符\n")
                 .append("4. 不要输出任何注释、解释、前后缀文字\n")
-                .append("5. 输出格式：\n")
+                .append("5. 全部字段值必须使用简体中文（技术专有名词可保留英文原文）；即使 JD 或简历是英文，诊断结论也必须用中文输出\n")
+                .append("6. 输出格式：\n")
                 .append("{\n")
                 .append("  \"overallMatchScore\": 75,\n")
                 .append("  \"summary\": \"一句话总结匹配情况\",\n")
@@ -194,7 +196,8 @@ public class JobAnalysisService {
                 .append("2. 严格基于【候选人简历】中的真实经历与技能，严禁编造简历中未出现的技术栈、项目或数据（如简历未提及某框架则不得声称熟练掌握）\n")
                 .append("3. 突出与岗位的匹配度，用简历中已有的量化数据说话\n")
                 .append("4. 严禁输出任何占位符（如 [填写具体院校]、[公司名] 等），缺失信息直接略过\n")
-                .append("5. 语气自然得体，避免模板化套话")
+                .append("5. 全文必须使用简体中文（技术专有名词、公司名可保留英文原文）；即使 JD 或简历是英文，生成结果也必须用中文输出\n")
+                .append("6. 语气自然得体，避免模板化套话")
                 .toString();
 
         String response = callAiRaw(prompt, "letter-" + type);

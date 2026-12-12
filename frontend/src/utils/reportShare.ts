@@ -157,7 +157,7 @@ export async function generateShareCard(p: ShareCardPayload): Promise<void> {
   // 底部署名
   ctx.fillStyle = '#94a3b8'
   ctx.font = '400 14px system-ui, sans-serif'
-  ctx.fillText('AI 智能面试辅助平台 · 基于 AI 评估生成', 40, H - 48)
+  ctx.fillText('OfferGo · AI 智能面试辅助平台', 40, H - 48)
 
   // 下载 PNG
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
