@@ -24,7 +24,11 @@
           <div class="head-title">{{ latest.title }}</div>
           <div class="head-meta">
             <span class="version-badge">v{{ latest.version }}</span>
-            <span class="version-date">{{ latest.date }}</span>
+            <!-- v1.97.0：日期旁补具体发布时间。同一天连发多版时，只写日期无法分辨先后；
+                 时间只在有值时渲染（历史条目当时未记录，不编造）。 -->
+            <time class="version-date" :datetime="isoOf(latest)">
+              {{ latest.date }}<template v-if="latest.time"> {{ latest.time }}</template>
+            </time>
           </div>
         </div>
       </div>
@@ -47,7 +51,9 @@
           <div v-for="entry in historyWithUserItems" :key="entry.version" class="history-item">
             <div class="history-head">
               <span class="version-badge sm">v{{ entry.version }}</span>
-              <span class="version-date">{{ entry.date }}</span>
+              <time class="version-date" :datetime="isoOf(entry)">
+                {{ entry.date }}<template v-if="entry.time"> {{ entry.time }}</template>
+              </time>
             </div>
             <ul class="history-items">
               <li v-for="(item, idx) in entry.items" :key="idx">{{ item }}</li>
@@ -102,10 +108,15 @@ function userItemsOf(entry: { items: Array<string | { text: string; level?: 'use
 
 const latestUserItems = computed(() => userItemsOf(latest.value))
 
+/** `<time datetime>` 需要合法值：有具体时间时用 ISO 形式，否则只到日 */
+function isoOf(entry: { date: string; time?: string }): string {
+  return entry.time ? `${entry.date}T${entry.time}` : entry.date
+}
+
 /** 历史版本：仅保留仍有用户可见条目的版本 */
 const historyWithUserItems = computed(() =>
   CHANGELOG.slice(1)
-    .map((e) => ({ version: e.version, date: e.date, items: userItemsOf(e) }))
+    .map((e) => ({ version: e.version, date: e.date, time: e.time, items: userItemsOf(e) }))
     .filter((e) => e.items.length > 0)
 )
 

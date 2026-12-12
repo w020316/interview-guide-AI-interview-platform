@@ -242,7 +242,9 @@
                 @click="showDetail(job)"
               >{{ job.title }}</button>
             </h3>
-            <span class="job-salary">{{ job.salary || '面议' }}</span>
+            <!-- v1.97.0：「面议」不是薪资数据，用次级色与实发薪资区分，
+                 避免满屏绿色数字让人误以为每条岗位都有明确薪水 -->
+            <span class="job-salary" :class="{ 'is-negotiable': !job.salary }">{{ job.salary || '面议' }}</span>
           </div>
           <div class="job-company">{{ job.companyName }}</div>
           <div class="job-meta">
@@ -1719,6 +1721,13 @@ onMounted(() => {
   white-space: nowrap;
 }
 
+/* 「面议 / 薪资保密」等非数字薪资降级展示：同尺寸但次级色，不与真实薪资抢层级 */
+.job-salary.is-negotiable {
+  color: var(--c-text-tertiary);
+  font-weight: 500;
+  font-size: 14px;
+}
+
 .job-company {
   margin-top: 4px;
   font-size: 14px;
@@ -2041,6 +2050,15 @@ onMounted(() => {
     align-items: center;
     width: 100%;
     justify-content: space-between;
+    gap: 12px;
+  }
+
+  /* v1.97.0：移动端把「长期有效 / 截止日期」贴着收藏按钮左对齐、占据剩余宽度。
+     此前它被 space-between 放在正中间，两侧留白不等、看起来像悬空的孤立文案；
+     左对齐后卡片底部形成「[收藏] 状态 …… [立即申请]」的清晰分组。 */
+  .job-card-side .deadline {
+    flex: 1;
+    text-align: left;
   }
 
   /* 移动端触控目标提到 48px（DESIGN.md：阶段五起移动端 48px） */

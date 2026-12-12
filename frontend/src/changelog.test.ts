@@ -80,6 +80,18 @@ describe('changelog 内容分级', () => {
         expect(title.includes(bad), `标题不应含技术术语 ${bad}`).toBe(false)
       }
     })
+
+    it('带具体时间的版本，时间必须是 HH:mm（v1.97.0）', () => {
+      for (const e of CHANGELOG) {
+        if (e.time != null) {
+          expect(e.time, `${e.version} 的时间格式非法：${e.time}`).toMatch(/^\d{2}:\d{2}$/)
+        }
+      }
+    })
+
+    it('最新版本必须带具体发布时间（同日多版可区分先后）', () => {
+      expect(CHANGELOG[0].time, `最新版本 ${CHANGELOG[0].version} 缺少 time`).toBeTruthy()
+    })
   })
 })
 

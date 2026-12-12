@@ -85,15 +85,20 @@ const shownLinks = computed<MapLink[]>(() =>
   color: var(--c-text-quaternary);
 }
 
+/* v1.97.0：从品牌强调色降为次级信息色。
+ * 此前「地图」与地点之间用强调色 + 虚线下划线，在岗位卡片里比岗位标题更抢眼；
+ * 它是辅助动作，不该和 JD 元信息争夺注意力。hover/focus 时才回到强调色。 */
 .map-open-link {
-  color: var(--c-accent);
+  color: var(--c-text-tertiary);
   text-decoration: none;
-  border-bottom: 1px dashed var(--c-accent-line);
+  border-bottom: 1px dotted var(--c-border-strong);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .map-open-link:hover {
   color: var(--c-accent-hover);
   border-bottom-style: solid;
+  border-bottom-color: var(--c-accent-hover);
 }
 
 .map-open-link:focus-visible {

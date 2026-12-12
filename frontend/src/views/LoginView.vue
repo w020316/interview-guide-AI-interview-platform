@@ -1043,12 +1043,52 @@ async function handleRegister() {
   font-weight: 400;
 }
 
-.remember-me input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
+/* v1.97.0：复选框改为主题化自绘。
+ * 此前用原生 checkbox + accent-color：深色主题下未勾选时是纯白方块，
+ * 在 #14100d 的卡片上亮得刺眼，且与全站圆角/发丝边框体系割裂。 */
+.remember-me input[type="checkbox"],
+.agree-terms input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   margin: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-elevated);
   cursor: pointer;
-  accent-color: var(--brand-primary);
+  display: inline-grid;
+  place-content: center;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.remember-me input[type="checkbox"]::after,
+.agree-terms input[type="checkbox"]::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--c-on-primary);
+  border-bottom: 2px solid var(--c-on-primary);
+  transform: rotate(-45deg) translateY(-1px) scale(0);
+  transition: transform var(--transition-fast);
+}
+
+.remember-me input[type="checkbox"]:checked,
+.agree-terms input[type="checkbox"]:checked {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+
+.remember-me input[type="checkbox"]:checked::after,
+.agree-terms input[type="checkbox"]:checked::after {
+  transform: rotate(-45deg) translateY(-1px) scale(1);
+}
+
+.remember-me input[type="checkbox"]:focus-visible,
+.agree-terms input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
 /* ── 字段错误提示 ── */

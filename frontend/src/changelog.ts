@@ -16,6 +16,13 @@ export type ChangelogLevel = 'user' | 'tech'
 export interface ChangelogEntry {
   version: string
   date: string
+  /**
+   * 发布的具体时间（HH:mm，北京时间）。
+   *
+   * <p>只写日期时，同一天发多个版本（本项目实测一天 3~4 版）在更新记录里完全分不清先后。
+   * 新版本必须填；历史条目当时没有记录，保持缺省，UI 只在有值时展示。
+   */
+  time?: string
   title: string
   items: Array<string | { text: string; level?: ChangelogLevel }>
 }
@@ -91,9 +98,23 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.96.0'
+export const CURRENT_VERSION = '1.97.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.97.0',
+    date: '2026-12-12',
+    time: '23:55',
+    title: '版本 1.97.0 · 界面细节打磨',
+    items: [
+      { text: '版本更新记录现在会显示具体发布时间（精确到分钟）：同一天连发几版也能看清先后顺序', level: 'user' },
+      { text: '登录页「记住用户名 / 同意协议」的勾选框改为跟随深色主题：不再是一个刺眼的白方块，勾选后显示品牌色的对勾', level: 'user' },
+      { text: '招聘广场岗位卡片：「面议」不再用和真实薪资一样的绿色高亮，一眼能分清哪些岗位写了明确薪水', level: 'user' },
+      { text: '招聘广场岗位卡片：地点后的「地图」入口降为次级样式，不再比岗位标题更抢眼；鼠标移上去才高亮', level: 'user' },
+      { text: '招聘广场移动端：卡片底部改为「收藏 — 截止状态 — 立即申请」左中右分组，状态文案不再悬在正中间', level: 'user' },
+      { text: '复选框自绘样式补了键盘焦点环，Tab 键聚焦时可见', level: 'tech' },
+    ],
+  },
   {
     version: '1.96.0',
     date: '2026-12-12',
