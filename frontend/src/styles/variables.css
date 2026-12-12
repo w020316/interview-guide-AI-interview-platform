@@ -628,15 +628,19 @@ p {
   --shadow-brand: 0 2px 8px rgba(20, 184, 166, 0.18);
 }
 
-/* ── Element Plus 颜色令牌对齐（v1.97.1）──
+/* ── Element Plus 颜色令牌对齐（v1.97.1，v1.97.2 提升选择器权重）──
  * 为什么需要：本项目用 [data-theme='dark'] 切主题，而 Element Plus 的暗色主题
  * 只在 html.dark 下生效。线上实测出现过 <html data-theme="dark"> 但 .dark 类缺失的
- * 瞬间/环境 —— 此时 EP 弹窗、抽屉、消息框会退回**白底**，而项目文字令牌已是浅色，
+ * 状态 —— 此时 EP 弹窗、抽屉、消息框会退回**白底**，而项目文字令牌已是浅色，
  * 结果是「白底浅字」几乎不可读。
  * 这里把 EP 的核心颜色令牌直接映射到本项目色板：主题不再依赖某一个 class，
  * 且弹窗底色与卡片（--c-surface 暖深灰）一致，而不是 EP 默认的冷灰 #141414。
+ *
+ * ⚠️ 选择器必须是 html[data-theme='dark']（权重 0,1,1）：
+ *    EP 的暗色规则写在 html.dark 下（同为 0,1,1），单用 [data-theme] 只有 0,1,0，
+ *    永远被覆盖 —— v1.97.1 首次上线时正是因此没有生效（弹窗仍是 #141414）。
  */
-[data-theme='dark'] {
+html[data-theme='dark'] {
   --el-bg-color: var(--c-surface);
   --el-bg-color-page: var(--c-bg);
   --el-bg-color-overlay: var(--c-surface-elevated);

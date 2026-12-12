@@ -98,9 +98,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.97.1'
+export const CURRENT_VERSION = '1.97.2'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.97.2',
+    date: '2026-12-13',
+    time: '00:45',
+    title: '版本 1.97.2 · 深色弹窗底色修正',
+    items: [
+      { text: '深色模式下弹窗底色与页面卡片完全一致（上一版因样式优先级未生效，弹窗仍是另一套灰色）', level: 'user' },
+      { text: '修正 Element Plus 暗色令牌与项目主题的选择器权重冲突（html[data-theme] 与 html.dark 同级覆盖）', level: 'tech' },
+    ],
+  },
   {
     version: '1.97.1',
     date: '2026-12-13',
