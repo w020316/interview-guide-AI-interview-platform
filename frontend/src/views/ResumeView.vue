@@ -29,25 +29,7 @@
           </div>
         </el-upload>
 
-        <div class="field-row">
-          <label>目标岗位</label>
-          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
-            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
-              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
-                <div class="job-group-title">{{ group.label }}</div>
-                <button
-                  v-for="item in group.items"
-                  :key="item"
-                  type="button"
-                  class="job-option"
-                  :class="{ active: targetJob === item }"
-                  @mousedown.prevent="selectJob(item)"
-                >{{ item }}</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TargetJobPicker v-model="targetJob" />
       </div>
 
       <div v-else-if="tab === 'import'" class="import-area">
@@ -186,25 +168,7 @@
           {{ importLoading ? '抓取分析中...' : '从 URL 导入' }}
         </button>
 
-        <div class="field-row" style="margin-top: 4px;">
-          <label>目标岗位</label>
-          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
-            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
-              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
-                <div class="job-group-title">{{ group.label }}</div>
-                <button
-                  v-for="item in group.items"
-                  :key="item"
-                  type="button"
-                  class="job-option"
-                  :class="{ active: targetJob === item }"
-                  @mousedown.prevent="selectJob(item)"
-                >{{ item }}</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TargetJobPicker v-model="targetJob" class="import-job" />
       </div>
 
       <div v-else class="text-area">
@@ -212,25 +176,7 @@
           <label>简历内容</label>
           <BaseTextarea v-model="resumeText" :rows="10" placeholder="粘贴你的简历文本..." />
         </div>
-        <div class="field-row">
-          <label>目标岗位</label>
-          <div class="job-select-wrap" @focusin="jobDropdownOpen = true" @focusout="onJobFocusOut">
-            <BaseInput v-model="targetJob" block placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-            <div v-if="jobDropdownOpen && filteredJobGroups.length" class="job-dropdown">
-              <div v-for="group in filteredJobGroups" :key="group.label" class="job-group">
-                <div class="job-group-title">{{ group.label }}</div>
-                <button
-                  v-for="item in group.items"
-                  :key="item"
-                  type="button"
-                  class="job-option"
-                  :class="{ active: targetJob === item }"
-                  @mousedown.prevent="selectJob(item)"
-                >{{ item }}</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TargetJobPicker v-model="targetJob" />
         <button class="btn-analyze" :disabled="loading" @click="analyzeText">
           <span v-if="loading" class="spinner"></span>
           {{ loading ? '分析中...' : '开始分析' }}
@@ -499,6 +445,7 @@ import {
 } from '../utils/resumeIntake'
 import renderMarkdown from '../utils/markdown'
 import { BaseInput, BaseTextarea } from '../components'
+import TargetJobPicker from '../components/TargetJobPicker.vue'
 import ResumePlatformImport from '../components/ResumePlatformImport.vue'
 import AiWaitHint from '../components/AiWaitHint.vue'
 import { useAiWait } from '../utils/aiWait'
@@ -530,29 +477,8 @@ function goInterview() {
 
 const tab = ref('upload')
 const resumeText = ref('')
+/** 目标岗位：自由输入，可由 TargetJobPicker 的常见岗位列表辅助填写（v1.93.0） */
 const targetJob = ref('')
-const jobDropdownOpen = ref(false)
-const JOB_GROUPS = [
-  { label: '技术研发', items: ['Java 后端开发工程师', '前端开发工程师', 'Python 开发工程师', '算法工程师', '测试工程师', '运维 / DevOps'] },
-  { label: '产品与设计', items: ['产品经理', 'UI/UX 设计师', '项目经理', '运营专员', '新媒体运营'] },
-  { label: '金融与财会', items: ['会计 / 财务', '审计专员', '金融分析师', '银行管培生'] },
-  { label: '教育与医疗', items: ['中小学教师', '高校辅导员', '临床医生', '护士', '药师'] },
-  { label: '市场与职能', items: ['市场营销', '销售经理', '人力资源 (HR)', '行政专员', '法务专员'] },
-]
-const filteredJobGroups = computed(() => {
-  const q = targetJob.value.trim().toLowerCase()
-  if (!q) return JOB_GROUPS
-  return JOB_GROUPS
-    .map(g => ({ label: g.label, items: g.items.filter(i => i.toLowerCase().includes(q)) }))
-    .filter(g => g.items.length > 0)
-})
-function selectJob(item: string) {
-  targetJob.value = item
-  jobDropdownOpen.value = false
-}
-function onJobFocusOut() {
-  setTimeout(() => { jobDropdownOpen.value = false }, 120)
-}
 const loading = ref(false)
 const result = ref('')
 const parseError = ref('')
@@ -1248,6 +1174,11 @@ function formatDate() {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* 「从其他平台导入」Tab 里，岗位选择器紧跟在上传按钮后面，补一点间距 */
+.import-job {
+  margin-top: 4px;
 }
 
 .upload-area :deep(.el-upload-dragger) {

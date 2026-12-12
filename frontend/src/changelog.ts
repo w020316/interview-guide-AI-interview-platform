@@ -86,9 +86,23 @@ export function decideChangelogAction(seen: string | null): ChangelogDecision {
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.92.2'
+export const CURRENT_VERSION = '1.93.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.93.0',
+    date: '2026-12-12',
+    title: '版本 1.93.0 · 登录注册不再挤成一团',
+    items: [
+      { text: '「忘记密码」改成独立页面：不再和注册表单上下叠在同一张卡片里，返回登录有单独的入口', level: 'user' },
+      { text: '简历分析的目标岗位改成标准下拉：点箭头或输入才展开，列表限高可滚动，支持 ↑↓ / Enter / Esc，也可以直接输入任意岗位名', level: 'user' },
+      { text: '手机端页脚修复：协议与版本入口改成整齐的 3×2 排列，不再两行胶囊互相压住', level: 'user' },
+      { text: '手机端登录卡片去掉与导航栏重复的第二个 logo，首屏少占一行高度', level: 'user' },
+      { text: '首页准备度卡片的「示例」标注不再重复出现两次', level: 'user' },
+      { text: '前端：找回密码拆为 /forgot-password 路由；register 分支由 v-else 改为显式判断，修掉两道表单同时渲染的缺陷', level: 'tech' },
+      { text: '前端：目标岗位选择器抽成 TargetJobPicker 组件，替换原先三处重复的内联实现（旧实现的分组面板全项目没有任何 CSS 规则）', level: 'tech' },
+    ],
+  },
   {
     version: '1.92.2',
     date: '2026-12-12',

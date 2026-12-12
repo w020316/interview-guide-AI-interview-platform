@@ -316,31 +316,37 @@
             <span>AI 面试助手</span>
           </div>
           <p class="footer-desc">基于 Spring Boot 4.1 + Spring AI 2.0 + Vue 3 构建，为求职者打造的智能面试准备平台 · AI 生成内容仅供参考</p>
-          <p class="footer-copy">
-            © 2026 AI 面试助手 · MIT License
-            <button class="version-link" @click="openLegalDialog('terms')">用户协议</button>
-            <button class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
-            <button class="version-link" @click="openLegalDialog('faq')">帮助与 FAQ</button>
-            <button class="version-link" @click="openLegalDialog('feedback')">意见反馈</button>
-            <button class="version-link" @click="openLegalDialog('about')">关于我们</button>
-            <button class="version-link" @click="openChangelog">
-              v{{ CURRENT_VERSION }}
-              <!-- v1.34.1（UX P2-3）：存在未读更新时给一个轻量红点提示，
-                   替代「首访直接弹模态框遮挡首屏」的打扰式提醒 -->
-              <span v-if="hasUnreadChangelog" class="version-dot" aria-label="有更新" />
-            </button>
-            <!-- PWA 新版本提示（第三批 D）：prompt 模式，用户主动点击才刷新，
-                 绝不静默打断作答；无更新时不占位 -->
-            <button
-              v-if="needRefresh"
-              class="update-link"
-              :aria-label="'有新版本可用，点击刷新'"
-              @click="applyUpdate"
-            >
-              <span class="update-dot" aria-hidden="true" />
-              有新版本，点击刷新
-            </button>
-          </p>
+          <!-- v1.93.0 移动端修复：版权与链接拆成两层 flex 容器。
+               此前是一段行内文字后面跟 6 个 48px 高的胶囊按钮，靠 margin-left 挤在一起，
+               窄屏换行后行与行之间没有 gap（还带着 -4px 负边距），实测 390 宽下
+               两行按钮直接叠在一起，看起来像一堆错位的标签。 -->
+          <div class="footer-copy">
+            <span class="footer-copyright">© 2026 AI 面试助手 · MIT License</span>
+            <div class="footer-links">
+              <button class="version-link" @click="openLegalDialog('terms')">用户协议</button>
+              <button class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
+              <button class="version-link" @click="openLegalDialog('faq')">帮助与 FAQ</button>
+              <button class="version-link" @click="openLegalDialog('feedback')">意见反馈</button>
+              <button class="version-link" @click="openLegalDialog('about')">关于我们</button>
+              <button class="version-link" @click="openChangelog">
+                v{{ CURRENT_VERSION }}
+                <!-- v1.34.1（UX P2-3）：存在未读更新时给一个轻量红点提示，
+                     替代「首访直接弹模态框遮挡首屏」的打扰式提醒 -->
+                <span v-if="hasUnreadChangelog" class="version-dot" aria-label="有更新" />
+              </button>
+              <!-- PWA 新版本提示（第三批 D）：prompt 模式，用户主动点击才刷新，
+                   绝不静默打断作答；无更新时不占位 -->
+              <button
+                v-if="needRefresh"
+                class="update-link"
+                :aria-label="'有新版本可用，点击刷新'"
+                @click="applyUpdate"
+              >
+                <span class="update-dot" aria-hidden="true" />
+                有新版本，点击刷新
+              </button>
+            </div>
+          </div>
         </div>
       </footer>
 
@@ -1289,20 +1295,38 @@ function logout() {
 }
 
 .footer-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
   font-family: var(--font-sans);
   font-size: 12px;
   color: var(--c-text-tertiary);
   margin: 0;
 }
 
+.footer-copyright {
+  white-space: nowrap;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .version-link {
   display: inline-flex;
   align-items: center;
   position: relative;
-  /* v1.48.0（第六轮 UX P3）：命中区此前仅约 18px，移动端难点。
-     min-height 提到 24px；用负 margin 抵消多出的高度，避免撑高页脚行高。 */
+  /* 命中区由 min-height 保证（触控档 44/48px）。
+     间距交给父级 .footer-links 的 gap —— 旧版用 margin-left 压缩行内排布，
+     窄屏换行时行与行之间没有间距，两行胶囊会叠在一起。 */
   min-height: 24px;
-  margin: -4px 0 -4px 8px;
+  margin: 0;
   padding: 2px 10px;
   font-family: var(--font-sans);
   font-size: 12px;
@@ -1339,7 +1363,7 @@ function logout() {
   align-items: center;
   gap: 6px;
   min-height: 24px;
-  margin: -4px 0 -4px 8px;
+  margin: 0;
   padding: 2px 10px;
   font-family: var(--font-sans);
   font-size: 12px;
@@ -1592,6 +1616,35 @@ function logout() {
 
   .md-item {
     min-height: 48px;
+  }
+}
+
+/* ── 移动端页脚（v1.93.0）──
+ * 版权与链接改为上下两层：宽 390 时 6 个胶囊一行放不下，混排会让
+ * 第一行只剩半截、第二行居中，像错位的标签墙。分层后每层各自居中换行。 */
+@media (max-width: 768px) {
+  .app-footer {
+    padding: 28px 16px;
+  }
+
+  .footer-copy {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .footer-links {
+    /* 3 列网格：6 个胶囊在 390 宽下按 5+1 换行会剩一个孤零零的版本号，
+       改成固定三列后是整齐的 3×2 两行 */
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: center;
+    gap: 4px 8px;
+  }
+
+  .version-link {
+    /* 触控命中区仍按设计系统 ≥44px，压缩的只是胶囊内边距与之间的间距 */
+    min-height: 44px;
+    padding: 2px 8px;
   }
 }
 </style>

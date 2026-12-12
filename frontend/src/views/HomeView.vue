@@ -83,7 +83,9 @@
           <div class="visual-stage">
             <div class="visual-card">
               <div class="visual-head">
-                <span class="visual-title">本轮准备度<span v-if="mode === 'demo'" class="demo-badge">示例</span></span>
+                <!-- 示例态只在右侧状态位标一次「示例」：此前标题行还挂了一个同名胶囊，
+                     同一张 300px 宽的卡片里出现两个「示例」，移动端尤其像重复渲染 -->
+                <span class="visual-title">本轮准备度</span>
                 <span class="visual-ready">{{ readyText }}</span>
               </div>
               <div class="visual-score">
@@ -655,20 +657,8 @@ const steps = [
   color: var(--c-text);
 }
 
-/* P2-B：示例卡标注——未登录/数据不可用时明示这是演示数据，不是用户真实状态 */
-.demo-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 7px;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  color: var(--c-text-secondary);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-full);
-  vertical-align: 1px;
-}
+/* P2-B：示例状态的标注由右侧 .visual-ready 承担（demo 态文案即「示例」），
+   标题行不再重复挂第二枚同文案胶囊 */
 
 .visual-ready {
   display: inline-flex;

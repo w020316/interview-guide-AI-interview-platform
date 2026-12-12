@@ -57,20 +57,11 @@
     <main class="auth-main">
       <div class="auth-card fade-in-up">
         <div class="card-header">
-          <div class="mobile-brand">
-            <span class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
-            <span class="brand-text">AI 面试助手</span>
-          </div>
-          <h2>{{ activeTab === 'login' ? '欢迎回来' : activeTab === 'register' ? '创建账号' : '找回密码' }}</h2>
-          <p>{{ activeTab === 'login' ? '登录后继续你的面试准备' : activeTab === 'register' ? '注册后即可开始使用' : '通过注册邮箱核验身份并重置密码' }}</p>
+          <h2>{{ pageTitle }}</h2>
+          <p>{{ pageSubtitle }}</p>
         </div>
 
-        <div class="tab-switch">
+        <div v-if="!isForgotPage" class="tab-switch">
           <button :class="{ active: activeTab === 'login' }" @click="activeTab = 'login'">登录</button>
           <button :class="{ active: activeTab === 'register' }" @click="activeTab = 'register'">注册</button>
         </div>
@@ -115,7 +106,7 @@
           </span>
         </div>
 
-        <form v-if="activeTab === 'login'" @submit.prevent="handleLogin" class="auth-form">
+        <form v-if="!isForgotPage && activeTab === 'login'" @submit.prevent="handleLogin" class="auth-form">
           <div class="field">
             <label>用户名</label>
             <div class="input-wrap">
@@ -185,7 +176,7 @@
           </button>
         </form>
 
-        <form v-else @submit.prevent="handleRegister" class="auth-form">
+        <form v-else-if="!isForgotPage && activeTab === 'register'" @submit.prevent="handleRegister" class="auth-form">
           <div class="field">
             <label>用户名 <span class="hint">2-32 位，支持中文</span></label>
             <div class="input-wrap">
@@ -257,7 +248,7 @@
           </button>
         </form>
 
-        <form v-if="activeTab === 'forgot'" @submit.prevent="handleForgotReset" class="auth-form">
+        <form v-if="isForgotPage" @submit.prevent="handleForgotReset" class="auth-form">
           <div class="field">
             <label>用户名</label>
             <div class="input-wrap">
@@ -288,7 +279,12 @@
           </button>
         </form>
 
-        <p class="auth-foot">
+        <!-- 页脚入口：找回密码是独立页面（v1.93.0），这里只留「回登录」一条出路，
+             不再和注册表单混在同一张卡片里 -->
+        <p v-if="isForgotPage" class="auth-foot">
+          <button class="link-btn" @click="router.push('/login')">← 返回登录</button>
+        </p>
+        <p v-else class="auth-foot">
           {{ activeTab === 'login' ? '还没有账号？' : '已有账号？' }}
           <button class="link-btn" @click="activeTab = activeTab === 'login' ? 'register' : 'login'">
             {{ activeTab === 'login' ? '立即注册' : '去登录' }}
@@ -305,12 +301,13 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 /**
- * 忘记密码：切到内置的「找回密码」表单（用户名 + 注册邮箱核验）。
- * 此前这里只弹一个「请联系管理员」的信息框，等于把入口做成了死路（P0-2）。
+ * 忘记密码（v1.93.0）：从「登录/注册卡片里的第三个 Tab」改成独立页面 `/forgot-password`。
+ * 原先它和注册共用同一张卡片，注册分支又写成 v-else，于是两道表单同时渲染、
+ * 上下叠成一大坨；入口也从表单内的跳转改为真正的路由跳转，浏览器返回键才有意义。
  */
 function onForgotPassword() {
   lastError.value = ''
-  activeTab.value = 'forgot'
+  router.push('/forgot-password')
 }
 import api, { getErrMessage, isColdStartError } from '../api'
 import { setAuth, clearAuth } from '../auth'
@@ -321,7 +318,18 @@ import { validatePassword } from '../utils/passwordPolicy'
 
 const router = useRouter()
 const route = useRoute()
-const activeTab = ref<'login' | 'register' | 'forgot'>(route.path === '/register' ? 'register' : 'login')
+const activeTab = ref<'login' | 'register'>(route.path === '/register' ? 'register' : 'login')
+
+/** 当前是否在独立的「找回密码」页（/forgot-password） */
+const isForgotPage = computed(() => route.path === '/forgot-password')
+const pageTitle = computed(() =>
+  isForgotPage.value ? '找回密码' : activeTab.value === 'login' ? '欢迎回来' : '创建账号'
+)
+const pageSubtitle = computed(() =>
+  isForgotPage.value
+    ? '通过注册邮箱核验身份并重置密码'
+    : activeTab.value === 'login' ? '登录后继续你的面试准备' : '注册后即可开始使用'
+)
 const agreeTerms = ref(false)
 const loading = ref(false)
 const loginForm = ref({ username: '', password: '' })
@@ -530,7 +538,8 @@ async function handleForgotReset() {
     loginForm.value.username = username.trim()
     loginForm.value.password = ''
     forgotForm.value = { username: '', email: '', newPassword: '', confirmPassword: '' }
-    activeTab.value = 'login'
+    // 重置成功回到登录页：resetNotice 会随组件实例一起带过去（同一组件、仅路由变化）
+    router.push('/login')
   } catch (e: unknown) {
     const msg = getErrMessage(e, '重置密码失败')
     lastError.value = msg
@@ -639,19 +648,6 @@ async function handleRegister() {
   color: var(--c-on-primary);
 }
 
-/* mobile-brand 在白底卡片中：深绿边框 + 深绿图标 */
-.mobile-brand .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: var(--brand-primary-light);
-  border: 1px solid var(--brand-primary-100);
-  color: var(--brand-primary);
-}
-
 .aside-brand .brand-text {
   font-size: 17px;
   font-weight: 600;
@@ -754,19 +750,6 @@ async function handleRegister() {
 
 .card-header {
   margin-bottom: 24px;
-}
-
-.mobile-brand {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-
-.mobile-brand .brand-text {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--c-text);
 }
 
 .card-header h2 {
@@ -1168,11 +1151,11 @@ async function handleRegister() {
   .auth-aside {
     display: none;
   }
-  .mobile-brand {
-    display: flex;
-  }
+  /* v1.93.0：卡片内的 .mobile-brand 不再出现 —— 它在设计之初是给「没有顶部导航」的
+     场景准备的回退品牌位，而现在所有认证页都带导航栏，同一个 logo 会在首屏出现两次，
+     还额外吃掉 60px 高度。 */
   .auth-main {
-    padding: 32px 20px;
+    padding: 24px 20px 32px;
     background: var(--c-bg);
   }
   .auth-card {

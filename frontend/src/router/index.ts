@@ -6,6 +6,9 @@ const routes = [
   { path: '/',          component: () => import('../views/HomeView.vue'),      meta: { requiresAuth: false } },
   { path: '/login',     component: () => import('../views/LoginView.vue'),     meta: { requiresAuth: false } },
   { path: '/register',  component: () => import('../views/LoginView.vue'),     meta: { requiresAuth: false } },
+  // v1.93.0：找回密码独立成页。此前它和「注册」共用同一张卡片，
+  // 且 register 分支用的是 v-else，导致两道表单同时渲染、上下叠在一起。
+  { path: '/forgot-password', component: () => import('../views/LoginView.vue'), meta: { requiresAuth: false } },
   { path: '/resume',    component: () => import('../views/ResumeView.vue'),    meta: { requiresAuth: true  } },
   { path: '/resume/history', component: () => import('../views/ResumeHistoryView.vue'), meta: { requiresAuth: true } },
   // v1.67.0：简历工作台（模板库 + 结构化编辑器 + 打印导出）
@@ -47,12 +50,14 @@ const router = createRouter({
 })
 
 // 路由守卫：未登录或 token 格式非法时跳转到 /login，并记录 redirect 参数
+const AUTH_PATHS = ['/login', '/register', '/forgot-password']
+
 router.beforeEach((to) => {
   // I6：已登录用户访问 /login 直接回首页，避免"已登录仍显示登录表单"的双状态
-  if ((to.path === '/login' || to.path === '/register') && isLoggedIn()) {
+  if (AUTH_PATHS.includes(to.path) && isLoggedIn()) {
     return { path: '/' }
   }
-  if (to.path === '/login' || to.path === '/register') {
+  if (AUTH_PATHS.includes(to.path)) {
     return true
   }
   if (to.meta.requiresAuth && !isLoggedIn()) {
@@ -82,6 +87,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/': '首页',
   '/login': '登录',
   '/register': '注册',
+  '/forgot-password': '找回密码',
   '/resume': '简历分析',
   '/resume/history': '简历历史',
   '/resume/studio': '简历模板',
