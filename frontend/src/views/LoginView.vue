@@ -181,6 +181,14 @@
           <button v-if="showRetry" type="button" class="btn-retry" @click="handleLogin">
             {{ retryLabel }}
           </button>
+          <!-- v1.105.x：GitHub OAuth 登录（后端未配置时 /github/url 返回 enabled:false，按钮隐藏） -->
+          <div v-if="githubEnabled" class="oauth-divider" role="separator">或</div>
+          <button v-if="githubEnabled" type="button" class="btn-github" @click="startGithubLogin">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+            使用 GitHub 登录
+          </button>
         </form>
 
         <form v-else-if="!isForgotPage && activeTab === 'register'" @submit.prevent="handleRegister" class="auth-form">
@@ -498,7 +506,34 @@ onMounted(() => {
   if (!isBackendKnownReady()) {
     prewarmBackend()
   }
+  // GitHub OAuth 入口可用性（v1.105.x）：后端未配置 client_id/secret 时返回 enabled:false
+  loadGithubAvailability()
 })
+
+// ── GitHub OAuth 登录（v1.105.x，缺失功能清单 #3）──
+const githubEnabled = ref(false)
+
+async function loadGithubAvailability() {
+  try {
+    const data = (await api.get('/api/auth/oauth/github/url')) as unknown as { enabled?: boolean }
+    githubEnabled.value = !!data?.enabled
+  } catch {
+    githubEnabled.value = false // 探测失败按无 OAuth 处理，不影响账号密码登录
+  }
+}
+
+/** 跳转 GitHub 授权页；redirect 参数原样带回回调页，登录成功后仍回原页面 */
+function startGithubLogin() {
+  api.get('/api/auth/oauth/github/url').then((data) => {
+    const url = (data as unknown as { authorizeUrl?: string })?.authorizeUrl
+    if (!url) {
+      ElMessage.error('GitHub 登录暂不可用')
+      return
+    }
+    const redirect = String(route.query.redirect || '')
+    window.location.href = redirect ? `${url}&redirect=${encodeURIComponent(redirect)}` : url
+  }).catch(() => ElMessage.error('GitHub 登录暂不可用'))
+}
 
 /** 登录/注册成功后跳转：redirect 必须收敛为站内路径，防止开放重定向 */
 function redirectAfterAuth() {
@@ -1296,6 +1331,50 @@ async function handleRegister() {
 }
 
 /* 提交按钮：深墨绿实色背景，hover 加深 */
+/* v1.105.x：GitHub OAuth 登录入口 */
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 4px;
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--c-border-light);
+}
+
+.btn-github {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.btn-github:hover {
+  background: var(--c-bg-alt);
+  border-color: var(--c-border);
+}
+
+.btn-github:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
 .btn-submit {
   display: inline-flex;
   align-items: center;
@@ -1306,8 +1385,7 @@ async function handleRegister() {
   font-size: 15px;
   font-weight: 600;
   color: var(--c-on-primary);
-  background: var(--brand-primary);
-  border: none;
+  background: var(--brand-primary);  border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: background var(--transition-fast);

@@ -186,6 +186,9 @@ public class SchemaInitializer implements CommandLineRunner {
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 1",
             // P2-14（2026-10-30）：封禁态落库，否则重启即全部解禁（prod 已排除 Redis）
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT FALSE",
+            // v1.105.x（缺失功能 #3）：GitHub OAuth 登录。可空——本地注册的用户没有该列值；
+            // 唯一约束建在迁移后（幂等）：数字 id 恒定，login 改名不影响匹配
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS github_id VARCHAR(64)",
             // C：导入幂等日志（新表，跨进程重启持久，(user_id, import_id) 唯一）
             "CREATE TABLE IF NOT EXISTS data_import_log ("
                     + "id BIGSERIAL PRIMARY KEY, "
@@ -320,6 +323,8 @@ public class SchemaInitializer implements CommandLineRunner {
             {"users", "token_version"},
             // P2-14：封禁列。缺列时封禁只存内存，重启即解禁（同样是静默失效）
             {"users", "banned"},
+            // v1.105.x：GitHub OAuth 列。缺列时 OAuth 登录查询直接 500（/auth/oauth/* 不可用）
+            {"users", "github_id"},
             // 阶段六 M3：缺列时异步出题/评分任务成功但「结果取不回」——
             // 前端只会一直显示「排队中/执行中」，与静默失效等价，纳入启动自检
             {"ai_task", "result_text"},

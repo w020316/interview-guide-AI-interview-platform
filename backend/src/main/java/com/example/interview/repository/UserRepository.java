@@ -19,9 +19,15 @@ public interface UserRepository extends JpaRepository<UserEntity, Long>,
 
     Optional<UserEntity> findByUsername(String username);
 
+    /** GitHub OAuth 登录用：按 GitHub 数字 ID 查用户（v1.105.x） */
+    Optional<UserEntity> findByGithubId(String githubId);
+
     boolean existsByUsername(String username);
 
     boolean existsByEmail(String email);
+
+    /** GitHub OAuth 邮箱绑定用：按邮箱查用户（v1.105.x，邮箱唯一列） */
+    Optional<UserEntity> findByEmail(String email);
 
     /**
      * 按小写用户名集合查询（B-11）。

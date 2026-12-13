@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
     username      VARCHAR(64)  NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     email         VARCHAR(128) UNIQUE,
+    -- v1.105.x（缺失功能 #3）：GitHub OAuth 数字 ID（可空、唯一；非空即 OAuth 创建/绑定）
+    github_id     VARCHAR(64)  UNIQUE,
     created_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);

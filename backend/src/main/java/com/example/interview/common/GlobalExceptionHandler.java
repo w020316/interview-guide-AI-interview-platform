@@ -281,6 +281,17 @@ public class GlobalExceptionHandler {
         return Result.error(500, "服务器内部错误，请稍后重试");
     }
 
+    /**
+     * OAuth 登录失败（v1.105.x）：state 无效/过期、code 换 token 失败等。
+     * 文案是给用户看的自述（「授权码无效」「state 已过期」），可安全透出 → 400 而非 500。
+     */
+    @ExceptionHandler(com.example.interview.service.GithubOAuthService.OAuthExchangeException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleOAuthExchange(com.example.interview.service.GithubOAuthService.OAuthExchangeException ex) {
+        log.warn("GitHub OAuth 登录失败：{}", ex.getMessage());
+        return Result.error(400, ex.getMessage());
+    }
+
     @ExceptionHandler(RuntimeException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> handleRuntime(RuntimeException ex) {

@@ -109,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.105.0'
+export const CURRENT_VERSION = '1.106.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.106.0',
+    date: '2026-12-13',
+    time: '21:30',
+    title: '版本 1.106.0 · GitHub 一键登录',
+    items: [
+      { text: '登录页新增「使用 GitHub 登录」：无需注册，授权 GitHub 后直接进入平台；已有同邮箱账号会自动关联，数据无缝衔接', level: 'user' },
+      { text: '安全设计：授权请求带一次性 state（防 CSRF/重放），封禁账号同样无法通过 GitHub 登录绕过', level: 'user' },
+    ],
+  },
   {
     version: '1.105.0',
     date: '2026-12-13',

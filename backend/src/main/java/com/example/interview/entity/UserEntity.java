@@ -36,6 +36,16 @@ public class UserEntity {
     @Column(name = "email", unique = true, length = 128)
     private String email;
 
+    /**
+     * GitHub 账号数字 ID（v1.105.x OAuth 登录，可选，唯一）。
+     *
+     * <p>存 GitHub 的数字 id 而非 login：login 可改名，数字 id 恒定。
+     * 非空即表示该账号由 GitHub OAuth 创建/绑定，密码登录被禁用
+     * （password_hash 存的是随机串，passwordEncoder.matches 恒为 false）。
+     */
+    @Column(name = "github_id", unique = true, length = 64)
+    private String githubId;
+
     /** 注册时间 */
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
