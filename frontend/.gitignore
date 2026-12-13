@@ -10,6 +10,11 @@ dist-ux4verify/
 dist_*/
 dist-*/
 coverage/
+# 2026-12-13：unplugin-auto-import / unplugin-vue-components 的生成声明文件，随构建再生，不入库
+auto-imports.d.ts
+components.d.ts
+# 2026-12-13：覆盖率基线快照（HTML 报告），属生成产物，不入库
+coverage-baseline/
 *.log
 .DS_Store
 .env.local
