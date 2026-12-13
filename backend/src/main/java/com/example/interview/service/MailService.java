@@ -143,10 +143,11 @@ public class MailService {
             smtpSender.send(message);
             log.info("验证码邮件已发送（QQ SMTP）：to={}", maskEmail(to));
         } catch (jakarta.mail.MessagingException e) {
-            log.warn("验证码邮件发送失败（QQ SMTP 构建消息）：to={}", maskEmail(to));
+            log.warn("验证码邮件发送失败（QQ SMTP 构建消息）：to={} cause={}", maskEmail(to), e.toString());
             throw new MailSendException("邮件构建失败：" + e.getMessage());
         } catch (org.springframework.mail.MailException e) {
-            log.warn("验证码邮件发送失败（QQ SMTP）：to={}", maskEmail(to));
+            // 只记异常类型与消息摘要（可能含 host:port 与 SMTP 响应码），用户名/授权码绝不落日志
+            log.warn("验证码邮件发送失败（QQ SMTP）：to={} cause={}", maskEmail(to), e.toString());
             throw new MailSendException("SMTP 发送失败，请稍后重试");
         }
     }
