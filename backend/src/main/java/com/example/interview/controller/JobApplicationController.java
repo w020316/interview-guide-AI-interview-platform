@@ -5,6 +5,7 @@ import com.example.interview.common.Result;
 import com.example.interview.entity.JobApplicationEntity;
 import com.example.interview.entity.JobFavoriteEntity;
 import com.example.interview.entity.JobPostingEntity;
+import com.example.interview.service.NotificationService;
 import com.example.interview.service.JobFavoriteService;
 import com.example.interview.service.career.TailoredResumeService;
 import com.example.interview.service.job.ApplicationImportService;
@@ -66,6 +67,10 @@ public class JobApplicationController {
 
     @Autowired
     private ApplyKitService applyKitService;
+
+    /** 站内通知（v1.103.0）：状态推进后生成回执通知（required=false 兼容切片测试） */
+    @Autowired(required = false)
+    private NotificationService notificationService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -249,6 +254,15 @@ public class JobApplicationController {
                 applicationService.updateStatus(currentUserId(), id, status, note, nextActionAt);
         if (updated == null) {
             return Result.error(400, "状态非法或投递记录不存在，合法状态：" + JobApplicationService.ALL_STATUSES);
+        }
+        // 站内通知回执（v1.103.0）：通知失败不阻断主链路（服务内部已吞异常）
+        if (notificationService != null) {
+            String statusLabel = JobApplicationService.STATUS_LABELS.getOrDefault(
+                    status.toUpperCase(), status);
+            notificationService.notifyApplicationStatus(currentUserId(), id,
+                    (updated.getCompanyName() == null || updated.getCompanyName().isBlank()
+                            ? "" : updated.getCompanyName() + " · ") + updated.getTitle(),
+                    statusLabel);
         }
         return Result.success(updated);
     }

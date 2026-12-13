@@ -387,16 +387,62 @@
       </template>
       <p v-else class="chart-empty">用量加载中…</p>
     </section>
+
+    <!-- ══════════ 意见反馈（v1.103.0，缺失功能清单 #4） ══════════ -->
+    <section v-show="activeTab === 'feedback'" class="panel">
+      <div class="usage-toolbar">
+        <div class="filter-chips">
+          <button :class="{ active: feedbackStatus === '' }" @click="feedbackStatus = ''; fetchFeedback()">全部</button>
+          <button v-for="(l, s) in FEEDBACK_STATUS_LABELS" :key="s"
+            :class="{ active: feedbackStatus === s }" @click="feedbackStatus = s; fetchFeedback()">
+            {{ l }}<template v-if="feedback?.counts?.[s]">（{{ feedback.counts[s] }}）</template>
+          </button>
+        </div>
+        <button class="ghost-btn" :disabled="feedbackLoading" @click="fetchFeedback">刷新</button>
+      </div>
+
+      <div v-if="feedback?.items?.length" class="fb-admin-list">
+        <div v-for="row in feedback.items" :key="row.id" class="fb-admin-card">
+          <div class="fb-admin-head">
+            <span class="badge-mute">#{{ row.id }}</span>
+            <span class="fb-admin-type">{{ FEEDBACK_TYPE_LABELS[row.type] || row.type }}</span>
+            <span class="fb-admin-status" :class="'fb-st-' + row.status.toLowerCase()">
+              {{ FEEDBACK_STATUS_LABELS[row.status] || row.status }}
+            </span>
+            <span class="fb-admin-time">{{ relativeTime(row.createdAt) }}</span>
+            <span v-if="row.contact" class="fb-admin-contact">联系：{{ row.contact }}</span>
+          </div>
+          <div class="fb-admin-content">{{ row.content }}</div>
+          <div v-if="row.reply" class="fb-admin-reply">已回复：{{ row.reply }}</div>
+          <div class="fb-admin-actions">
+            <BaseTextarea v-if="row.status !== 'RESOLVED'" v-model="replyDrafts[row.id]"
+              block rows="2" maxlength="1000" placeholder="回复内容（可选）" />
+            <div class="fb-admin-btns">
+              <button v-if="row.status !== 'RESOLVED'" class="ghost-btn"
+                :disabled="processingId === row.id" @click="processFeedback(row, 'PROCESSING')">
+                标记处理中
+              </button>
+              <button class="ghost-btn fb-resolve"
+                :disabled="processingId === row.id" @click="processFeedback(row, 'RESOLVED')">
+                {{ row.status === 'RESOLVED' ? '更新回复' : '标记已解决' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p v-else-if="feedbackLoading" class="chart-empty">反馈加载中…</p>
+      <p v-else class="chart-empty">暂无反馈</p>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { authState } from '../auth'
 import { recruitTypeLabel, RECRUIT_TYPE_CODES, RECRUIT_TYPE_LABELS } from '../utils/recruitType'
-import { EmptyChart, LoadErrorState } from '../components'
+import { BaseTextarea, EmptyChart, LoadErrorState } from '../components'
 import { asArray, asObject, asFiniteNumber } from '../utils/safeData'
 
 /**
@@ -473,7 +519,7 @@ interface Metrics {
   jvm: { usedMb: number; freeMb: number; totalMb: number; maxMb: number }
 }
 
-type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage'
+type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage' | 'feedback'
 
 const TABS: { k: TabKey; l: string }[] = [
   { k: 'overview', l: '数据总览' },
@@ -482,6 +528,7 @@ const TABS: { k: TabKey; l: string }[] = [
   { k: 'users', l: '用户管理' },
   { k: 'metrics', l: '系统指标' },
   { k: 'aiUsage', l: 'AI 用量' },
+  { k: 'feedback', l: '反馈' },
 ]
 
 // P3-03（v1.44.0）：此前此处内联了一份 5 项的清单，漏了 PART_TIME，导致管理后台
@@ -709,6 +756,66 @@ function usageBarPct(v: number): string {
   return `${Math.max(4, Math.round((v / maxUsageTrend.value) * 100))}%`
 }
 
+// ── 意见反馈处理（v1.103.0，缺失功能清单 #4） ─────────────────────────
+interface FeedbackRow {
+  id: number
+  userId?: string | null
+  type: string
+  content: string
+  contact?: string | null
+  status: string
+  reply?: string | null
+  createdAt: string
+}
+interface FeedbackPage {
+  items?: FeedbackRow[]
+  total?: number
+  counts?: Record<string, number>
+}
+
+const feedback = ref<FeedbackPage | null>(null)
+const feedbackStatus = ref('')
+const feedbackLoading = ref(false)
+const processingId = ref<number | null>(null)
+const replyDrafts = reactive<Record<number, string>>({})
+
+const FEEDBACK_TYPE_LABELS: Record<string, string> = {
+  BUG: '问题反馈', IMPROVEMENT: '功能建议', OTHER: '其他',
+}
+const FEEDBACK_STATUS_LABELS: Record<string, string> = {
+  OPEN: '待处理', PROCESSING: '处理中', RESOLVED: '已解决',
+}
+
+async function fetchFeedback() {
+  feedbackLoading.value = true
+  try {
+    feedback.value = (await api.get('/api/admin/feedback', {
+      params: feedbackStatus.value ? { status: feedbackStatus.value } : {},
+    })) as unknown as FeedbackPage
+  } catch (e) {
+    ElMessage.error(getErrMessage(e, '获取反馈列表失败'))
+  } finally {
+    feedbackLoading.value = false
+  }
+}
+
+async function processFeedback(row: FeedbackRow, status: string) {
+  processingId.value = row.id
+  try {
+    await api.post(`/api/admin/feedback/${row.id}`, {
+      status,
+      reply: replyDrafts[row.id]?.trim() || undefined,
+    })
+    ElMessage.success(`反馈 #${row.id} 已标记为「${FEEDBACK_STATUS_LABELS[status]}」`)
+    delete replyDrafts[row.id]
+    await fetchFeedback()
+  } catch (e) {
+    ElMessage.error(getErrMessage(e, '处理失败'))
+  } finally {
+    processingId.value = null
+  }
+}
+
 const overviewCards = computed(() => {
   const o = overview.value
   if (!o) return []
@@ -797,6 +904,7 @@ function switchTab(k: TabKey) {
   if (k === 'sources' && !sources.value.length) fetchSources()
   if (k === 'metrics' && !metrics.value) fetchMetrics()
   if (k === 'aiUsage' && !aiUsage.value) fetchAiUsage()
+  if (k === 'feedback' && !feedback.value) fetchFeedback()
 }
 
 async function fetchOverview() {
@@ -1904,4 +2012,21 @@ onMounted(() => {
   border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   min-height: 2px;
 }
+
+/* ── 意见反馈处理（v1.103.0） ── */
+.fb-admin-list { display: flex; flex-direction: column; gap: 12px; }
+.fb-admin-card { border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 14px 16px; background: var(--c-surface); }
+.fb-admin-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.fb-admin-type { font-weight: 600; color: var(--c-text-secondary); }
+.fb-admin-status { padding: 2px 10px; border-radius: var(--radius-full); }
+.fb-st-open { background: var(--c-danger-light); color: var(--c-danger); }
+.fb-st-processing { background: var(--c-warning-light); color: var(--c-warning); }
+.fb-st-resolved { background: var(--c-success-light); color: var(--c-success); }
+.fb-admin-time { color: var(--c-text-tertiary); }
+.fb-admin-contact { color: var(--c-text-tertiary); }
+.fb-admin-content { font-size: 13px; color: var(--c-text); line-height: 1.7; white-space: pre-wrap; }
+.fb-admin-reply { margin-top: 8px; font-size: 13px; color: var(--c-info); background: var(--c-bg-alt); border-radius: var(--radius-sm); padding: 8px 10px; }
+.fb-admin-actions { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.fb-admin-btns { display: flex; gap: 8px; }
+.fb-resolve { color: var(--brand-primary); border-color: var(--brand-primary); }
 </style>

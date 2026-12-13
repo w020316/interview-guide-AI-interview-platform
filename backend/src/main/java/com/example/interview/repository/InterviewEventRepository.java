@@ -29,4 +29,8 @@ public interface InterviewEventRepository extends JpaRepository<InterviewEventEn
      */
     Optional<InterviewEventEntity> findFirstByUserIdAndTitleAndInterviewAt(
             String userId, String title, LocalDateTime interviewAt);
+
+    /** 消息中心日程提醒（v1.103.0）：全站「窗口内且未完成」的日程（跨用户，供定时扫描） */
+    List<InterviewEventEntity> findByStatusAndInterviewAtBetween(
+            String status, LocalDateTime from, LocalDateTime to);
 }

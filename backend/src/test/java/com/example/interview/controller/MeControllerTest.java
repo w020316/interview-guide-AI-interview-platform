@@ -62,6 +62,10 @@ class MeControllerTest {
     @MockitoBean
     private com.example.interview.service.AccountDeletionService accountDeletionService;
 
+    /** v1.103.0：MeController 新增的自动备份依赖 */
+    @MockitoBean
+    private com.example.interview.service.AutoBackupService autoBackupService;
+
     @BeforeEach
     void setUp() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(

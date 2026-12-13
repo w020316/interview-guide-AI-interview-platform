@@ -264,7 +264,39 @@ public class SchemaInitializer implements CommandLineRunner {
                     + "completion_tokens BIGINT, "
                     + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
             "CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_log(user_id)",
-            "CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at)"
+            "CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at)",
+            // ── v1.103.0：意见反馈 / 站内通知 / 自动备份快照 ──
+            "CREATE TABLE IF NOT EXISTS feedback ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64), "
+                    + "type VARCHAR(16) NOT NULL, "
+                    + "content VARCHAR(2000) NOT NULL, "
+                    + "contact VARCHAR(128), "
+                    + "status VARCHAR(16) NOT NULL DEFAULT 'OPEN', "
+                    + "reply VARCHAR(1000), "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "resolved_at TIMESTAMP)",
+            "CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status)",
+            "CREATE TABLE IF NOT EXISTS notification ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64) NOT NULL, "
+                    + "type VARCHAR(32) NOT NULL, "
+                    + "title VARCHAR(120) NOT NULL, "
+                    + "body VARCHAR(500), "
+                    + "ref_id VARCHAR(64), "
+                    + "link VARCHAR(128), "
+                    + "read BOOLEAN NOT NULL DEFAULT FALSE, "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE INDEX IF NOT EXISTS idx_notification_user ON notification(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_notification_created ON notification(created_at)",
+            "CREATE TABLE IF NOT EXISTS auto_backup ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64) NOT NULL, "
+                    + "data_json TEXT NOT NULL, "
+                    + "item_count INTEGER NOT NULL DEFAULT 0, "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE INDEX IF NOT EXISTS idx_auto_backup_user ON auto_backup(user_id)"
     };
 
     /**
@@ -294,7 +326,12 @@ public class SchemaInitializer implements CommandLineRunner {
             {"ai_task", "version"},
             // v1.101.0：AI 用量审计表。缺表时管理端用量看板 500（旁路记录器会静默吞掉
             // 写入失败、主链路无感——静默失效，必须靠启动自检暴露）
-            {"ai_usage_log", null}
+            {"ai_usage_log", null},
+            // v1.103.0：反馈/通知/自动备份。通知与备份写入失败会被旁路吞掉（静默失效），
+            // 反馈缺表则提交直接 500 —— 都必须靠启动自检暴露
+            {"feedback", null},
+            {"notification", null},
+            {"auto_backup", null}
     };
 
     /** 必须存在的新表 */
@@ -307,7 +344,11 @@ public class SchemaInitializer implements CommandLineRunner {
             // 表现为所有 /api/tasks 接口 500 —— 必须让「表没建成」在启动日志里立刻可见
             "ai_task",
             // v1.101.0：AI 用量审计表（管理端用量看板数据源）
-            "ai_usage_log"
+            "ai_usage_log",
+            // v1.103.0：反馈闭环 / 消息中心 / 自动备份
+            "feedback",
+            "notification",
+            "auto_backup"
     };
 
     @Override

@@ -109,9 +109,30 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.101.0'
+export const CURRENT_VERSION = '1.103.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.103.0',
+    date: '2026-12-13',
+    time: '21:30',
+    title: '版本 1.103.0 · 意见反馈闭环 / 消息中心 / 自动备份',
+    items: [
+      { text: '个人中心新增「意见反馈」：问题与建议站内直达管理员，支持问题反馈 / 功能建议分类，提交后在同一位置查看处理状态与官方回复（此前只能发邮件）', level: 'user' },
+      { text: '导航栏新增消息中心：投递状态变更、面试日程临近（提前 48 小时提醒）都会推送站内通知，未读数角标实时可见；投递看板推进状态即有回执', level: 'user' },
+      { text: '个人中心新增「自动备份」：系统每日凌晨为有数据的账号自动保存一份数据快照，保留最近 7 天，可一键下载 JSON 并通过「从备份导入」恢复', level: 'user' },
+    ],
+  },
+  {
+    version: '1.102.0',
+    date: '2026-12-13',
+    time: '19:00',
+    title: '版本 1.102.0 · 错题本与面试日历导出',
+    items: [
+      { text: '错题本新增「导出 Markdown / CSV」：Markdown 可直接贴进笔记软件（Obsidian / 飞书文档），CSV 适合在 Excel 里做薄弱点透视；导出范围跟随当前阈值筛选', level: 'user' },
+      { text: '面试日历新增「导出 .ics」：一键把全部面试日程导入 Google / Apple / Outlook 日历，获得系统级提醒，不再只靠手动查看本站', level: 'user' },
+    ],
+  },
   {
     version: '1.101.0',
     date: '2026-12-13',

@@ -29,9 +29,37 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService adminService;
+    private final com.example.interview.service.FeedbackService feedbackService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService,
+                           com.example.interview.service.FeedbackService feedbackService) {
         this.adminService = adminService;
+        this.feedbackService = feedbackService;
+    }
+
+    // ── 意见反馈处理（v1.103.0，缺失功能清单 #4） ──
+
+    @Operation(summary = "反馈分页列表（可按状态过滤：OPEN/PROCESSING/RESOLVED）")
+    @GetMapping("/feedback")
+    public Result<Map<String, Object>> feedbackList(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        var p = feedbackService.adminList(status, page, size);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("items", p.getContent());
+        result.put("total", p.getTotalElements());
+        result.put("counts", feedbackService.statusCounts());
+        return Result.success(result);
+    }
+
+    @Operation(summary = "处理反馈（改状态，可附回复；RESOLVED 记录处理时间）")
+    @PostMapping("/feedback/{id}")
+    public Result<com.example.interview.entity.FeedbackEntity> processFeedback(
+            @PathVariable Long id, @RequestBody Map<String, Object> req) {
+        String status = req.get("status") == null ? null : req.get("status").toString();
+        String reply = req.get("reply") == null ? null : req.get("reply").toString();
+        return Result.success(feedbackService.process(id, status, reply));
     }
 
     @Operation(summary = "数据总览")

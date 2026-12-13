@@ -5,12 +5,20 @@
         <h1>错题本</h1>
         <p>评分低于阈值的题目，重点回顾薄弱题型</p>
       </div>
-      <BaseButton v-if="items.length" variant="gradient" @click="retryWeak">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        针对错题重新练习
-      </BaseButton>
+      <div class="head-actions">
+        <BaseButton v-if="items.length" variant="ghost" :disabled="exporting" @click="exportMd">
+          {{ exporting ? '导出中…' : '导出 Markdown' }}
+        </BaseButton>
+        <BaseButton v-if="items.length" variant="ghost" :disabled="exporting" @click="exportCsv">
+          {{ exporting ? '导出中…' : '导出 CSV' }}
+        </BaseButton>
+        <BaseButton v-if="items.length" variant="gradient" @click="retryWeak">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          针对错题重新练习
+        </BaseButton>
+      </div>
     </header>
 
     <!-- 阈值筛选 -->
@@ -111,6 +119,7 @@ import api, { getErrMessage } from '../api'
 import { BaseButton, BaseTag, FavoriteToggle } from '../components'
 import { extractWeakCategories, mostFrequentJob } from '../utils/weakCategories'
 import { createLatestGuard } from '../utils/latestRequest'
+import { wrongBookFileName, wrongBookToCsv, wrongBookToMarkdown, type WrongQuestionExportItem } from '../utils/wrongBookExport'
 
 interface WrongQuestion {
   id: number
@@ -189,6 +198,43 @@ function difficultyText(d: string) {
   if (d === 'MEDIUM') return '中等'
   return '简单'
 }
+
+// ── 导出（v1.102.0，缺失功能清单 #7：错题本 Markdown/CSV 导出） ────────────
+// 数据已整页加载在浏览器，纯前端生成文件即可，无需再打后端。
+const exporting = ref(false)
+
+function downloadBlob(content: string, filename: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+async function exportBook(kind: 'md' | 'csv') {
+  if (!items.value.length) {
+    ElMessage.warning('当前阈值下暂无错题可导出')
+    return
+  }
+  exporting.value = true
+  try {
+    const rows: WrongQuestionExportItem[] = items.value
+    if (kind === 'md') {
+      downloadBlob(wrongBookToMarkdown(rows, threshold.value),
+        wrongBookFileName(threshold.value, 'md'), 'text/markdown;charset=utf-8')
+    } else {
+      downloadBlob(wrongBookToCsv(rows),
+        wrongBookFileName(threshold.value, 'csv'), 'text/csv;charset=utf-8')
+    }
+    ElMessage.success(`已导出 ${rows.length} 道错题`)
+  } finally {
+    exporting.value = false
+  }
+}
+
+function exportMd() { return exportBook('md') }
+function exportCsv() { return exportBook('csv') }
 </script>
 
 <style scoped>
@@ -234,6 +280,8 @@ function difficultyText(d: string) {
 .empty-state { text-align: center; padding: 64px 24px; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .empty-title { font-size: 18px; font-weight: 600; color: var(--c-text); margin-bottom: 6px; }
 .empty-desc { font-size: 14px; color: var(--c-text-tertiary); margin-bottom: 24px; }
+
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 @media (max-width: 640px) {
   .book-head { flex-wrap: wrap; }

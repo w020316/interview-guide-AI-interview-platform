@@ -21,12 +21,17 @@
           <span class="mini-label">已完成</span>
         </div>
       </div>
-      <BaseButton variant="gradient" size="md" @click="openCreate">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        新增日程
-      </BaseButton>
+      <div class="toolbar-actions">
+        <BaseButton variant="ghost" :disabled="exporting || !events.length" @click="exportIcs">
+          {{ exporting ? '导出中…' : '导出 .ics' }}
+        </BaseButton>
+        <BaseButton variant="gradient" size="md" @click="openCreate">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          新增日程
+        </BaseButton>
+      </div>
     </section>
 
     <!-- 月历主体 -->
@@ -198,6 +203,7 @@ import {
 } from '../utils/calendar'
 import { asArray } from '../utils/safeData'
 import { createLatestGuard } from '../utils/latestRequest'
+import { eventsToIcs, icsFileName } from '../utils/icsExport'
 
 interface CalendarEvent {
   id: number
@@ -277,6 +283,31 @@ function goToday() {
 
 function selectDate(date: string) {
   selectedDate.value = date
+}
+
+// ── .ics 导出（v1.102.0，缺失功能清单 #8）──────────────────────────────
+// 纯前端生成：日程数据已在页面内，导出到 Google/Apple/Outlook 日历即可获得
+// 系统级提醒（此前缺失功能清单指出「仅手动新增，无日历软件集成」）。
+const exporting = ref(false)
+
+function exportIcs() {
+  if (!events.value.length) {
+    ElMessage.warning('暂无日程可导出')
+    return
+  }
+  exporting.value = true
+  try {
+    const ics = eventsToIcs(events.value)
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = icsFileName()
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success(`已导出 ${events.value.length} 条日程，可在日历应用中订阅或导入`)
+  } finally {
+    exporting.value = false
+  }
 }
 
 /** C1：保存/改状态/删除都会触发重载，先发后至的旧响应不得覆盖新日程 */
@@ -414,6 +445,7 @@ onMounted(load)
 
 /* 工具行 */
 .cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.toolbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .stats-row { display: flex; gap: 28px; }
 .mini-stat { display: flex; flex-direction: column; }
 .mini-num { font-size: 24px; font-weight: 700; color: var(--c-text); line-height: 1.1; }

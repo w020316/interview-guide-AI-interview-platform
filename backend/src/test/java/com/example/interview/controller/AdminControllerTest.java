@@ -50,6 +50,10 @@ class AdminControllerTest {
     @MockitoBean
     private AdminService adminService;
 
+    /** v1.103.0：AdminController 构造器新增的反馈处理依赖 */
+    @MockitoBean
+    private com.example.interview.service.FeedbackService feedbackService;
+
     @MockitoBean
     private JwtUtil jwtUtil;
 

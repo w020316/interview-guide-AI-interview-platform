@@ -55,6 +55,13 @@ public class MeController {
     @Autowired
     private com.example.interview.service.AccountDeletionService accountDeletionService;
 
+    /** 自动备份服务（v1.103.0，缺失功能清单 #11） */
+    @Autowired
+    private com.example.interview.service.AutoBackupService autoBackupService;
+
+    @Autowired
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
     /** required=false：@WebMvcTest 切片不加载 security 包的 @Component */
     @Autowired(required = false)
     private com.example.interview.security.TokenVersionCache tokenVersionCache;
@@ -190,5 +197,34 @@ public class MeController {
         }
         log.info("账号自助注销完成：userId={} username={}", userId, user.getUsername());
         return Result.success(java.util.Map.of("deleted", true, "counts", counts));
+    }
+
+    // ── 自动备份（v1.103.0，缺失功能清单 #11）────────────────────────────
+
+    /** 我的历史自动快照（元信息，最近 7 份）。GET /api/me/auto-backup */
+    @Operation(summary = "自动备份历史（元信息，最近 7 份）")
+    @GetMapping("/auto-backup")
+    public Result<java.util.List<java.util.Map<String, Object>>> autoBackupList() {
+        return Result.success(autoBackupService.mySnapshots(currentUserId()));
+    }
+
+    /** 下载一份自动快照的 JSON（结构同手动导出，可用「从备份导入」恢复）。GET /api/me/auto-backup/{id} */
+    @Operation(summary = "下载自动备份快照 JSON（归属校验，防 IDOR）")
+    @GetMapping("/auto-backup/{id}")
+    public Result<java.util.Map<String, Object>> autoBackupPayload(
+            @org.springframework.web.bind.annotation.PathVariable Long id) {
+        String payload = autoBackupService.snapshotPayload(currentUserId(), id);
+        if (payload == null) {
+            throw new com.example.interview.common.ResourceNotFoundException("备份不存在");
+        }
+        Object node;
+        try {
+            node = objectMapper.readValue(payload, Object.class);
+        } catch (Exception e) {
+            throw new IllegalStateException("备份内容解析失败，请联系管理员");
+        }
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> map = (java.util.Map<String, Object>) node;
+        return Result.success(map);
     }
 }

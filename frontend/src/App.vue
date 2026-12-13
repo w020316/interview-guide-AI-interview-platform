@@ -144,6 +144,40 @@
             </button>
 
             <template v-if="authState.token">
+              <!-- 站内通知铃铛（v1.103.0，缺失功能清单 #5）：未读角标 + 最近 10 条 -->
+              <div class="nav-dropdown notif-dd">
+                <button class="theme-toggle bell-btn" type="button"
+                  aria-label="站内通知"
+                  :aria-expanded="notifOpen"
+                  @click.stop="toggleNotif">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span v-if="notifUnread > 0" class="notif-badge">{{ notifUnread > 9 ? '9+' : notifUnread }}</span>
+                </button>
+                <transition name="drop">
+                  <div v-if="notifOpen" class="dropdown-panel notif-panel" role="menu">
+                    <div class="notif-head">
+                      <b>通知</b>
+                      <button v-if="notifUnread > 0" class="btn-link" type="button" @click.stop="markAllNotif">全部已读</button>
+                    </div>
+                    <div v-if="!notifItems.length" class="notif-empty">暂无通知</div>
+                    <div v-else class="notif-list">
+                      <button v-for="n in notifItems" :key="n.id" class="notif-item"
+                        :class="{ unread: !n.read }" type="button" @click.stop="openNotif(n)">
+                        <span class="notif-dot" aria-hidden="true"></span>
+                        <span class="notif-body">
+                          <b class="notif-title">{{ n.title }}</b>
+                          <span v-if="n.body" class="notif-text">{{ n.body }}</span>
+                          <span class="notif-time">{{ fmtNotifTime(n.createdAt) }}</span>
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </transition>
+              </div>
+
               <div class="nav-dropdown" @mouseenter="onEnter('user')" @mouseleave="onLeave">
                 <button
                   class="user-chip"
@@ -451,6 +485,10 @@ function closeMenu() {
 }
 
 function onDocClick(e: MouseEvent) {
+  if (notifOpen.value) {
+    const target = e.target as Node | null
+    if (navRef.value && target && !navRef.value.contains(target)) notifOpen.value = false
+  }
   if (!openMenu.value) return
   const target = e.target as Node | null
   if (navRef.value && target && !navRef.value.contains(target)) closeMenu()
@@ -475,8 +513,80 @@ const mobileGroups = computed(() => buildMobileGroups({
 // 路由切换后收起所有浮层，避免「跳转后下拉仍悬在页面上」
 watch(() => route.path, () => {
   closeMenu()
+  notifOpen.value = false
   mobileOpen.value = false
 })
+
+/* ── 站内通知（v1.103.0，缺失功能清单 #5）──
+ * 登录后立即拉一次 + 60s 轮询未读数；面板打开时刷新最近 10 条。
+ * 轮询失败静默——通知是增强能力，不打扰用户也不产生错误弹窗噪音。 */
+interface NotifItem {
+  id: number
+  type: string
+  title: string
+  body?: string | null
+  link?: string | null
+  read: boolean
+  createdAt: string
+}
+const notifOpen = ref(false)
+const notifItems = ref<NotifItem[]>([])
+const notifUnread = ref(0)
+let notifTimer: ReturnType<typeof setInterval> | undefined
+
+async function refreshNotifications() {
+  if (!authState.token) return
+  try {
+    const data = (await api.get('/api/notifications', { params: { limit: 10 } })) as unknown as {
+      unread?: number
+      items?: NotifItem[]
+    }
+    notifItems.value = Array.isArray(data?.items) ? data.items : []
+    notifUnread.value = Number(data?.unread) || 0
+  } catch { /* 轮询失败静默 */ }
+}
+
+function toggleNotif() {
+  notifOpen.value = !notifOpen.value
+  if (notifOpen.value) refreshNotifications()
+}
+
+async function openNotif(n: NotifItem) {
+  if (!n.read) {
+    try {
+      await api.put(`/api/notifications/${n.id}/read`)
+      n.read = true
+      notifUnread.value = Math.max(0, notifUnread.value - 1)
+    } catch { /* 标记失败不阻断跳转 */ }
+  }
+  notifOpen.value = false
+  if (n.link) router.push(n.link)
+}
+
+async function markAllNotif() {
+  try {
+    await api.put('/api/notifications/read-all')
+    notifItems.value.forEach((n) => { n.read = true })
+    notifUnread.value = 0
+  } catch { /* 失败静默，下次轮询会同步 */ }
+}
+
+function fmtNotifTime(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function startNotifWatcher(): () => void {
+  refreshNotifications()
+  notifTimer = setInterval(refreshNotifications, 60_000)
+  return () => {
+    if (notifTimer) clearInterval(notifTimer)
+    notifTimer = undefined
+  }
+}
+let stopNotif: (() => void) | null = null
 
 /* ── 阅读进度（v1.76.4）──
  * 进度 = 已滚动 / 可滚动总高。
@@ -531,6 +641,7 @@ onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
   if (hoverTimer) clearTimeout(hoverTimer)
   stopTaskBadge?.()
+  stopNotif?.()
 })
 
 /**
@@ -543,9 +654,15 @@ watch(
   (token) => {
     if (token) {
       stopTaskBadge = startTaskBadgeWatcher()
+      stopNotif = startNotifWatcher()
     } else {
       stopTaskBadge?.()
       stopTaskBadge = null
+      stopNotif?.()
+      stopNotif = null
+      notifOpen.value = false
+      notifUnread.value = 0
+      notifItems.value = []
     }
   },
   { immediate: true },
@@ -1082,6 +1199,83 @@ function logout() {
   border-color: var(--brand-primary);
   background: var(--brand-primary-50);
 }
+
+/* ── 站内通知铃铛（v1.103.0） ── */
+.bell-btn { position: relative; }
+.notif-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--c-on-primary);
+  background: var(--c-danger);
+  border-radius: var(--radius-full);
+}
+.notif-panel {
+  width: 320px;
+  max-width: 90vw;
+  right: 0;
+  padding: 8px;
+}
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.notif-empty {
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--c-text-tertiary);
+}
+.notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.notif-item {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.notif-item:hover { background: var(--c-bg-alt); }
+.notif-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.notif-item.unread .notif-dot { background: var(--c-danger); }
+.notif-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notif-title { font-size: 13px; color: var(--c-text); }
+.notif-item.unread .notif-title { font-weight: 700; }
+.notif-text {
+  font-size: 12px;
+  color: var(--c-text-secondary);
+  line-height: 1.5;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.notif-time { font-size: 11px; color: var(--c-text-quaternary); }
 .theme-toggle:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 1px;

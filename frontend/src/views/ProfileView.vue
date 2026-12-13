@@ -201,6 +201,70 @@
       </div>
     </section>
 
+    <!-- 意见反馈（v1.103.0，缺失功能清单 #4：站内反馈闭环） -->
+    <section class="data-section fade-in-up" data-feedback-section>
+      <div class="section-header">
+        <h2>意见反馈</h2>
+        <span class="section-note">问题与建议直达管理员，处理进展在这里可查</span>
+      </div>
+
+      <div class="data-actions ai-key-form">
+        <div class="fb-type-row">
+          <button v-for="t in FEEDBACK_TYPES" :key="t.v" type="button"
+            class="filter-chip" :class="{ active: fbForm.type === t.v }" @click="fbForm.type = t.v">
+            {{ t.l }}
+          </button>
+        </div>
+        <label class="ai-field"><span>反馈内容（10-2000 字）</span>
+          <BaseTextarea v-model="fbForm.content" block rows="4" maxlength="2000"
+            placeholder="遇到的问题 / 期望的功能 / 任何建议" />
+        </label>
+        <label class="ai-field"><span>联系方式（可选，方便回访）</span>
+          <BaseInput v-model="fbForm.contact" block placeholder="邮箱 / 微信号" />
+        </label>
+        <div class="ai-key-actions">
+          <BaseButton variant="gradient" :disabled="fbSubmitting || !canSubmitFeedback" @click="submitFeedback">
+            {{ fbSubmitting ? '提交中…' : '提交反馈' }}
+          </BaseButton>
+        </div>
+        <div v-if="fbNote" class="data-note" :class="'note-' + (fbNoteKind === 'ok' ? 'ok' : 'error')">{{ fbNote }}</div>
+
+        <div v-if="myFeedback.length" class="fb-list">
+          <div v-for="f in myFeedback" :key="f.id" class="fb-item">
+            <div class="fb-item-head">
+              <BaseTag :variant="fbStatusVariant(f.status)" size="sm">{{ fbStatusLabel(f.status) }}</BaseTag>
+              <span class="fb-item-time">{{ fmtTime(f.createdAt) }}</span>
+            </div>
+            <div class="fb-item-content">{{ f.content }}</div>
+            <div v-if="f.reply" class="fb-item-reply">官方回复：{{ f.reply }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 自动备份（v1.103.0，缺失功能清单 #11） -->
+    <section class="data-section fade-in-up" data-auto-backup-section>
+      <div class="section-header">
+        <h2>自动备份</h2>
+        <span class="section-note">系统每日凌晨自动保存一份数据快照，保留最近 7 天</span>
+      </div>
+
+      <div class="data-actions ai-key-form">
+        <p v-if="!autoBackups.length" class="auto-bak-empty">
+          暂无自动备份 —— 有简历 / 面试记录 / 投递等数据后，系统会在每日凌晨自动生成快照。
+        </p>
+        <div v-else class="fb-list">
+          <div v-for="b in autoBackups" :key="b.id" class="fb-item">
+            <div class="fb-item-head">
+              <span class="fb-item-time">{{ fmtTime(b.createdAt) }} · {{ b.itemCount }} 条数据</span>
+              <button class="btn-link" :disabled="bakDownloading" @click="downloadBackup(b.id)">下载 JSON</button>
+            </div>
+          </div>
+        </div>
+        <div class="auto-bak-hint">下载的 JSON 与「导出我的数据」结构一致，可通过上方「从备份导入」恢复。</div>
+      </div>
+    </section>
+
     <!-- 危险区（v1.100.0）：自助注销账号，满足隐私政策「数据保留与删除」承诺 -->
     <section class="data-section fade-in-up" data-danger-zone-section>
       <div class="section-header">
@@ -290,7 +354,7 @@ import {
   type ImportDryRunResult,
   type ImportMode,
 } from '../utils/backup'
-import { BaseButton, BaseInput, LoadErrorState } from '../components'
+import { BaseButton, BaseInput, BaseTextarea, LoadErrorState } from '../components'
 
 const router = useRouter()
 const stats = ref<any>(null)
@@ -308,6 +372,8 @@ interface RecentActivity {
 onMounted(() => {
   loadStats()
   loadAiKey()
+  loadMyFeedback()
+  loadAutoBackups()
 })
 
 // ── 自持 AI Key（第四批 · 竞品清单 #15）────────────────────────────────
@@ -388,6 +454,111 @@ async function changePassword() {
 // 三重确认：① 警示弹窗 ② 输入密码（服务端核验） ③ 输入用户名。
 // 全部走 ElMessageBox，任一步取消即中止，不发起请求。
 const deleting = ref(false)
+
+// ───────────────────────── 意见反馈（v1.103.0） ─────────────────────────
+const FEEDBACK_TYPES = [
+  { v: 'BUG', l: '问题反馈' },
+  { v: 'IMPROVEMENT', l: '功能建议' },
+  { v: 'OTHER', l: '其他' },
+] as const
+
+interface FeedbackItem {
+  id: number
+  type: string
+  content: string
+  contact?: string | null
+  status: string
+  reply?: string | null
+  createdAt: string
+  resolvedAt?: string | null
+}
+
+const fbForm = reactive({ type: 'BUG', content: '', contact: '' })
+const fbSubmitting = ref(false)
+const fbNote = ref('')
+const fbNoteKind = ref<'ok' | 'error'>('ok')
+const myFeedback = ref<FeedbackItem[]>([])
+
+const canSubmitFeedback = computed(() =>
+  fbForm.content.trim().length >= 10 && fbForm.content.length <= 2000)
+
+async function loadMyFeedback() {
+  try {
+    myFeedback.value = (await api.get('/api/feedback/mine')) as unknown as FeedbackItem[]
+  } catch { /* 反馈列表加载失败不阻断页面 */ }
+}
+
+async function submitFeedback() {
+  fbNote.value = ''
+  if (fbForm.content.trim().length < 10) {
+    fbNote.value = '反馈内容至少 10 个字，方便我们定位问题'
+    fbNoteKind.value = 'error'
+    return
+  }
+  fbSubmitting.value = true
+  try {
+    await api.post('/api/feedback', {
+      type: fbForm.type,
+      content: fbForm.content.trim(),
+      contact: fbForm.contact.trim() || undefined,
+    })
+    fbNote.value = '已提交，感谢反馈！处理进展会更新在下方列表'
+    fbNoteKind.value = 'ok'
+    fbForm.content = ''
+    fbForm.contact = ''
+    await loadMyFeedback()
+  } catch (e: unknown) {
+    fbNote.value = getErrMessage(e, '提交失败，请稍后再试')
+    fbNoteKind.value = 'error'
+  } finally {
+    fbSubmitting.value = false
+  }
+}
+
+function fbStatusLabel(s: string): string {
+  if (s === 'RESOLVED') return '已解决'
+  if (s === 'PROCESSING') return '处理中'
+  return '待处理'
+}
+function fbStatusVariant(s: string): 'success' | 'warning' | 'info' {
+  if (s === 'RESOLVED') return 'success'
+  if (s === 'PROCESSING') return 'warning'
+  return 'info'
+}
+
+// ───────────────────────── 自动备份（v1.103.0） ─────────────────────────
+interface AutoBackupItem { id: number; createdAt: string; itemCount: number; sizeBytes: number }
+const autoBackups = ref<AutoBackupItem[]>([])
+const bakDownloading = ref(false)
+
+async function loadAutoBackups() {
+  try {
+    autoBackups.value = (await api.get('/api/me/auto-backup')) as unknown as AutoBackupItem[]
+  } catch { /* 备份列表加载失败不阻断页面 */ }
+}
+
+async function downloadBackup(id: number) {
+  bakDownloading.value = true
+  try {
+    const payload = (await api.get(`/api/me/auto-backup/${id}`)) as unknown as unknown
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `offergo-auto-backup-${id}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('备份已下载，可通过「从备份导入」恢复')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '下载备份失败'))
+  } finally {
+    bakDownloading.value = false
+  }
+}
+
+function fmtTime(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('zh-CN', { hour12: false })
+}
 
 async function deleteAccount() {
   try {
@@ -1090,6 +1261,20 @@ function fmtRelative(iso: string): string {
 .danger-zone { border: 1px solid var(--c-danger-border); border-radius: var(--radius-md); padding: 14px 16px; }
 .danger-desc { margin: 0 0 12px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.7; }
 .danger-desc b { color: var(--c-danger); }
+
+/* 意见反馈 / 自动备份（v1.103.0） */
+.fb-type-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.filter-chip { padding: 7px 16px; font-size: 13px; color: var(--c-text); background: transparent; border: 1px solid var(--c-border); border-radius: var(--radius-full); cursor: pointer; transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast); }
+.filter-chip:hover { border-color: var(--brand-primary); color: var(--brand-primary); }
+.filter-chip.active { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--c-on-primary); }
+.fb-list { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.fb-item { border: 1px solid var(--c-border-light); border-radius: var(--radius-md); padding: 12px 14px; }
+.fb-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.fb-item-time { font-size: 12px; color: var(--c-text-tertiary); }
+.fb-item-content { font-size: 13px; color: var(--c-text-secondary); line-height: 1.6; white-space: pre-wrap; }
+.fb-item-reply { margin-top: 8px; font-size: 13px; color: var(--c-info); line-height: 1.6; background: var(--c-bg-alt); border-radius: var(--radius-sm); padding: 8px 10px; white-space: pre-wrap; }
+.auto-bak-empty { margin: 0; font-size: 13px; color: var(--c-text-tertiary); line-height: 1.6; }
+.auto-bak-hint { font-size: 12px; color: var(--c-text-quaternary); line-height: 1.6; margin-top: 4px; }
 
 @media (max-width: 480px) {
   .stats-grid {

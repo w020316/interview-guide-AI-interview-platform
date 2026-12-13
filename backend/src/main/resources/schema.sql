@@ -322,6 +322,48 @@ CREATE TABLE IF NOT EXISTS ai_usage_log (
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_log(user_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at);
 
+-- ══════════ v1.103.0：意见反馈 / 站内通知 / 自动备份快照 ══════════
+-- 设计见 FeedbackEntity / NotificationEntity / AutoBackupEntity：
+--   · feedback：用户提交 → 管理员处理（OPEN/PROCESSING/RESOLVED + reply）；
+--   · notification：投递状态回执 + 每日日程提醒（ref_id 判重防重复提醒），保留 90 天；
+--   · auto_backup：每日 03:30 为有数据的用户生成快照，滚动保留 7 份，可走既有导入恢复。
+CREATE TABLE IF NOT EXISTS feedback (
+    id          BIGSERIAL    PRIMARY KEY,
+    user_id     VARCHAR(64),
+    type        VARCHAR(16)  NOT NULL,
+    content     VARCHAR(2000) NOT NULL,
+    contact     VARCHAR(128),
+    status      VARCHAR(16)  NOT NULL DEFAULT 'OPEN',
+    reply       VARCHAR(1000),
+    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status);
+
+CREATE TABLE IF NOT EXISTS notification (
+    id         BIGSERIAL   PRIMARY KEY,
+    user_id    VARCHAR(64) NOT NULL,
+    type       VARCHAR(32) NOT NULL,
+    title      VARCHAR(120) NOT NULL,
+    body       VARCHAR(500),
+    ref_id     VARCHAR(64),
+    link       VARCHAR(128),
+    read       BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_notification_user ON notification(user_id);
+CREATE INDEX IF NOT EXISTS idx_notification_created ON notification(created_at);
+
+CREATE TABLE IF NOT EXISTS auto_backup (
+    id         BIGSERIAL   PRIMARY KEY,
+    user_id    VARCHAR(64) NOT NULL,
+    data_json  TEXT        NOT NULL,
+    item_count INTEGER     NOT NULL DEFAULT 0,
+    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_auto_backup_user ON auto_backup(user_id);
+
 -- 预置知识数据
 INSERT INTO knowledge_doc (category, title, content, source) VALUES
 ('Java 基础', 'HashMap 原理', 'HashMap 基于哈希表实现，JDK 8 后采用数组+链表+红黑树结构。', 'JavaGuide'),
