@@ -40,6 +40,15 @@ public class ResumeService {
     private com.example.interview.repository.InterviewQuestionRepository questionRepository;
 
     /**
+     * 向量库服务（v1.98.0）：删除简历时一并清理其分析向量残留。
+     * 上轮审查遗留项——简历向量文档 ID 由「userId+原文+岗位」哈希派生，
+     * resume 表恰好存了这三要素，删除时确定性反推即可清理（详见
+     * {@code ResumeAnalysisService#deriveDocIdFromAnalysisInput}）。
+     */
+    @Autowired
+    private com.example.interview.service.RagSearchService ragSearchService;
+
+    /**
      * 保存简历分析结果
      *
      * @param userId         用户 ID
@@ -166,8 +175,34 @@ public class ResumeService {
         }
 
         resumeRepository.delete(resume);
+        cleanupResumeEmbedding(userId, resume);
         log.info("用户 {} 删除简历 {}，级联删除会话 {} 场", userId, id, sessions.size());
         return sessions.size();
+    }
+
+    /**
+     * 删除简历时清理其分析向量（v1.98.0，上轮审查遗留项）。
+     *
+     * <p>失败**不阻塞删除主流程**：向量库只是 RAG 语料，清理失败仅留下
+     * 对该用户自身可见的残留（日志 WARN 可运维追踪），为此让用户重试整个
+     * 删除操作得不偿失。向量库操作在事务提交前执行——若后续事务回滚，
+     * 重新分析会以同样的确定性 ID 先删后加覆盖重建，无一致性问题。
+     */
+    private void cleanupResumeEmbedding(String userId, ResumeEntity resume) {
+        try {
+            String docId = com.example.interview.service.ResumeAnalysisService
+                    .deriveDocIdFromAnalysisInput(userId, resume.getContent(), resume.getTargetJob());
+            if (docId == null) {
+                log.warn("简历 {} 缺少 content/targetJob，跳过向量清理", resume.getId());
+                return;
+            }
+            int removed = ragSearchService.removeFromVectorStore(java.util.List.of(docId));
+            if (removed > 0) {
+                log.info("已清理简历 {} 的分析向量（docId={}）", resume.getId(), docId);
+            }
+        } catch (Exception e) {
+            log.warn("清理简历 {} 分析向量失败（不影响删除）：{}", resume.getId(), e.getMessage());
+        }
     }
 
     /** 统计用户简历数量 */

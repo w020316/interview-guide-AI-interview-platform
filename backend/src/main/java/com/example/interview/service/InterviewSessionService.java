@@ -244,21 +244,6 @@ public class InterviewSessionService {
     }
 
     /**
-     * 查询用户所有面试题目（关联所有会话）
-     * 用于知识库"题目汇总"功能
-     */
-    public List<InterviewQuestionEntity> listAllQuestionsByUser(String userId) {
-        List<InterviewSessionEntity> sessions = sessionRepository.findByUserIdOrderByCreatedAtDesc(userId);
-        if (sessions.isEmpty()) {
-            return List.of();
-        }
-        List<String> sessionIds = sessions.stream()
-                .map(InterviewSessionEntity::getSessionId)
-                .collect(Collectors.toList());
-        return questionRepository.findBySessionIdInOrderByCreatedAtDesc(sessionIds);
-    }
-
-    /**
      * 查询用户错题列表（评分低于阈值，默认 60 分）
      * 用于知识库"错题总结"功能
      *
@@ -316,82 +301,60 @@ public class InterviewSessionService {
      *   "byCategory": [{"category":"Java基础","total":20,"answered":18,"wrong":5,"avgScore":70.0}, ...],
      *   "byDifficulty": [{"difficulty":"EASY","total":15,"answered":14,"wrong":2,"avgScore":80.0}, ...]
      * }
+     *
+     * <p>v1.98.0：聚合全部下推数据库。此前 {@code listAllQuestionsByUser} 全量加载该用户
+     * 所有题目实体后内存流式聚合，知识库「题目汇总」与智能体工具
+     * {@code AgentTools}（每轮对话可触发）都要为此拉全量行——题库越大开销越高。
+     * 现为 4 条聚合 SQL（顶层 1 + 分类/难度分组 2 + 平均分复用既有查询），
+     * 返回行数只与分组数相关，与题目数无关。输出结构与数值口径
+     * （answered 判定、错题阈值 60、无评分时 avgScore=null、四舍五入到 1 位小数）不变。
      */
     public Map<String, Object> questionSummary(String userId) {
-        List<InterviewQuestionEntity> all = listAllQuestionsByUser(userId);
+        final int wrongThreshold = 60;
 
-        long total = all.size();
-        long answered = all.stream()
-                .filter(q -> q.getUserAnswer() != null && !q.getUserAnswer().isBlank())
-                .count();
-        long wrong = all.stream()
-                .filter(q -> q.getEvaluationScore() != null && q.getEvaluationScore() < 60)
-                .count();
+        Object[] top = questionRepository.summaryTopByUserId(userId, wrongThreshold);
+        long total = top[0] instanceof Number n ? n.longValue() : 0L;
+        long answered = top[1] instanceof Number n ? n.longValue() : 0L;
+        long wrong = top[2] instanceof Number n ? n.longValue() : 0L;
 
-        // v1.47.0（第六轮 P1-02）：无任何评分时 averageScore 为 null（而非 0.0）——
-        // 「无样本」不得被表达成「0 分」，否则前端会渲染「0 分」并配危险红。
-        java.util.OptionalDouble avgOpt = all.stream()
-                .filter(q -> q.getEvaluationScore() != null)
-                .mapToInt(InterviewQuestionEntity::getEvaluationScore)
-                .average();
-        Double avgScore = avgOpt.isPresent()
-                ? Math.round(avgOpt.getAsDouble() * 10) / 10.0
-                : null;
-
-        // 按分类聚合
-        Map<String, List<InterviewQuestionEntity>> byCategory = all.stream()
-                .filter(q -> q.getCategory() != null)
-                .collect(Collectors.groupingBy(InterviewQuestionEntity::getCategory));
-
-        List<Map<String, Object>> categoryStats = byCategory.entrySet().stream()
-                .map(e -> buildStat(e.getKey(), "category", e.getValue()))
-                .sorted((a, b) -> Long.compare((long) b.get("total"), (long) a.get("total")))
-                .collect(Collectors.toList());
-
-        // 按难度聚合
-        Map<String, List<InterviewQuestionEntity>> byDifficulty = all.stream()
-                .filter(q -> q.getDifficulty() != null)
-                .collect(Collectors.groupingBy(InterviewQuestionEntity::getDifficulty));
-
-        List<Map<String, Object>> difficultyStats = byDifficulty.entrySet().stream()
-                .map(e -> buildStat(e.getKey(), "difficulty", e.getValue()))
-                .collect(Collectors.toList());
+        Double avg = questionRepository.avgEvaluationScoreByUserId(userId);
+        Double avgScore = avg == null ? null : Math.round(avg * 10) / 10.0;
 
         Map<String, Object> result = new HashMap<>();
         result.put("totalQuestions", total);
         result.put("answeredQuestions", answered);
         result.put("wrongQuestions", wrong);
         result.put("averageScore", avgScore);
-        result.put("byCategory", categoryStats);
-        result.put("byDifficulty", difficultyStats);
+        result.put("byCategory",
+                toSummaryStats(questionRepository.categorySummaryByUserId(userId, wrongThreshold), "category"));
+        result.put("byDifficulty",
+                toSummaryStats(questionRepository.difficultySummaryByUserId(userId, wrongThreshold), "difficulty"));
         return result;
     }
 
-    /** 构建分组统计项 */
-    private Map<String, Object> buildStat(String key, String keyName, List<InterviewQuestionEntity> questions) {
-        long total = questions.size();
-        long answered = questions.stream()
-                .filter(q -> q.getUserAnswer() != null && !q.getUserAnswer().isBlank())
-                .count();
-        long wrong = questions.stream()
-                .filter(q -> q.getEvaluationScore() != null && q.getEvaluationScore() < 60)
-                .count();
-        // v1.47.0（第六轮 P1-02）：该分组内所有 evaluationScore 为 null（即 answered==0）时，
-        // avgScore 输出 null —— 此前 .orElse(0.0) 把「未作答」表达成「0 分」，
-        // 前端据此渲染「核心技术 0 分（共2题·已答0）」并配危险红，与错题本「没有错题」自相矛盾。
-        java.util.OptionalDouble avgOpt = questions.stream()
-                .filter(q -> q.getEvaluationScore() != null)
-                .mapToInt(InterviewQuestionEntity::getEvaluationScore)
-                .average();
-
-        Map<String, Object> stat = new HashMap<>();
-        stat.put(keyName, key);
-        stat.put("total", total);
-        stat.put("answered", answered);
-        stat.put("wrong", wrong);
-        stat.put("avgScore", avgOpt.isPresent()
-                ? Math.round(avgOpt.getAsDouble() * 10) / 10.0
-                : null);
-        return stat;
+    /**
+     * 把分组聚合行转换为统计项：每行 [key, total, answered, wrong, avgScore]。
+     * 与原内存版 {@code buildStat} 等价：key 为 null 的行过滤、数值安全换算、
+     * avgScore 四舍五入到 1 位小数（无评分时为 null，绝不输出 0.0）。
+     */
+    private List<Map<String, Object>> toSummaryStats(List<Object[]> rows, String keyName) {
+        List<Map<String, Object>> stats = new java.util.ArrayList<>();
+        if (rows == null) {
+            return stats;
+        }
+        for (Object[] row : rows) {
+            if (row == null || row.length < 5 || row[0] == null) {
+                continue;
+            }
+            Map<String, Object> stat = new HashMap<>();
+            stat.put(keyName, row[0]);
+            stat.put("total", row[1] instanceof Number n ? n.longValue() : 0L);
+            stat.put("answered", row[2] instanceof Number n ? n.longValue() : 0L);
+            stat.put("wrong", row[3] instanceof Number n ? n.longValue() : 0L);
+            Double avg = row[4] instanceof Number n ? n.doubleValue() : null;
+            stat.put("avgScore", avg == null ? null : Math.round(avg * 10) / 10.0);
+            stats.add(stat);
+        }
+        return stats;
     }
 }

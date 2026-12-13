@@ -89,9 +89,32 @@ public class ResumeAnalysisService {
      * - `userId` 防跨用户串扰（不同用户同一份简历应各自计费/命中）；
      * - `PROMPT_VERSION` 保证「改了 prompt 就换一批键」，老键 30 分钟内自然过期。
      */
-    String buildCacheKey(String userId, String resumeText, String targetJob) {
+    static String buildCacheKey(String userId, String resumeText, String targetJob) {
         return CACHE_PREFIX + ANALYSIS_VERSION + ":" + userId + ":"
                 + HashUtil.sha256Short(resumeText + "\u0001" + targetJob);
+    }
+
+    /**
+     * 由「userId + 简历原文 + 目标岗位」反推该简历在向量库中的文档 ID（v1.98.0）。
+     *
+     * <p>背景（上轮审查遗留项）：简历分析时 {@link #storeResumeEmbedding} 用
+     * {@code deriveDocId(cacheKey)} 生成确定性文档 ID，而 cacheKey 由
+     * 「userId + 简历原文 + targetJob」哈希派生；{@code ResumeService.saveResume}
+     * 恰好把这三要素原样落库（content / targetJob / JWT userId），因此删除简历时
+     * **可以**用同样输入确定性反推文档 ID 并清理——无需 schema 变更，
+     * 且对存量向量同样生效。此前「删除简历后向量残留」由此根治。
+     *
+     * <p>已知边界：同一份简历文本若曾按**不同** targetJob 分析过，会存在多条向量
+     * 文档；删除时只能反推入库时记录的那条（targetJob 取自 resume 表）。
+     * 多岗位重复分析属少见场景，残留仅对该用户自身 RAG 可见，接受。
+     *
+     * @return 文档 ID；任一输入为 null 时返回 null（调用方跳过清理）
+     */
+    static String deriveDocIdFromAnalysisInput(String userId, String resumeText, String targetJob) {
+        if (userId == null || resumeText == null || targetJob == null) {
+            return null;
+        }
+        return deriveDocId(buildCacheKey(userId, resumeText, targetJob));
     }
 
     /** 简历分析缓存存活时长（毫秒）：与 Redis 侧 30 分钟保持一致（v1.34.1 P2-5） */

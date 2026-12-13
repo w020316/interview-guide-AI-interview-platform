@@ -20,9 +20,6 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
     /** 查询指定会话的所有题目，按 ID 升序 */
     List<InterviewQuestionEntity> findBySessionIdOrderByIdAsc(String sessionId);
 
-    /** 查询多个会话的所有题目，按创建时间倒序（用于知识库错题汇总） */
-    List<InterviewQuestionEntity> findBySessionIdInOrderByCreatedAtDesc(Collection<String> sessionIds);
-
     /**
      * 分页查询多个会话的题目，按创建时间倒序（P1/S-02：聚合与计数下推数据库，
      * 避免全量加载后内存 limit 导致 total 失真）
@@ -90,4 +87,49 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
             "where q.sessionId in :sessionIds and q.evaluationScore is not null " +
             "group by q.sessionId")
     List<Object[]> avgScoreGroupBySession(@Param("sessionIds") Collection<String> sessionIds);
+
+    /**
+     * 指定用户题目汇总顶层聚合（v1.98.0：questionSummary 下推数据库）。
+     * 恒返回一行 [total, answered, wrong]；answered 判定与原内存过滤一致
+     * （userAnswer 非空且非全空白）。sum 无行时 JPQL 返回 null 而非 0，故用 coalesce 兜底。
+     *
+     * <p>注：TRIM 只去除 ASCII 空格，与 {@link String#isBlank()} 在「回答仅含
+     * 制表符/全角空格」的极端输入下判定可能不同；此类回答几乎不存在，接受该差异。
+     */
+    @Query("select count(q.id), " +
+            "coalesce(sum(case when q.userAnswer is not null and trim(q.userAnswer) <> '' then 1 else 0 end), 0), " +
+            "coalesce(sum(case when q.evaluationScore is not null and q.evaluationScore < :threshold then 1 else 0 end), 0) " +
+            "from InterviewQuestionEntity q " +
+            "where q.sessionId in (select s.sessionId from InterviewSessionEntity s where s.userId = :userId)")
+    Object[] summaryTopByUserId(@Param("userId") String userId, @Param("threshold") int threshold);
+
+    /**
+     * 指定用户按分类的汇总聚合（v1.98.0）：每行 [category, total, answered, wrong, avgScore]。
+     * 仅统计 category 非空的题目，与原内存过滤一致；按题数降序对齐原展示顺序。
+     */
+    @Query("select q.category, count(q.id), " +
+            "coalesce(sum(case when q.userAnswer is not null and trim(q.userAnswer) <> '' then 1 else 0 end), 0), " +
+            "coalesce(sum(case when q.evaluationScore is not null and q.evaluationScore < :threshold then 1 else 0 end), 0), " +
+            "avg(q.evaluationScore) " +
+            "from InterviewQuestionEntity q " +
+            "where q.category is not null " +
+            "and q.sessionId in (select s.sessionId from InterviewSessionEntity s where s.userId = :userId) " +
+            "group by q.category " +
+            "order by count(q.id) desc")
+    List<Object[]> categorySummaryByUserId(@Param("userId") String userId, @Param("threshold") int threshold);
+
+    /**
+     * 指定用户按难度的汇总聚合（v1.98.0）：每行 [difficulty, total, answered, wrong, avgScore]。
+     * 原实现为 HashMap 顺序（不确定），现按题数降序输出使前端展示顺序稳定。
+     */
+    @Query("select q.difficulty, count(q.id), " +
+            "coalesce(sum(case when q.userAnswer is not null and trim(q.userAnswer) <> '' then 1 else 0 end), 0), " +
+            "coalesce(sum(case when q.evaluationScore is not null and q.evaluationScore < :threshold then 1 else 0 end), 0), " +
+            "avg(q.evaluationScore) " +
+            "from InterviewQuestionEntity q " +
+            "where q.difficulty is not null " +
+            "and q.sessionId in (select s.sessionId from InterviewSessionEntity s where s.userId = :userId) " +
+            "group by q.difficulty " +
+            "order by count(q.id) desc")
+    List<Object[]> difficultySummaryByUserId(@Param("userId") String userId, @Param("threshold") int threshold);
 }

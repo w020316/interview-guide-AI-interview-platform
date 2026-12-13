@@ -73,17 +73,23 @@ public class TodoService {
         int window = resolveWindow(days);
         LocalDateTime now = LocalDateTime.now();
 
+        // v1.98.0：FOLLOW_UP 与 PLANNED 两组数据源相同（用户台账），共享一次查询——
+        // 此前各自调 applicationService.listByUser(userId)，同一次聚合跑两遍同一条 SQL。
+        // AppsHolder 保留「每组独立查询 + 独立降级」语义：第一组查询抛异常时该组降级，
+        // 第二组仍会重新尝试自己的查询，失败与否互不影响。
+        AppsHolder appsHolder = new AppsHolder();
+
         List<Map<String, Object>> partialFailures = new ArrayList<>();
         List<Map<String, Object>> groups = new ArrayList<>();
 
         groups.add(buildGroup(GROUP_KEYS[0], GROUP_LABELS[0], partialFailures,
-                () -> followUpItems(userId, now)));
+                () -> followUpItems(userId, now, appsHolder)));
         groups.add(buildGroup(GROUP_KEYS[1], GROUP_LABELS[1], partialFailures,
                 () -> upcomingItems(userId, now, window)));
         groups.add(buildGroup(GROUP_KEYS[2], GROUP_LABELS[2], partialFailures,
                 () -> deadlineItems(userId, now, window)));
         groups.add(buildGroup(GROUP_KEYS[3], GROUP_LABELS[3], partialFailures,
-                () -> plannedItems(userId)));
+                () -> plannedItems(userId, appsHolder)));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("generatedAt", System.currentTimeMillis());
@@ -104,6 +110,24 @@ public class TodoService {
     @FunctionalInterface
     interface GroupSupplier {
         List<Map<String, Object>> get();
+    }
+
+    /**
+     * 台账查询的一次性共享缓存（v1.98.0）：FOLLOW_UP / PLANNED 两组复用同一次
+     * {@code listByUser} 结果。未加载时执行给定查询并记录；已加载则直接复用。
+     * 查询异常不在此捕获——由各组的 buildGroup 各自降级。
+     */
+    private static final class AppsHolder {
+        private List<JobApplicationEntity> apps;
+        private boolean loaded;
+
+        private List<JobApplicationEntity> getOrLoad(java.util.function.Supplier<List<JobApplicationEntity>> loader) {
+            if (!loaded) {
+                apps = loader.get();
+                loaded = true;
+            }
+            return apps;
+        }
     }
 
     /** 组装一组；异常时降级为 count=null + partialFailures 记录（不整页失败）。 */
@@ -134,8 +158,8 @@ public class TodoService {
     }
 
     /** 待跟进投递：复用台账的 read-time 跟进判定。 */
-    private List<Map<String, Object>> followUpItems(String userId, LocalDateTime now) {
-        List<JobApplicationEntity> apps = applicationService.listByUser(userId);
+    private List<Map<String, Object>> followUpItems(String userId, LocalDateTime now, AppsHolder appsHolder) {
+        List<JobApplicationEntity> apps = appsHolder.getOrLoad(() -> applicationService.listByUser(userId));
         List<Map<String, Object>> items = new ArrayList<>();
         for (JobApplicationEntity a : apps) {
             if (applicationService.needsFollowUp(a, now)) {
@@ -231,8 +255,8 @@ public class TodoService {
     }
 
     /** 待投递：台账中仍为 PLANNED 的记录。 */
-    private List<Map<String, Object>> plannedItems(String userId) {
-        List<JobApplicationEntity> apps = applicationService.listByUser(userId);
+    private List<Map<String, Object>> plannedItems(String userId, AppsHolder appsHolder) {
+        List<JobApplicationEntity> apps = appsHolder.getOrLoad(() -> applicationService.listByUser(userId));
         List<Map<String, Object>> items = new ArrayList<>();
         for (JobApplicationEntity a : apps) {
             if (!JobApplicationEntity.STATUS_PLANNED.equals(a.getStatus())) {

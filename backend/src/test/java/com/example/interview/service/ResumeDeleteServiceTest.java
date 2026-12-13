@@ -49,6 +49,7 @@ class ResumeDeleteServiceTest {
     @Mock private ResumeRepository resumeRepository;
     @Mock private InterviewSessionRepository sessionRepository;
     @Mock private InterviewQuestionRepository questionRepository;
+    @Mock private com.example.interview.service.RagSearchService ragSearchService;
     @Spy  private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks private ResumeService service;
@@ -129,5 +130,51 @@ class ResumeDeleteServiceTest {
 
         verifyNoInteractions(sessionRepository, questionRepository);
         verify(resumeRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("删除时清理分析向量（v1.98.0）：content+targetJob 可反推 docId → removeFromVectorStore")
+    void delete_cleansUpAnalysisEmbedding() {
+        ResumeEntity r = ResumeEntity.builder().id(1L).userId("alice")
+                .content("我的简历全文").targetJob("Java 后端").build();
+        when(resumeRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(sessionRepository.findAllByResumeId(1L)).thenReturn(List.of());
+        when(ragSearchService.removeFromVectorStore(any())).thenReturn(1);
+
+        service.deleteForUser(1L, "alice", false);
+
+        // docId 必须与入库侧 deriveDocId(buildCacheKey(...)) 完全一致——两侧任一侧改哈希输入，这里立刻变红
+        String expectedDocId = com.example.interview.service.ResumeAnalysisService.deriveDocId(
+                com.example.interview.service.ResumeAnalysisService.buildCacheKey(
+                        "alice", "我的简历全文", "Java 后端"));
+        verify(ragSearchService).removeFromVectorStore(List.of(expectedDocId));
+    }
+
+    @Test
+    @DisplayName("删除时清理向量失败 → 不阻塞删除主流程（WARN 降级）")
+    void delete_embeddingCleanupFailure_doesNotBlockDelete() {
+        ResumeEntity r = ResumeEntity.builder().id(1L).userId("alice")
+                .content("全文").targetJob("岗位").build();
+        when(resumeRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(sessionRepository.findAllByResumeId(1L)).thenReturn(List.of());
+        when(ragSearchService.removeFromVectorStore(any()))
+                .thenThrow(new RuntimeException("vector store down"));
+
+        int deleted = service.deleteForUser(1L, "alice", false);
+
+        assertThat(deleted).isZero();
+        verify(resumeRepository).delete(any(ResumeEntity.class));
+    }
+
+    @Test
+    @DisplayName("content/targetJob 缺失 → 跳过向量清理，删除照常")
+    void delete_missingContentOrJob_skipsEmbeddingCleanup() {
+        when(resumeRepository.findById(1L)).thenReturn(Optional.of(resume(1L, "alice")));
+        when(sessionRepository.findAllByResumeId(1L)).thenReturn(List.of());
+
+        service.deleteForUser(1L, "alice", false);
+
+        verify(ragSearchService, never()).removeFromVectorStore(any());
+        verify(resumeRepository).delete(any(ResumeEntity.class));
     }
 }

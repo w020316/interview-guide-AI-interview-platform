@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -176,6 +178,19 @@ class TodoServiceTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) g.get("items");
         assertThat(items.get(0).get("title")).isEqualTo("美团 · 后端");
+    }
+
+    @Test
+    @DisplayName("台账查询复用（v1.98.0）：FOLLOW_UP 与 PLANNED 共用一次 listByUser，不重复跑 SQL")
+    void today_sharesSingleListByUserForFollowUpAndPlanned() {
+        when(applicationService.listByUser("u1")).thenReturn(List.of());
+        when(eventService.listByUser("u1")).thenReturn(List.of());
+        when(favoriteService.listByUser("u1")).thenReturn(List.of());
+
+        service.today("u1", 3);
+
+        // 若有人把 AppsHolder 改回两组各自查询，此处立即变红
+        verify(applicationService, times(1)).listByUser("u1");
     }
 
     @Test

@@ -259,36 +259,6 @@ class InterviewSessionServiceTest {
     // ─────────────────────────── 知识库关联 ───────────────────────────
 
     @Test
-    @DisplayName("listAllQuestionsByUser: 无会话时返回空列表且不查题目")
-    void listAllQuestionsByUser_noSessions_shouldReturnEmpty() {
-        when(sessionRepository.findByUserIdOrderByCreatedAtDesc("user1")).thenReturn(List.of());
-
-        List<InterviewQuestionEntity> result = service.listAllQuestionsByUser("user1");
-
-        assertThat(result).isEmpty();
-        verify(questionRepository, never()).findBySessionIdInOrderByCreatedAtDesc(any());
-    }
-
-    @Test
-    @DisplayName("listAllQuestionsByUser: 跨全部会话查询题目")
-    void listAllQuestionsByUser_shouldQueryAllSessions() {
-        InterviewSessionEntity s1 = InterviewSessionEntity.builder().sessionId("s1").build();
-        InterviewSessionEntity s2 = InterviewSessionEntity.builder().sessionId("s2").build();
-        when(sessionRepository.findByUserIdOrderByCreatedAtDesc("user1")).thenReturn(List.of(s1, s2));
-        when(questionRepository.findBySessionIdInOrderByCreatedAtDesc(anyCollection()))
-                .thenReturn(List.of(InterviewQuestionEntity.builder().id(1L).build()));
-
-        List<InterviewQuestionEntity> result = service.listAllQuestionsByUser("user1");
-
-        assertThat(result).hasSize(1);
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Collection<String>> captor =
-                (ArgumentCaptor<Collection<String>>) (ArgumentCaptor<?>) ArgumentCaptor.forClass(Collection.class);
-        verify(questionRepository).findBySessionIdInOrderByCreatedAtDesc(captor.capture());
-        assertThat(captor.getValue()).containsExactlyInAnyOrder("s1", "s2");
-    }
-
-    @Test
     @DisplayName("listWrongQuestionsByUser: 阈值过滤下推数据库，按会话收敛查询")
     void listWrongQuestionsByUser_shouldPushFilterDownToRepository() {
         // P1/S-02：过滤条件由 SQL 承担（evaluationScore < threshold，NULL 行天然不满足
@@ -367,7 +337,12 @@ class InterviewSessionServiceTest {
     @Test
     @DisplayName("questionSummary: 空用户应返回零计数，但平均分为 null（无样本 ≠ 0 分，P1-02 回归）")
     void questionSummary_emptyUser_shouldReturnZeroStats() {
-        when(sessionRepository.findByUserIdOrderByCreatedAtDesc("user1")).thenReturn(List.of());
+        // v1.98.0 聚合下推后：顶层 SQL 恒返回一行 [count=0, coalesce(sum)=0, coalesce(sum)=0]
+        when(questionRepository.summaryTopByUserId("user1", 60))
+                .thenReturn(new Object[]{0L, 0L, 0L});
+        when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(null);
+        when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.of());
+        when(questionRepository.difficultySummaryByUserId("user1", 60)).thenReturn(List.of());
 
         Map<String, Object> summary = service.questionSummary("user1");
 
@@ -381,22 +356,19 @@ class InterviewSessionServiceTest {
     }
 
     @Test
-    @DisplayName("questionSummary: 分组内题目全部未作答时 avgScore 为 null，且不抛 NPE（P1-02 回归）")
+    @DisplayName("questionSummary: 分组内无评分时 avgScore 为 null 且不抛 NPE（P1-02 回归，v1.98.0 下推版）")
     void questionSummary_unansweredGroup_avgScoreIsNullAndNoNpe() {
-        // 复现原缺陷的输入形状：有题目、有分类，但 evaluationScore 全为 null（从未作答/评分）
-        InterviewQuestionEntity q1 = InterviewQuestionEntity.builder()
-                .id(1L).sessionId("s1").category("核心技术").difficulty("MEDIUM")
-                .userAnswer(null).evaluationScore(null).build();
-        InterviewQuestionEntity q2 = InterviewQuestionEntity.builder()
-                .id(2L).sessionId("s1").category("核心技术").difficulty("MEDIUM")
-                .userAnswer("  ").evaluationScore(null).build();
-        InterviewSessionEntity s1 = InterviewSessionEntity.builder().sessionId("s1").build();
-        when(sessionRepository.findByUserIdOrderByCreatedAtDesc("user1")).thenReturn(List.of(s1));
-        when(questionRepository.findBySessionIdInOrderByCreatedAtDesc(anyCollection()))
-                .thenReturn(List.of(q1, q2));
+        // 原缺陷形状在 SQL 侧表现为分组行的 avg 列为 null（该组无任何评分）
+        when(questionRepository.summaryTopByUserId("user1", 60))
+                .thenReturn(new Object[]{2L, 0L, 0L});
+        when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(null);
+        when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
+                new Object[]{"核心技术", 2L, 0L, 0L, null}));
+        when(questionRepository.difficultySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
+                new Object[]{"MEDIUM", 2L, 0L, 0L, null}));
 
-        // 修复前：buildStat 用 .orElse(0.0) → 分组 avgScore=0.0，前端渲染「0 分」+ 危险红
-        // 修复前若改值为 null 而未同步修排序，还会在此处 NPE
+        // 修复前：avgScore 输出 0.0 → 前端渲染「核心技术 0 分」+ 危险红；
+        // 转换层若强转 null 还会 NPE
         Map<String, Object> summary = service.questionSummary("user1");
 
         assertThat(summary.get("answeredQuestions")).isEqualTo(0L);
@@ -445,31 +417,25 @@ class InterviewSessionServiceTest {
     }
 
     @Test
-    @DisplayName("questionSummary: 按分类/难度聚合统计（含空值过滤与均分计算）")
+    @DisplayName("questionSummary: 聚合行转换（Number 换算、阈值透传 60、avgScore 四舍五入 1 位）")
     void questionSummary_shouldAggregateByCategoryAndDifficulty() {
-        // q1：已回答且错题（Java基础/EASY）
-        InterviewQuestionEntity q1 = InterviewQuestionEntity.builder()
-                .id(1L).sessionId("s1").category("Java基础").difficulty("EASY")
-                .userAnswer("我的回答").evaluationScore(50).build();
-        // q2：回答为空白 → 不计 answered；80 分 → 非错题（Java基础/HARD）
-        InterviewQuestionEntity q2 = InterviewQuestionEntity.builder()
-                .id(2L).sessionId("s1").category("Java基础").difficulty("HARD")
-                .userAnswer("   ").evaluationScore(80).build();
-        // q3：分类/难度/回答/评分全空 → 不参与任何统计
-        InterviewQuestionEntity q3 = InterviewQuestionEntity.builder()
-                .id(3L).sessionId("s1").build();
-
-        InterviewSessionEntity s1 = InterviewSessionEntity.builder().sessionId("s1").build();
-        when(sessionRepository.findByUserIdOrderByCreatedAtDesc("user1")).thenReturn(List.of(s1));
-        when(questionRepository.findBySessionIdInOrderByCreatedAtDesc(anyCollection()))
-                .thenReturn(List.of(q1, q2, q3));
+        // v1.98.0：service 只负责「聚合行 → 输出 Map」的转换；
+        // answered/wrong/avg 的判定语义由 SQL 承担（TRIM/COALESCE/CASE），mock 直接给聚合结果
+        when(questionRepository.summaryTopByUserId("user1", 60))
+                .thenReturn(new Object[]{3L, 1L, 1L});
+        // 仅 q1/q2 有评分：(50+80)/2 = 65.0
+        when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(65.0);
+        when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
+                new Object[]{"Java基础", 2L, 1L, 1L, 65.0}));
+        when(questionRepository.difficultySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
+                new Object[]{"EASY", 1L, 1L, 1L, 50.0},
+                new Object[]{"HARD", 1L, 0L, 0L, 80.0}));
 
         Map<String, Object> summary = service.questionSummary("user1");
 
         assertThat(summary.get("totalQuestions")).isEqualTo(3L);
         assertThat(summary.get("answeredQuestions")).isEqualTo(1L);
         assertThat(summary.get("wrongQuestions")).isEqualTo(1L);
-        // 仅 q1/q2 有评分：(50+80)/2 = 65.0
         assertThat(summary.get("averageScore")).isEqualTo(65.0);
 
         // 按分类聚合：Java基础 total=2 answered=1 wrong=1 avg=65.0
@@ -483,12 +449,17 @@ class InterviewSessionServiceTest {
         assertThat(javaStat.get("wrong")).isEqualTo(1L);
         assertThat(javaStat.get("avgScore")).isEqualTo(65.0);
 
-        // 按难度聚合：EASY/HARD 各 1 题
+        // 按难度聚合：SQL 已按题数降序返回
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> byDifficulty = (List<Map<String, Object>>) summary.get("byDifficulty");
         assertThat(byDifficulty).hasSize(2);
         assertThat(byDifficulty)
                 .extracting(stat -> stat.get("difficulty"))
-                .containsExactlyInAnyOrder("EASY", "HARD");
+                .containsExactly("EASY", "HARD");
+
+        // 阈值契约：错题阈值 60 必须透传给全部三条聚合查询
+        verify(questionRepository).summaryTopByUserId("user1", 60);
+        verify(questionRepository).categorySummaryByUserId("user1", 60);
+        verify(questionRepository).difficultySummaryByUserId("user1", 60);
     }
 }

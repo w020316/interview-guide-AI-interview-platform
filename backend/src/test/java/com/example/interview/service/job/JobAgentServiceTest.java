@@ -248,6 +248,38 @@ class JobAgentServiceTest {
         verify(repository, times(2)).findAll(any(Specification.class), any(Pageable.class));
     }
 
+    /**
+     * v1.98.0：列表缓存命中/未命中计数（jobs.list.cache.hit/miss）。
+     * 手工 new 的实例无 MeterRegistry → 不绑定不计数；注入 SimpleMeterRegistry 后
+     * 必须在缓存路径上如实计数，管理后台用该数据决定 TTL 是否可放大。
+     */
+    @Test
+    @DisplayName("search: 列表缓存命中/未命中计数正确（TTL 关闭时不计数）")
+    void searchRecordsListCacheHitMissCounters() {
+        JobAgentService service = newService();
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "meterRegistry", registry);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "bindListCacheMetrics");
+        when(repository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        // TTL 关闭（单测默认 0）→ 缓存旁路，不产生任何计数
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 0, 10);
+        assertThat(counterValue(registry, "jobs.list.cache.hit")).isZero();
+        assertThat(counterValue(registry, "jobs.list.cache.miss")).isZero();
+
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "listCacheTtlMs", 30_000L);
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 0, 10); // miss
+        service.search("java", null, null, null, "AUTUMN", null, null, null, 0, 10); // hit
+        assertThat(counterValue(registry, "jobs.list.cache.miss")).isEqualTo(1.0);
+        assertThat(counterValue(registry, "jobs.list.cache.hit")).isEqualTo(1.0);
+    }
+
+    private static double counterValue(io.micrometer.core.instrument.MeterRegistry registry, String name) {
+        var counter = registry.find(name).functionCounter();
+        return counter == null ? 0.0 : counter.count();
+    }
+
     // ─────────────────── refresh：真实 H2 仓库 upsert / 分类 / 去重 / 隔离 ───────────────────
 
     @Test

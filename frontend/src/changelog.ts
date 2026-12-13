@@ -109,9 +109,21 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.97.3'
+export const CURRENT_VERSION = '1.98.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.98.0',
+    date: '2026-12-13',
+    time: '03:40',
+    title: '版本 1.98.0 · 隐私与速度打磨',
+    items: [
+      { text: '删除简历后，简历内容不会再残留在智能检索库中（隐私改进）', level: 'user' },
+      { text: '「题目汇总」与「今日待办」打开更快（后端查询优化）', level: 'user' },
+      { text: '题目汇总聚合下推数据库（此前全量加载题目后内存聚合）；今日待办复用同一次台账查询', level: 'tech' },
+      { text: '岗位列表缓存新增命中/未命中指标，为后续调优提供数据', level: 'tech' },
+    ],
+  },
   {
     version: '1.97.3',
     date: '2026-12-13',

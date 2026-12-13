@@ -83,6 +83,42 @@ public class JobAgentService {
 
     private static final int LIST_CACHE_MAX_ENTRIES = 128;
 
+    /**
+     * 列表缓存命中/未命中计数（v1.98.0，上轮审查后续建议第 3 条）。
+     *
+     * <p>用 FunctionCounter 绑定 AtomicLong（对齐 RagSearchService#rag.search.cache.* 的做法）：
+     * 管理后台/运维用数据决定 TTL 是否可放大到 60s。手工 new 出来的单测实例
+     * meterRegistry 为 null → 不绑定、increment 内部跳过，零开销且不污染既有断言。
+     */
+    private final java.util.concurrent.atomic.AtomicLong listCacheHits = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong listCacheMisses = new java.util.concurrent.atomic.AtomicLong();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry meterRegistry;
+
+    @jakarta.annotation.PostConstruct
+    void bindListCacheMetrics() {
+        if (meterRegistry == null) {
+            return;
+        }
+        io.micrometer.core.instrument.FunctionCounter
+                .builder("jobs.list.cache.hit", listCacheHits, java.util.concurrent.atomic.AtomicLong::get)
+                .description("岗位列表缓存命中次数")
+                .register(meterRegistry);
+        io.micrometer.core.instrument.FunctionCounter
+                .builder("jobs.list.cache.miss", listCacheMisses, java.util.concurrent.atomic.AtomicLong::get)
+                .description("岗位列表缓存未命中次数")
+                .register(meterRegistry);
+    }
+
+    private void recordListCacheHit() {
+        listCacheHits.incrementAndGet();
+    }
+
+    private void recordListCacheMiss() {
+        listCacheMisses.incrementAndGet();
+    }
+
     private final java.util.concurrent.atomic.AtomicBoolean refreshRunning =
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
@@ -522,8 +558,10 @@ public class JobAgentService {
         if (listCacheTtlMs > 0) {
             CachedList hit = listCache.get(cacheKey);
             if (hit != null && hit.expiresAt() > System.currentTimeMillis()) {
+                recordListCacheHit();
                 return hit.page();
             }
+            recordListCacheMiss();
         }
         var spec = org.springframework.data.jpa.domain.Specification.where(emptySpec());
         if (!isBlank(keyword)) {
