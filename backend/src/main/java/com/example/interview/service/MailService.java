@@ -46,7 +46,7 @@ public class MailService {
     private final String from;
     private final String fromName;
     private final boolean enabled;
-    /** true = QQ SMTP 渠道；false = Resend 渠道 */
+    /** true = SMTP 渠道（QQ 邮箱 / SendGrid 等通用 SMTP）；false = Resend 渠道 */
     private final boolean smtpChannel;
     private final org.springframework.mail.javamail.JavaMailSenderImpl smtpSender;
 
@@ -54,23 +54,25 @@ public class MailService {
             @Value("${app.mail.resend-api-key:${RESEND_API_KEY:}}") String apiKey,
             @Value("${app.mail.from:${APP_MAIL_FROM:onboarding@resend.dev}}") String from,
             @Value("${app.mail.from-name:${APP_MAIL_FROM_NAME:OfferGo}}") String fromName,
-            @Value("${app.mail.qq-auth-code:${QQ_SMTP_AUTH_CODE:}}") String qqAuthCode,
-            @Value("${app.mail.qq-user:${QQ_SMTP_USER:1181264839@qq.com}}") String qqUser,
+            @Value("${app.mail.qq-auth-code:${QQ_SMTP_AUTH_CODE:}}") String smtpAuthCode,
+            @Value("${app.mail.qq-user:${QQ_SMTP_USER:1181264839@qq.com}}") String smtpUser,
             @Value("${app.mail.smtp-host:${QQ_SMTP_HOST:smtp.qq.com}}") String smtpHost,
-            @Value("${app.mail.smtp-port:${QQ_SMTP_PORT:465}}") int smtpPort) {
+            @Value("${app.mail.smtp-port:${QQ_SMTP_PORT:465}}") int smtpPort,
+            @Value("${app.mail.smtp-from:${QQ_SMTP_FROM:}}") String smtpFrom) {
         this.httpClient = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofSeconds(10))
                 .build();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.fromName = fromName;
-        String trimmedCode = qqAuthCode == null ? "" : qqAuthCode.trim();
+        String trimmedCode = smtpAuthCode == null ? "" : smtpAuthCode.trim();
         if (!trimmedCode.isEmpty()) {
             this.smtpChannel = true;
             this.enabled = true;
-            this.from = qqUser;
-            this.smtpSender = buildSmtpSender(smtpHost, smtpPort, qqUser, trimmedCode);
-            log.info("邮件渠道：QQ SMTP（{}:{}，from={}）—— 已解除 Resend 免费档收件人限制",
-                    smtpHost, smtpPort, maskEmail(qqUser));
+            // 发件人与 SMTP 鉴权用户解耦：SendGrid 用户名固定 "apikey"，发件人是已验证的单一发件人
+            this.from = (smtpFrom == null || smtpFrom.isBlank()) ? smtpUser : smtpFrom.trim();
+            this.smtpSender = buildSmtpSender(smtpHost, smtpPort, smtpUser, trimmedCode);
+            log.info("邮件渠道：SMTP（{}:{}，authUser={}，from={}）",
+                    smtpHost, smtpPort, maskEmail(smtpUser), maskEmail(this.from));
         } else if (!this.apiKey.isEmpty()) {
             this.smtpChannel = false;
             this.enabled = true;
