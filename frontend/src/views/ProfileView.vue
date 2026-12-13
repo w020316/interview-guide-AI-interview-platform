@@ -16,7 +16,7 @@
     <!-- P2-19：加载失败时给出明确错误块与重试，不渲染「0 份简历」 -->
     <LoadErrorState
       v-else-if="statsError"
-      description="统计数据没能取到，这不代表你还没有简历或面试。请检查网络后重试。"
+      description="统计数据没能取到，这不代表你还没有简历或面试。通常是服务暂时波动，请稍后重试。"
       @retry="loadStats"
     />
 

@@ -404,7 +404,7 @@
         <MapOpenLink v-if="detail.location" :keyword="detail.location" class="detail-map" />
         <!-- 内容体检（v1.86.0）：它是「描述 / 要求」这两段第三方文本的体检报告，
              因此紧贴在它们上方 —— 用户带着「哪几句要核实」的提示去读原文，比读完了再看更有用 -->
-        <JobPostingScanBlock v-if="detailScan" :report="detailScan" />
+        <JobPostingScanBlock v-if="detailScan" :report="detailScan" :company-name="detail.companyName" :job-title="detail.title" />
         <div v-if="detail.description" class="detail-block">
           <h4>岗位描述</h4>
           <p class="pre-wrap">{{ detail.description }}</p>
@@ -710,10 +710,16 @@ async function toggleMatchPanel() {
         ElMessage.success('已载入最近一次简历内容，可直接开始匹配')
         return
       }
+      // v1.99.0：有历史记录但内容为空时，不能误报「还没有简历」误导用户
+      ElMessage.warning('最近一份简历内容为空，请手动粘贴或重新上传')
+      return
     }
     ElMessage.warning('还没有可用的简历，请先在「简历分析」上传或粘贴一份')
   } catch {
-    // 静默：面板内已有「去简历分析」的引导，不因预填失败打断操作
+    // v1.99.0：预填失败不再完全静默——线上实测（后端可用性中断期间）用户看到的是
+    // 一个空文本框加「会自动带入」的文案，无从判断是没简历还是加载失败。
+    // 面板内已有「去简历分析」的引导，这里只补一句失败原因，不打断操作。
+    ElMessage.warning('简历内容自动带入失败（可能是服务暂时不可用），请手动粘贴或稍后再试')
   }
 }
 

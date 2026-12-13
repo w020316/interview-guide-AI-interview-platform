@@ -9,7 +9,7 @@
     <LoadErrorState
       v-if="loadError"
       class="fade-in-up"
-      description="成长数据没能取到，这不代表你还没练习过。请检查网络后重试。"
+      description="成长数据没能取到，这不代表你还没练习过。通常是服务暂时波动，请稍后重试。"
       @retry="loadMain"
     />
 

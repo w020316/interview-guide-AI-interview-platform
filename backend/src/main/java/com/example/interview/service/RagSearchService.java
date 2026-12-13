@@ -265,6 +265,7 @@ public class RagSearchService {
                     ).build());
 
             List<Document> docs = vectorStore.similaritySearch(reqBuilder.build());
+            markRetrievalHealthy();
 
             if (docs == null || docs.isEmpty()) {
                 // 空结果同样是确定性结论，必须缓存：否则查一个知识库未覆盖的词，
@@ -315,6 +316,30 @@ public class RagSearchService {
     }
 
     /**
+     * 检索链路自愈（v1.99.0）。
+     *
+     * <p><b>要解决的问题</b>：状态判定依据的是「历史快照」——播种失败或某次入库失败
+     * 会把健康状态钉在 DEGRADED/FAILED，直到下次重启；而生产里最常见的失败原因恰恰是
+     * 「后端启动时 embedding 免费实例还在休眠」这种**一次性时序问题**。
+     * 结果是向量库里明明有文档、检索也实际能命中，前端却持续显示「知识库暂时不可用」。
+     *
+     * <p><b>实现</b>：一次成功的 {@code similaritySearch} 调用本身就完整走通了
+     * 「query 向量化 → 向量库查询」链路（哪怕结果为空），足以证明当前检索可用。
+     * 此时清除残留的运行期失败记录，并把「播种失败」升级为可用——
+     * 播种本身幂等（确定性 ID 覆盖写），真正缺的预置知识会在补播中补齐。
+     */
+    private void markRetrievalHealthy() {
+        if (ragHealthTracker == null) {
+            return;
+        }
+        ragHealthTracker.clearFailure();
+        if (ragHealthTracker.seedStatus() == RagHealthTracker.SeedStatus.FAILED) {
+            ragHealthTracker.markSeed(RagHealthTracker.SeedStatus.SUCCESS,
+                    "检索链路自愈：一次成功检索证明 Embedding 与向量库当前可用");
+        }
+    }
+
+    /**
      * 构建带上下文的回答（按 userId 隔离检索）
      * - 失败时返回兜底提示，避免返回 null 让前端崩
      *
@@ -343,6 +368,7 @@ public class RagSearchService {
                         ).build())
                         .build();
                 List<Document> docs = vectorStore.similaritySearch(req);
+                markRetrievalHealthy();
                 if (docs != null && !docs.isEmpty()) {
                     StringBuilder sb = new StringBuilder();
                     double bestDistance = Double.MAX_VALUE;

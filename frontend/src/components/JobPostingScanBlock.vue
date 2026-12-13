@@ -65,6 +65,15 @@
     </ul>
 
     <p class="scan-disclaimer">{{ SCAN_DISCLAIMER }}</p>
+    <!-- v1.99.0：把「去官网核实」从一句提示变成一条可点的路——
+         给出以公司名（+岗位名）预填的搜索链接，用户不用再自己开搜索引擎拼关键词 -->
+    <a
+      v-if="verifyUrl"
+      class="scan-verify-link"
+      :href="verifyUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+    >去核实：搜索「{{ verifyKeyword }}」官网与口碑 ↗</a>
   </section>
 </template>
 
@@ -85,7 +94,13 @@
 import { computed } from 'vue'
 import { SCAN_DISCLAIMER, type ScanReport } from '../utils/jobPostingScan'
 
-const props = defineProps<{ report: ScanReport }>()
+const props = defineProps<{
+  report: ScanReport
+  /** 公司名（v1.99.0）：提供时渲染「一键搜索核实」链接 */
+  companyName?: string
+  /** 岗位名（v1.99.0）：拼进搜索关键词，让核实更精准 */
+  jobTitle?: string
+}>()
 
 /** 与 `summary` 的分工：这里只标等级，具体数量交给 summary 说 */
 const levelLabel = computed(() => {
@@ -98,6 +113,19 @@ const levelLabel = computed(() => {
       return '未命中规则'
   }
 })
+
+/** 核实关键词：公司名优先，拼上岗位名让「官网/口碑」搜索更精准 */
+const verifyKeyword = computed(() => {
+  const parts = [props.companyName?.trim(), props.jobTitle?.trim()].filter(Boolean)
+  return parts.join(' ')
+})
+
+/** 用 Bing（国内可直连）预填搜索；无公司名时不渲染链接 */
+const verifyUrl = computed(() =>
+  props.companyName?.trim()
+    ? `https://www.bing.com/search?q=${encodeURIComponent(verifyKeyword.value + ' 官网')}`
+    : ''
+)
 </script>
 
 <style scoped>
@@ -253,5 +281,16 @@ const levelLabel = computed(() => {
   font-size: var(--font-size-xs);
   line-height: 1.6;
   color: var(--c-text-quaternary);
+}
+
+.scan-verify-link {
+  display: inline-block;
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-xs);
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+.scan-verify-link:hover {
+  text-decoration: underline;
 }
 </style>

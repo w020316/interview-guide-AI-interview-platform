@@ -71,6 +71,48 @@ public class KnowledgeSeedInitializer implements ApplicationRunner {
     /** 进程内只播种一次（应用生命周期内不会重复） */
     private volatile boolean seeded = false;
 
+    /** 外部触发补播的节流窗口（毫秒）：5 分钟内最多触发一次，避免状态接口高频调用反复打 embedding */
+    private static final long RETRIGGER_THROTTLE_MS = 5 * 60 * 1000L;
+
+    private final java.util.concurrent.atomic.AtomicLong lastRetriggerAt =
+            new java.util.concurrent.atomic.AtomicLong(0);
+
+    /**
+     * 外部触发的补播（v1.99.0）：供状态接口在「播种历史失败但 embedding 当前可用」时调用。
+     *
+     * <p><b>为什么需要</b>：退避重试用尽后（1/5/15/60 分钟共 4 次），状态会一直钉在 FAILED
+     * 直到下次重启。生产里最常见的失败原因是启动时 embedding 实例恰好休眠——这是一次性
+     * 时序问题，等它醒来后就应该补播，而不是等一个不知何时到来的重启。
+     *
+     * <p>节流：5 分钟窗口内最多触发一次（CAS 保证并发安全）；已播种成功则直接跳过。
+     * 播种幂等（确定性 ID 覆盖写），重复执行不会产生重复知识。
+     */
+    public void triggerSeedRetryAsync() {
+        if (seeded) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long last = lastRetriggerAt.get();
+        if (now - last < RETRIGGER_THROTTLE_MS) {
+            return;
+        }
+        if (!lastRetriggerAt.compareAndSet(last, now)) {
+            return;
+        }
+        seedRetryScheduler.execute(() -> {
+            if (seeded) {
+                return;
+            }
+            log.info("外部触发补播共享知识库（embedding 已恢复可用）");
+            try {
+                doSeed();
+            } catch (Exception e) {
+                log.warn("外部触发的补播失败：{}", e.getMessage());
+                markSeed(RagHealthTracker.SeedStatus.FAILED, "播种失败：" + e.getMessage());
+            }
+        });
+    }
+
     /**
      * 播种失败后的退避重试间隔（分钟）—— 见 {@link #scheduleSeedRetry(int)}。
      * 逐级放大以覆盖 Embedding 免费实例的冷启动窗口（实测约 24s，但排队时可能更久）；

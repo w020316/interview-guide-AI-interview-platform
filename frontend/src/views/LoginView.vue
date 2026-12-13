@@ -185,7 +185,7 @@
 
         <form v-else-if="!isForgotPage && activeTab === 'register'" @submit.prevent="handleRegister" class="auth-form">
           <div class="field">
-            <label>用户名 <span class="hint">2-32 位，支持中文</span></label>
+            <label>用户名 <span class="hint">2-32 位，支持中文 · 创建后不可修改</span></label>
             <div class="input-wrap">
               <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
@@ -1103,7 +1103,9 @@ async function handleRegister() {
 .submit-hint {
   margin: 0 0 8px;
   font-size: 12px;
-  color: var(--c-text-tertiary);
+  /* v1.99.0：从弱化的三级灰提到强调色——线上实测用户把「按钮不可点」误判成
+     用户名规则问题（真实原因是没勾协议），提示必须足够醒目 */
+  color: var(--c-warning);
   text-align: center;
 }
 

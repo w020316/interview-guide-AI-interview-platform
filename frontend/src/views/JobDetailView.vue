@@ -10,7 +10,7 @@
     <!-- 加载失败（P2-19 口径：未知 ≠ 不存在） -->
     <LoadErrorState
       v-else-if="loadError"
-      description="岗位详情没能取到，这不代表岗位已下架。请检查网络后重试。"
+      description="岗位详情没能取到，这不代表岗位已下架。通常是服务暂时波动，请稍后重试。"
       @retry="load"
     />
 

@@ -223,7 +223,7 @@
       <!-- P2-19：拉取失败时不得显示「还没有存入故事」——那会把未知说成事实 -->
       <LoadErrorState
         v-if="storiesError"
-        description="故事库没能取到，这不代表你的故事丢了。请检查网络后重试。"
+        description="故事库没能取到，这不代表你的故事丢了。通常是服务暂时波动，请稍后重试。"
         @retry="loadStories"
       />
       <div v-else-if="!stories.length" class="hint">还没有存入故事。先在上面的输入框提炼故事候选，再点「存入故事库」。</div>

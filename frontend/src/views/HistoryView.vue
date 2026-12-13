@@ -26,7 +26,7 @@
         </svg>
       </div>
       <div class="empty-title">加载失败</div>
-      <div class="empty-desc">历史记录加载失败，请检查网络后重试</div>
+      <div class="empty-desc">历史记录加载失败，通常是服务暂时波动，请稍后重试</div>
       <button class="retry-btn" @click="loadHistory">重新加载</button>
     </div>
     <div v-else-if="!sessions.length" class="empty-state fade-in">

@@ -136,7 +136,7 @@
         </svg>
       </div>
       <div class="empty-title">加载失败</div>
-      <div class="empty-desc">收藏列表加载失败，请检查网络后重试</div>
+      <div class="empty-desc">收藏列表加载失败，通常是服务暂时波动，请稍后重试</div>
       <button class="retry-btn" @click="load">重新加载</button>
     </div>
     <div v-else-if="!items.length" class="empty-state fade-in">

@@ -121,6 +121,11 @@
 
     <!-- 导入知识 -->
     <div v-else-if="tab === 'import'" class="import-section fade-in">
+      <!-- v1.99.0：检索层不可用时在导入入口如实说明，避免「导入成功但检索不到」的困惑 -->
+      <div v-if="ragStatus && !ragStatus.available" class="rag-import-notice" role="status">
+        <span>注意：知识库检索层当前不可用（通常是检索服务暂时波动）。现在导入的内容会保存下来，
+        但可能暂时检索不到；待检索层恢复后无需重新导入。</span>
+      </div>
       <div class="field-row">
         <label>分类 <span class="hint">可选</span></label>
         <BaseInput v-model="category" block placeholder="例如：Spring、Java 基础" />
@@ -161,7 +166,7 @@
       <!-- P2-19：拉取失败 ≠ 没有错题 -->
       <LoadErrorState
         v-else-if="wrongError"
-        description="错题数据没能取到，这不代表你没有错题。请检查网络后重试。"
+        description="错题数据没能取到，这不代表你没有错题。通常是服务暂时波动，请稍后重试。"
         @retry="loadWrong"
       />
 
@@ -1190,6 +1195,17 @@ function formatTime(t?: string) {
 .rag-notice svg {
   flex-shrink: 0;
   margin-top: 1px;
+}
+
+/* 导入页的检索层状态提示（v1.99.0）：与 rag-notice 同族，样式复用告警条基调 */
+.rag-import-notice {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--c-warning-light);
+  color: var(--c-warning);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* ── 响应式 ── */

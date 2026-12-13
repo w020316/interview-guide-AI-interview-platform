@@ -78,6 +78,12 @@
         已停止等待，本次分析结果未保留。岗位描述仍在，可重新点击「开始分析」。
       </p>
 
+      <!-- 空结果兜底（v1.99.0）：AI 返回 200 但内容无效时给出明确重试引导 -->
+      <div v-if="jdEmpty && !loading" class="ai-empty-fallback" role="alert">
+        <p>AI 没有返回有效的分析结果（可能是模型暂时不稳定或响应被截断）。</p>
+        <p>岗位描述仍保留在输入框中，请直接点击「开始分析」重试。</p>
+      </div>
+
       <div v-if="jdResult && !loading" class="result-section fade-in-up">
         <div class="result-summary">
           <h3>{{ jdResult.jobTitle || '岗位分析' }}</h3>
@@ -182,6 +188,12 @@
       <p v-if="gapPhase === 'cancelled' && !gapLoading" class="ai-cancelled-note" role="status">
         已停止等待，本次诊断结果未保留。简历与岗位描述仍在，可重新点击「开始诊断」。
       </p>
+
+      <!-- 空结果兜底（v1.99.0）：AI 返回 200 但内容无效时，不再渲染一屏「—」让用户干等 -->
+      <div v-if="gapEmpty && !gapLoading" class="ai-empty-fallback" role="alert">
+        <p>AI 没有返回有效的诊断结果（可能是模型暂时不稳定或响应被截断）。</p>
+        <p>简历与岗位描述仍保留在输入框中，请直接点击「开始诊断」重试。</p>
+      </div>
 
       <div v-if="gapResult && !gapLoading" class="result-section fade-in-up">
         <div class="match-score-hero" :style="{ '--score-color': getScoreColor(gapResult.overallMatchScore, MATCH_THRESHOLDS) }">
@@ -385,6 +397,8 @@ const MAX_TEXT_LEN = 4000
 // ── Tab 1: JD 分析 ──
 const loading = ref(false)
 const jdResult = ref<Record<string, any> | null>(null)
+/** 空结果兜底（v1.99.0）：JD 分析同样可能拿到空壳 JSON */
+const jdEmpty = ref(false)
 
 // ── Tab 1: 从链接导入（v1.58.0） ──
 const jdUrl = ref('')
@@ -404,6 +418,8 @@ const importSource = ref('')
 // ── Tab 2: 差距诊断 ──
 const gapLoading = ref(false)
 const gapResult = ref<Record<string, any> | null>(null)
+/** 空结果兜底（v1.99.0）：AI 返回 200 但内容无效时置位，展示重试引导而非空壳 */
+const gapEmpty = ref(false)
 
 // ── Tab 3: 求职信 ──
 const letterLoading = ref(false)
@@ -430,6 +446,35 @@ function repairAndParse<T>(str: string, fallback: T): T {
     }
     return fallback
   }
+}
+
+/**
+ * AI 返回的 JSON 是否为有效业务结果（v1.99.0，空结果兜底）。
+ *
+ * <p><b>要解决的问题</b>：模型偶发返回空壳 JSON（如 {} 或字段全空）时，后端修复后
+ * 仍是合法 JSON、HTTP 200，前端此前会原样渲染——差距诊断页出现一屏「— 综合匹配度」，
+ * 没有任何错误提示与重试引导（线上实测：首次点击 20s+ 无内容，第二次才出结果）。
+ * 现在按「至少一个业务字段有实质内容」判定有效性，无效时不再渲染结果区，
+ * 改为展示带重试引导的兜底提示。
+ */
+function isMeaningfulAiResult(obj: Record<string, any> | null, keys: string[]): boolean {
+  if (!obj || typeof obj !== 'object') return false
+  if (obj.error) return false
+  return keys.some((k) => {
+    const v = obj[k]
+    if (Array.isArray(v)) return v.length > 0
+    return v !== null && v !== undefined && String(v).trim() !== ''
+  })
+}
+
+/** 差距诊断结果的有效性判定：分数或任一诊断板块有内容即视为有效 */
+function isMeaningfulGap(r: Record<string, any> | null): boolean {
+  return isMeaningfulAiResult(r, ['overallMatchScore', 'items', 'strengths', 'gaps', 'actionItems'])
+}
+
+/** JD 分析结果的有效性判定 */
+function isMeaningfulJd(r: Record<string, any> | null): boolean {
+  return isMeaningfulAiResult(r, ['jobTitle', 'summary', 'responsibilities', 'hardSkills', 'softSkills', 'keywords'])
 }
 
 // ── 简历上传（差距诊断用） ──
@@ -541,6 +586,7 @@ async function analyzeJd() {
   if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
   loading.value = true
   jdResult.value = null
+  jdEmpty.value = false
   try {
     const r = await runJd((signal) =>
       api.post(
@@ -551,7 +597,14 @@ async function analyzeJd() {
     )
     if (r.ok) {
       jdResult.value = repairAndParse<Record<string, any>>(r.value, { error: '解析失败' })
-      if (jdResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
+      if (jdResult.value?.error) {
+        jdResult.value = null
+        jdEmpty.value = true
+      } else if (!isMeaningfulJd(jdResult.value)) {
+        // v1.99.0：空壳 JSON（HTTP 200 但字段全空）不再渲染一屏「—」
+        jdResult.value = null
+        jdEmpty.value = true
+      }
     } else if (!r.cancelled) {
       ElMessage.error(getErrMessage(r.error, '分析失败'))
     }
@@ -564,6 +617,7 @@ async function diagnoseGap() {
   if (!resumeText.value.trim()) return ElMessage.warning('请粘贴简历内容')
   gapLoading.value = true
   gapResult.value = null
+  gapEmpty.value = false
   try {
     const r = await runGap((signal) =>
       api.post(
@@ -574,7 +628,14 @@ async function diagnoseGap() {
     )
     if (r.ok) {
       gapResult.value = repairAndParse<Record<string, any>>(r.value, { error: '解析失败' })
-      if (gapResult.value?.error) ElMessage.warning('AI 返回内容解析失败，请重试')
+      if (gapResult.value?.error) {
+        gapResult.value = null
+        gapEmpty.value = true
+      } else if (!isMeaningfulGap(gapResult.value)) {
+        // v1.99.0：空壳 JSON（HTTP 200 但字段全空）给出重试引导而非静默空结果
+        gapResult.value = null
+        gapEmpty.value = true
+      }
     } else if (!r.cancelled) {
       ElMessage.error(getErrMessage(r.error, '诊断失败'))
     }
@@ -1030,6 +1091,24 @@ function gapStatusClass(status: string): string {
   background: var(--c-bg-alt);
   font-size: 13px;
   color: var(--c-text-secondary);
+}
+
+/* ── 空结果兜底（v1.99.0）── */
+.ai-empty-fallback {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
+}
+.ai-empty-fallback p {
+  margin: 0 0 6px;
+}
+.ai-empty-fallback p:last-child {
+  margin-bottom: 0;
+  color: var(--c-text);
 }
 
 /* ── 结果区 ── */

@@ -184,7 +184,7 @@
     <!-- P2-19：加载失败 ≠ 没有投递记录 -->
     <LoadErrorState
       v-if="!loading && loadError"
-      description="投递台账没能取到，这不代表你的记录丢了。请检查网络后重试。"
+      description="投递台账没能取到，这不代表你的记录丢了。通常是服务暂时波动，请稍后重试。"
       @retry="load"
     />
 

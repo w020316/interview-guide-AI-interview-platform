@@ -102,7 +102,10 @@ export function emptySalaryForm(): SalaryForm {
     currentMonthly: '',
     expectedMonthly: '',
     offerMonthly: '',
-    offerMonths: '',
+    // v1.99.0：年薪月数默认 12（12 薪是最常见结构）——字段是高频歧义点，
+    // 空着时「年薪 = 月薪 × ?」无从折算，用户也常不知道 12/13/14 薪该填哪个。
+    // 默认值明确写在界面上，用户有 13-16 薪时自行改掉即可。
+    offerMonths: '12',
     competing: '',
     situation: '',
   }

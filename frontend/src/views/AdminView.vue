@@ -838,6 +838,10 @@ onMounted(() => {
   fetchJobs()
   fetchUsers()
   fetchMetrics()
+  // v1.99.0：数据源列表与其它标签一并在首屏并行加载。
+  // 此前 sources 只在切到该标签时才拉取，首屏「共 0 个来源…暂无数据源」与
+  // 总览页的「数据源拉取异常」告警同时出现，观感自相矛盾（线上实测）。
+  fetchSources()
   overviewTimer = setInterval(() => {
     if (activeTab.value === 'overview') fetchOverview()
   }, 30000)

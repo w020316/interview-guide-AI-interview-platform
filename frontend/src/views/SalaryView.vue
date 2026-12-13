@@ -68,7 +68,10 @@
           </div>
           <div class="field">
             <label class="label label-sm" for="salary-months">年薪月数</label>
-            <input id="salary-months" v-model="form.offerMonths" class="input" inputmode="numeric" placeholder="例：15（即 15 薪）" />
+            <input id="salary-months" v-model="form.offerMonths" class="input" inputmode="numeric"
+              placeholder="例：15（即 15 薪）"
+              title="一年累计发几个月工资：12 薪 = 每月工资 × 12，最常见；13-16 薪指把年终奖/绩效折算成月数。不确定就先填 12，拿到 offer 后按书面数字改。" />
+            <p class="months-hint">默认 12 薪（最常见）；13-16 薪指把年终/绩效折算成月数，不确定就先填 12</p>
           </div>
         </div>
       </div>
@@ -372,6 +375,14 @@ async function doCoach(): Promise<void> {
 
 .label-sm {
   font-weight: 500;
+}
+
+/* 年薪月数解释（v1.99.0）：12/13/14 薪是常见歧义点，默认值 + 悬浮解释双保险 */
+.months-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text-quaternary);
 }
 
 .input {

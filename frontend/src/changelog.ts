@@ -109,9 +109,28 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.98.0'
+export const CURRENT_VERSION = '1.99.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.99.0',
+    date: '2026-12-13',
+    time: '14:10',
+    title: '版本 1.99.0 · 全站体验修复（基于真实全流程测试）',
+    items: [
+      { text: '知识库：修复「知识库暂时不可用」横幅长期误挂——向量库里明明有内容、检索也能命中，只因为某次启动时检索服务还没醒来就被永久标记为不可用。现在检索成功会自动恢复状态，恢复后无需重新导入', level: 'user' },
+      { text: '差距诊断 / JD 分析：AI 偶发返回空结果时不再渲染一屏「—」而无任何提示，现在会明确说明并引导重试（输入内容保留）', level: 'user' },
+      { text: '管理后台：数据源列表随首屏一起加载，不再出现「暂无数据源」与总览告警同时显示的矛盾', level: 'user' },
+      { text: '招聘广场：简历匹配推荐自动带入简历失败时不再无声无息，会说明原因；「内容体检」新增一键搜索公司官网与口碑的核实入口', level: 'user' },
+      { text: '谈薪助手：年薪月数默认 12 薪并补充解释（12/13/14 薪的常见歧义点），有年终奖可自行修改', level: 'user' },
+      { text: '智能体：会话列表不再先闪一下「暂无历史会话」再载入', level: 'user' },
+      { text: '多处加载失败提示不再误导「请检查网络」——多数失败其实是服务端短暂波动，文案如实说明', level: 'user' },
+      { text: '注册页：说明用户名创建后不可修改；「选择相册截图」入口补充「自动识别文字」说明', level: 'user' },
+      { text: '知识库导入页：检索层不可用时会提前告知「导入内容暂可能检索不到，恢复后无需重新导入」', level: 'user' },
+      { text: '知识库状态探测：健康快照判不可用时探测检索服务可达性并触发幂等补播（15 分钟节流，控制免费额度消耗）', level: 'tech' },
+      { text: '招聘广场匹配推荐预填失败由静默改为提示；空简历历史与空内容的提示语区分', level: 'tech' },
+    ],
+  },
   {
     version: '1.98.0',
     date: '2026-12-13',

@@ -39,6 +39,7 @@ class RagSearchServiceTest {
     @Mock private ChatClient.CallResponseSpec callResponseSpec;
     @Mock private Counter ragCounter;
     @Mock private Timer aiCallTimer;
+    @Mock private RagHealthTracker ragHealthTracker;
     @Spy  private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks private RagSearchService service;
@@ -72,6 +73,42 @@ class RagSearchServiceTest {
                 .thenThrow(new RuntimeException("sim failed"));
         String result = service.search("test", 5, USER_ID);
         assertThat(result).isEqualTo("[]");
+    }
+
+    @Test
+    @DisplayName("search: 检索成功后自愈——清除失败记录并把播种失败升级为可用（v1.99.0）")
+    void search_success_shouldSelfHealDegradedStatus() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        when(ragHealthTracker.seedStatus()).thenReturn(RagHealthTracker.SeedStatus.FAILED);
+
+        service.search("HashMap", 5, USER_ID);
+
+        verify(ragHealthTracker).clearFailure();
+        verify(ragHealthTracker).markSeed(eq(RagHealthTracker.SeedStatus.SUCCESS), anyString());
+    }
+
+    @Test
+    @DisplayName("search: 检索成功但播种状态正常时只清失败记录，不重复写播种状态")
+    void search_success_shouldOnlyClearFailureWhenSeedOk() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        when(ragHealthTracker.seedStatus()).thenReturn(RagHealthTracker.SeedStatus.SUCCESS);
+
+        service.search("HashMap", 5, USER_ID);
+
+        verify(ragHealthTracker).clearFailure();
+        verify(ragHealthTracker, never()).markSeed(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("search: 异常时不触发自愈（异常态不能当成功）")
+    void search_exception_shouldNotSelfHeal() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class)))
+                .thenThrow(new RuntimeException("sim failed"));
+
+        service.search("test", 5, USER_ID);
+
+        verify(ragHealthTracker, never()).clearFailure();
+        verify(ragHealthTracker, never()).markSeed(any(), anyString());
     }
 
     @Test

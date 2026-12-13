@@ -56,16 +56,23 @@ describe('buildSalaryPayload —— 本地校验与请求组装', () => {
     expect(buildSalaryPayload(form({ targetJob: '   ' })).error).toBe('请填写目标岗位')
   })
 
-  it('可选数字全部不填 → null（不是 0）', () => {
+  it('可选数字全部不填 → null（不是 0）；年薪月数默认 12 薪（v1.99.0）', () => {
     const { payload, error } = buildSalaryPayload(form())
     expect(error).toBeNull()
     expect(payload.years).toBeNull()
     expect(payload.currentMonthly).toBeNull()
     expect(payload.expectedMonthly).toBeNull()
     expect(payload.offerMonthly).toBeNull()
-    expect(payload.offerMonths).toBeNull()
+    // 年薪月数是高频歧义字段（12/13/14 薪），默认 12 并在界面写明；
+    // 空表单不再提交 null（那会让「年薪 = 月薪 × ?」无从折算）
+    expect(payload.offerMonths).toBe(12)
     expect(payload.mode).toBe('EXPECTATION')
     expect(payload.targetJob).toBe('Java 后端')
+  })
+
+  it('显式清空年薪月数 → 按未填处理（null）', () => {
+    const { payload } = buildSalaryPayload(form({ offerMonths: '' }))
+    expect(payload.offerMonths).toBeNull()
   })
 
   it('字符串两端空白被去掉，空文本字段传空串', () => {

@@ -25,7 +25,9 @@
             <span class="conv-title">{{ conv.title }}</span>
             <button class="conv-del" title="删除会话" @click.stop="removeConversation(conv.id)">×</button>
           </div>
-          <div v-if="conversations.length === 0" class="conv-empty">暂无历史会话</div>
+          <!-- v1.99.0：会话列表加载完成前不再显示「暂无历史会话」——
+               此前首屏会先闪一秒空态、随后列表加载完成再替换，观感像在闪烁 -->
+          <div v-if="conversationsLoaded && conversations.length === 0" class="conv-empty">暂无历史会话</div>
         </div>
       </aside>
 
@@ -143,6 +145,8 @@ const suggestions = [
 
 const messages = ref<ChatMessage[]>([])
 const conversations = ref<ConversationItem[]>([])
+/** 会话列表是否已完成首次加载（v1.99.0：避免首屏闪「暂无历史会话」） */
+const conversationsLoaded = ref(false)
 const conversationId = ref<number | null>(null)
 const input = ref('')
 const streaming = ref(false)
@@ -206,11 +210,17 @@ async function fetchConversations() {
       headers: { Authorization: `Bearer ${authState.token}` },
     })
     if (handleAuthFailure(res.status)) return
-    if (!res.ok) return
+    if (!res.ok) {
+      conversationsLoaded.value = true
+      return
+    }
     const body = await res.json()
     conversations.value = body?.data || []
   } catch {
     // 会话列表加载失败不阻断主流程
+  } finally {
+    // 无论成败，首次加载都已结束——否则「暂无历史会话」永远不出现
+    conversationsLoaded.value = true
   }
 }
 

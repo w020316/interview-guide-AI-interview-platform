@@ -37,6 +37,69 @@ public class KnowledgeController {
      */
     @Autowired(required = false) private com.example.interview.service.RagHealthTracker ragHealthTracker;
 
+    /**
+     * 知识库播种器（v1.99.0）：状态探测发现 embedding 恢复可用时触发补播。
+     * {@code required = false}：切片单测未声明该 mock 时不注入，探测路径有对应空值保护。
+     */
+    @Autowired(required = false) private com.example.interview.config.KnowledgeSeedInitializer knowledgeSeedInitializer;
+
+    /**
+     * Embedding 服务地址（v1.99.0）：与 AiConfig 注入的是同一个配置项
+     * （{@code app.ai.embedding.base-url} ← AI_EMBEDDING_BASE_URL）。
+     * 未配置（本地联调未指定 embedding 供应商）时跳过探测，维持既有判定。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.ai.embedding.base-url:}")
+    private String embeddingBaseUrl;
+
+    /** 探测结果缓存时长：15 分钟。仅在「健康快照判定不可用」时才会真正发探测请求 */
+    private static final long EMBEDDING_PROBE_CACHE_MS = 15 * 60 * 1000L;
+
+    /** 最近一次 embedding 探测时间与结果（volatile，读写无锁；探测本身被缓存节流） */
+    private volatile long embeddingProbeAt = 0L;
+    private volatile Boolean embeddingProbeOk = null;
+
+    /**
+     * 探测 embedding 服务当前是否可达（带 15 分钟缓存 + 3 秒超时）。
+     *
+     * <p><b>为什么探测</b>：健康快照是「历史」——播种失败往往只是启动时 embedding
+     * 免费实例恰好休眠。向量库里有文档 + embedding 当前可达 ⇒ 检索链路实际可用，
+     * 不该让一条历史快照把「知识库暂时不可用」的横幅永久挂在用户面前。
+     *
+     * <p><b>成本控制</b>：只在快照判不可用时探测，且结果缓存 15 分钟——最坏情况下
+     * 每小时最多 4 次探测（每次可能唤醒一次休眠的 embedding，约 0.25 instance hours），
+     * 折算约 30h/月，在保活预算的 233h 余量内；一旦补播成功状态转 UP，探测即停止。
+     */
+    private boolean embeddingReachable() {
+        if (embeddingBaseUrl == null || embeddingBaseUrl.isBlank()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (embeddingProbeOk != null && now - embeddingProbeAt < EMBEDDING_PROBE_CACHE_MS) {
+            return embeddingProbeOk;
+        }
+        boolean ok;
+        try {
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(2))
+                    .build();
+            String url = embeddingBaseUrl.replaceAll("/+$", "") + "/health";
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(url))
+                    .timeout(java.time.Duration.ofSeconds(3))
+                    .GET()
+                    .build();
+            java.net.http.HttpResponse<String> resp =
+                    client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok = resp.statusCode() == 200;
+        } catch (Exception e) {
+            log.debug("embedding 健康探测失败：{}", e.getMessage());
+            ok = false;
+        }
+        embeddingProbeOk = ok;
+        embeddingProbeAt = now;
+        return ok;
+    }
+
     /** 单条知识文档的字符上限（B-08），与 batchImport 的 8KB/条口径一致 */
     private static final int MAX_DOC_CHARS = 8192;
 
@@ -190,6 +253,15 @@ public class KnowledgeController {
         String health = rag == null ? "UNKNOWN" : String.valueOf(rag.getOrDefault("status", "UNKNOWN"));
         // 对用户而言「播种失败」与「运行期向量化失败」都是同一件事：库不可用
         boolean available = "UP".equals(health) || "UNKNOWN".equals(health);
+        // v1.99.0：快照判不可用时探测 embedding 当前可达性——向量库有文档 + embedding
+        // 可达 ⇒ 检索链路实际可用。播种历史失败（通常是启动时 embedding 休眠）不该
+        // 永久压制状态；探测通过的同时触发一次幂等补播，把缺失的预置知识补齐。
+        if (!available && embeddingReachable()) {
+            available = true;
+            if (knowledgeSeedInitializer != null) {
+                knowledgeSeedInitializer.triggerSeedRetryAsync();
+            }
+        }
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("available", available);

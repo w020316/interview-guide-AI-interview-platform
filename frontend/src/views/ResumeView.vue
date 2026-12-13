@@ -78,7 +78,7 @@
                 <path d="M4 17l5-5 4 4 3-3 4 4" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              选择相册截图
+              选择相册截图（自动识别文字）
             </button>
             <button class="btn-clipboard" type="button" @click="pasteFromClipboard">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
