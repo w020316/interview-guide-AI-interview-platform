@@ -3,7 +3,7 @@
     <header class="admin-header">
       <div>
         <h1>管理后台</h1>
-        <p class="admin-sub">数据总览 · 数据源健康 · 岗位管理 · 用户管理 · 系统指标</p>
+        <p class="admin-sub">数据总览 · 数据源健康 · 岗位管理 · 用户管理 · 系统指标 · AI 用量</p>
       </div>
       <button class="btn-refresh-all" :disabled="refreshing || overview?.refreshing" @click="doRefresh">
         <span v-if="refreshing" class="spinner" />
@@ -318,6 +318,75 @@
       <p v-else class="chart-empty">指标加载中…</p>
       <button class="ghost-btn" @click="fetchMetrics">刷新指标</button>
     </section>
+
+    <!-- ══════════ AI 用量（v1.101.0，缺失功能清单 #12：per-user 用量统计） ══════════ -->
+    <section v-show="activeTab === 'aiUsage'" class="panel">
+      <div class="usage-toolbar">
+        <label class="usage-days">
+          统计窗口
+          <select v-model.number="aiUsageDays" class="usage-days-select" @change="fetchAiUsage">
+            <option :value="7">近 7 天</option>
+            <option :value="30">近 30 天</option>
+            <option :value="90">近 90 天</option>
+          </select>
+        </label>
+        <button class="ghost-btn" :disabled="aiUsageLoading" @click="fetchAiUsage">刷新</button>
+      </div>
+
+      <LoadErrorState
+        v-if="aiUsageError"
+        description="AI 用量统计没能取到，通常是服务暂时波动，稍后重试即可。"
+        @retry="fetchAiUsage"
+      />
+
+      <template v-else-if="aiUsage">
+        <div class="metrics-grid">
+          <div class="metric-block">
+            <h3>总请求数</h3>
+            <div class="usage-num num-display">{{ aiUsage.summary.totalRequests }}</div>
+            <div class="metric-row metric-sub"><span>成功</span><b>{{ aiUsage.summary.successRequests }}</b></div>
+            <div class="metric-row metric-sub"><span>失败</span><b>{{ aiUsage.summary.failedRequests }}</b></div>
+            <div class="metric-row metric-sub"><span>成功率</span><b>{{ fmtMetric(aiUsage.summary.successRate) }}%</b></div>
+          </div>
+          <div class="metric-block">
+            <h3>Token 总量</h3>
+            <div class="usage-num num-display">{{ fmtTokens(aiUsage.summary.totalTokens) }}</div>
+            <div class="metric-row metric-sub"><span>平均耗时</span><b>{{ fmtMetric(aiUsage.summary.avgMs) }} ms</b></div>
+            <div class="metric-row metric-sub"><span>活跃用户</span><b>{{ aiUsage.summary.activeUsers }}</b></div>
+          </div>
+        </div>
+
+        <h3 class="usage-h">用户用量排行榜（Top 20 · 按请求数）</h3>
+        <div v-if="aiUsage.leaderboard.length" class="usage-table-wrap">
+          <table class="usage-table">
+            <thead>
+              <tr><th>#</th><th>用户</th><th>请求数</th><th>成功率</th><th>Token</th><th>平均耗时</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(r, i) in aiUsage.leaderboard" :key="r.userId">
+                <td>{{ i + 1 }}</td>
+                <td>{{ r.username || r.userId }}</td>
+                <td>{{ r.requests }}</td>
+                <td>{{ r.successRate == null ? '—' : r.successRate + '%' }}</td>
+                <td>{{ fmtTokens(r.tokens) }}</td>
+                <td>{{ r.avgMs == null ? '—' : Math.round(r.avgMs) + ' ms' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="chart-empty">统计窗口内暂无 AI 调用</p>
+
+        <h3 class="usage-h">近 {{ aiUsage.days }} 天调用趋势</h3>
+        <div v-if="maxUsageTrend > 0" class="usage-trend" role="img" aria-label="AI 调用趋势柱状图">
+          <div v-for="d in aiUsage.trend" :key="d.date" class="usage-trend-col"
+            :title="`${d.date}：${d.requests} 次 · ${fmtTokens(d.tokens)}`">
+            <div class="usage-trend-bar" :style="{ height: usageBarPct(d.requests) }"></div>
+          </div>
+        </div>
+        <p v-else class="chart-empty">窗口内暂无调用</p>
+      </template>
+      <p v-else class="chart-empty">用量加载中…</p>
+    </section>
   </div>
 </template>
 
@@ -404,7 +473,7 @@ interface Metrics {
   jvm: { usedMb: number; freeMb: number; totalMb: number; maxMb: number }
 }
 
-type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics'
+type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage'
 
 const TABS: { k: TabKey; l: string }[] = [
   { k: 'overview', l: '数据总览' },
@@ -412,6 +481,7 @@ const TABS: { k: TabKey; l: string }[] = [
   { k: 'jobs', l: '岗位数据' },
   { k: 'users', l: '用户管理' },
   { k: 'metrics', l: '系统指标' },
+  { k: 'aiUsage', l: 'AI 用量' },
 ]
 
 // P3-03（v1.44.0）：此前此处内联了一份 5 项的清单，漏了 PART_TIME，导致管理后台
@@ -568,6 +638,77 @@ const sseUsage = computed(() => {
   return String(Math.round((s.activeCount / s.maxConcurrent) * 100))
 })
 
+// ── AI 用量看板（v1.101.0，per-user 维度） ─────────────────────────────
+// 与「系统指标」的分工：系统指标是全局 Micrometer 计数（含类型维度），实时但无用户归属；
+// 本页读 ai_usage_log 审计表，给出 per-user 请求数 / 成功率 / token / 排行榜 / 趋势。
+
+interface AiUsageRow {
+  userId: string
+  username?: string
+  requests: number
+  successRate: number | null
+  tokens: number
+  avgMs: number | null
+}
+interface AiUsageSummary {
+  totalRequests: number
+  successRequests: number
+  failedRequests: number
+  successRate: number | null
+  totalTokens: number
+  avgMs: number | null
+  activeUsers: number
+}
+interface AiUsageData {
+  days: number
+  summary: AiUsageSummary
+  leaderboard: AiUsageRow[]
+  trend: { date: string; label: string; requests: number; tokens: number }[]
+}
+
+const EMPTY_AI_USAGE_SUMMARY: AiUsageSummary = {
+  totalRequests: 0, successRequests: 0, failedRequests: 0,
+  successRate: null, totalTokens: 0, avgMs: null, activeUsers: 0,
+}
+
+const aiUsage = ref<AiUsageData | null>(null)
+const aiUsageDays = ref(30)
+const aiUsageLoading = ref(false)
+const aiUsageError = ref(false)
+
+async function fetchAiUsage() {
+  aiUsageLoading.value = true
+  aiUsageError.value = false
+  try {
+    const res = (await api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}`)) as unknown as AiUsageData
+    aiUsage.value = {
+      days: asFiniteNumber(res?.days, aiUsageDays.value),
+      summary: asObject(res?.summary, EMPTY_AI_USAGE_SUMMARY),
+      leaderboard: asArray<AiUsageRow>(res?.leaderboard),
+      trend: asArray<AiUsageData['trend'][number]>(res?.trend),
+    }
+  } catch (e) {
+    aiUsageError.value = true
+    ElMessage.error(getErrMessage(e, '获取 AI 用量失败'))
+  } finally {
+    aiUsageLoading.value = false
+  }
+}
+
+/** token 量格式化：万级缩写，避免排行榜出现 10 位长数字 */
+function fmtTokens(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—'
+  if (n >= 10000) return `${(n / 10000).toFixed(1)}w`
+  return String(n)
+}
+
+const maxUsageTrend = computed(() => Math.max(0, ...(aiUsage.value?.trend || []).map((d) => d.requests)))
+
+function usageBarPct(v: number): string {
+  if (maxUsageTrend.value <= 0) return '0%'
+  return `${Math.max(4, Math.round((v / maxUsageTrend.value) * 100))}%`
+}
+
 const overviewCards = computed(() => {
   const o = overview.value
   if (!o) return []
@@ -655,6 +796,7 @@ function switchTab(k: TabKey) {
   activeTab.value = k
   if (k === 'sources' && !sources.value.length) fetchSources()
   if (k === 'metrics' && !metrics.value) fetchMetrics()
+  if (k === 'aiUsage' && !aiUsage.value) fetchAiUsage()
 }
 
 async function fetchOverview() {
@@ -1682,5 +1824,84 @@ onMounted(() => {
   .admin-tabs .tab-btn {
     flex: 1 1 auto;
   }
+}
+
+/* ── AI 用量看板（v1.101.0） ── */
+.usage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.usage-days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--c-text-secondary);
+}
+.usage-days-select {
+  padding: 6px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.usage-num {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--c-text);
+  padding: 4px 0 8px;
+}
+.usage-h {
+  margin: 24px 0 12px;
+  font-size: 15px;
+  color: var(--c-text);
+}
+.usage-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+}
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.usage-table th,
+.usage-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--c-border-light);
+  white-space: nowrap;
+}
+.usage-table th {
+  font-weight: 600;
+  color: var(--c-text-tertiary);
+  background: var(--c-bg-alt);
+}
+.usage-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.usage-trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 110px;
+  padding: 8px 4px 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+}
+.usage-trend-col {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+.usage-trend-bar {
+  width: 100%;
+  background: var(--chart-1);
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  min-height: 2px;
 }
 </style>

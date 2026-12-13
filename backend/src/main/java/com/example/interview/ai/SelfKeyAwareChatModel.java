@@ -70,20 +70,82 @@ public class SelfKeyAwareChatModel implements ChatModel {
         this.userAiKeyService = userAiKeyService;
     }
 
+    /**
+     * AI 用量记录器（v1.101.0，管理端用量看板）。
+     *
+     * <p>{@code @Autowired(required=false)} 字段注入：本类由 AiConfig 手工 {@code new} 后经
+     * {@code @Bean} 注册，注解处理依然生效；纯单测直接 {@code new} 时为 null，所有记录点须判空。
+     * 记录是<b>旁路</b>——记录器自身吞掉一切异常，本类也不因记录失败改变任何调用语义。
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.interview.service.AiUsageRecorder usageRecorder;
+
     @Override
     public ChatResponse call(Prompt prompt) {
+        long start = System.currentTimeMillis();
+        String userId = currentUserIdOrNull();
         ChatModel user = userChatModelOrNull();
-        if (user == null) {
-            return platformModel.call(prompt);
-        }
         try {
-            // 与平台链同一口径：ChatClient 传下来的是 DefaultChatOptions，
-            // 直接交给 OpenAiChatModel 会 ClassCastException（见 FallbackChatModel#promptFor）
-            return user.call(FallbackChatModel.promptFor(user, prompt));
+            ChatResponse resp;
+            if (user == null) {
+                resp = platformModel.call(prompt);
+            } else {
+                // 与平台链同一口径：ChatClient 传下来的是 DefaultChatOptions，
+                // 直接交给 OpenAiChatModel 会 ClassCastException（见 FallbackChatModel#promptFor）
+                resp = user.call(FallbackChatModel.promptFor(user, prompt));
+            }
+            recordUsage(userId, true, start, resp);
+            return resp;
         } catch (Exception e) {
+            com.example.interview.service.AiUsageRecorder r = usageRecorder;
+            if (r != null) {
+                r.recordFailure(userId, start);
+            }
+            if (user == null) {
+                throw e;
+            }
             // 自持 Key 失败**不回落平台链**（会静默消耗平台额度、掩盖配置问题），
             // 转为可读的业务异常（503）：用户能明确知道是自己的 Key 出了问题
             throw userKeyFailure(e);
+        }
+    }
+
+    /** 从响应元数据提取 usage token（上游未返回时对应位置为 null，绝不估算） */
+    private void recordUsage(String userId, boolean success, long start, ChatResponse resp) {
+        com.example.interview.service.AiUsageRecorder r = usageRecorder;
+        if (r == null) {
+            return;
+        }
+        Long prompt = null;
+        Long completion = null;
+        try {
+            if (resp != null && resp.getMetadata() != null
+                    && resp.getMetadata().getUsage() != null) {
+                var usage = resp.getMetadata().getUsage();
+                // 该版本 Usage 返回 Integer（可为 null），统一转 Long 存储
+                prompt = usage.getPromptTokens() == null ? null : usage.getPromptTokens().longValue();
+                completion = usage.getCompletionTokens() == null ? null : usage.getCompletionTokens().longValue();
+            }
+        } catch (Exception ignore) {
+            // usage 元数据形态异常：留 null，不影响记录主流程
+        }
+        r.record(userId, success, start, prompt, completion);
+    }
+
+    /** 取当前认证用户 ID；无认证上下文 / 匿名 / 异常 → null（与路由判定同一口径） */
+    private static String currentUserIdOrNull() {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !auth.isAuthenticated()) {
+                return null;
+            }
+            String userId = String.valueOf(auth.getPrincipal());
+            if (userId == null || userId.isBlank() || "anonymousUser".equals(userId)) {
+                return null;
+            }
+            return userId;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -175,12 +237,53 @@ public class SelfKeyAwareChatModel implements ChatModel {
      */
     @Override
     public Flux<ChatResponse> stream(Prompt prompt) {
+        long start = System.currentTimeMillis();
+        String userId = currentUserIdOrNull();
         ChatModel user = userChatModelOrNull();
+        Flux<ChatResponse> flux;
         if (user == null) {
-            return platformModel.stream(prompt);
+            flux = platformModel.stream(prompt);
+        } else {
+            flux = user.stream(FallbackChatModel.promptFor(user, prompt))
+                    .onErrorMap(e -> userKeyFailure(e));
         }
-        return user.stream(FallbackChatModel.promptFor(user, prompt))
-                .onErrorMap(e -> userKeyFailure(e));
+        return instrumentStream(userId, start, flux);
+    }
+
+    /**
+     * 流式用量观测（v1.101.0）：OpenAI 兼容端点的 usage 在最后一个分块上，逐块捕获、
+     * 完成时落一条记录。取消/异常记失败。纯透传语义——不缓冲、不改序、不改错误类型。
+     */
+    private Flux<ChatResponse> instrumentStream(String userId, long start, Flux<ChatResponse> flux) {
+        com.example.interview.service.AiUsageRecorder r = usageRecorder;
+        if (r == null) {
+            return flux;
+        }
+        java.util.concurrent.atomic.AtomicReference<Object> lastUsage =
+                new java.util.concurrent.atomic.AtomicReference<>(null);
+        return flux
+                .doOnNext(resp -> {
+                    try {
+                        if (resp.getMetadata() != null && resp.getMetadata().getUsage() != null
+                                && resp.getMetadata().getUsage().getTotalTokens() > 0) {
+                            lastUsage.set(resp.getMetadata().getUsage());
+                        }
+                    } catch (Exception ignore) {
+                        // usage 元数据形态异常：跳过该块，继续透传
+                    }
+                })
+                .doOnComplete(() -> {
+                    Object u = lastUsage.get();
+                    Long prompt = null;
+                    Long completion = null;
+                    if (u instanceof org.springframework.ai.chat.metadata.Usage usage) {
+                        prompt = usage.getPromptTokens() == null ? null : usage.getPromptTokens().longValue();
+                        completion = usage.getCompletionTokens() == null ? null : usage.getCompletionTokens().longValue();
+                    }
+                    r.record(userId, true, start, prompt, completion);
+                })
+                .doOnError(e -> r.recordFailure(userId, start))
+                .doOnCancel(() -> r.recordFailure(userId, start));
     }
 
     /** 把自持 Key 的失败包装成带明确文案的业务异常（流式与非流式共用同一口径） */

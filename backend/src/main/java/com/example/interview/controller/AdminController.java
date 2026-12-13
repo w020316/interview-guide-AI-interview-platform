@@ -148,6 +148,18 @@ Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size)
         return Result.success(adminService.metrics());
     }
 
+    /**
+     * AI 用量统计（v1.101.0，per-user 维度）。
+     *
+     * @param days 统计窗口天数（1-90，默认 30）
+     */
+    @Operation(summary = "AI 用量统计（请求数/成功率/token/排行榜/趋势）")
+    @GetMapping("/ai-usage")
+    public Result<Map<String, Object>> aiUsage(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "30") int days) {
+        return Result.success(adminService.aiUsage(days));
+    }
+
     /** 当前登录用户 ID（JWT subject，由 JwtAuthFilter 写入 principal）；解析失败返回 null */
     private Long currentUserId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

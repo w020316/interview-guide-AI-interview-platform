@@ -93,6 +93,13 @@ public class AdminService {
         this.aiLatencyWindow = aiLatencyWindow;
     }
 
+    /**
+     * AI 用量审计仓储（v1.101.0）。可选注入：纯单测不搭 Spring 上下文时为 null，
+     * {@link #aiUsage} 返回空结构而不抛错。
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.interview.repository.AiUsageLogRepository aiUsageLogRepository;
+
     // ── 数据总览 ──
 
     /**
@@ -464,6 +471,111 @@ public class AdminService {
         return userRepository.findByLowerUsernameIn(names).stream()
                 .filter(u -> !userBanRegistry.isBanned(u.getId()))
                 .count();
+    }
+
+    // ── AI 用量看板（v1.101.0，缺失功能清单 #12） ──
+
+    /**
+     * 管理端 AI 用量统计（per-user 维度）。
+     *
+     * <p>数据源：{@code ai_usage_log}（记录点 {@code SelfKeyAwareChatModel}）。
+     * 提供：全站汇总（请求数 / 成功率 / token 总量 / 平均耗时 / 活跃用户数）、
+     * 用户排行榜（按请求数 top 20，脱敏出 username）、近 N 天趋势。
+     * 类型维度沿用既有全局 Micrometer 计数（系统指标 tab），不在本表。
+     */
+    public Map<String, Object> aiUsage(int days) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        int safeDays = Math.max(1, Math.min(days, 90));
+        result.put("days", safeDays);
+        if (aiUsageLogRepository == null) {
+            // 纯单测无仓储：返回结构完整但全空的看板
+            result.put("summary", emptyUsageSummary());
+            result.put("leaderboard", List.of());
+            result.put("trend", List.of());
+            return result;
+        }
+
+        LocalDate from = LocalDate.now().minusDays(safeDays - 1L);
+        LocalDateTime since = from.atStartOfDay();
+
+        // 汇总
+        Object[] s = aiUsageLogRepository.summary(since).stream().findFirst().orElse(null);
+        long total = s == null ? 0 : toLong(s[0]);
+        long success = s == null ? 0 : toLong(s[1]);
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalRequests", total);
+        summary.put("successRequests", success);
+        summary.put("failedRequests", total - success);
+        summary.put("successRate", total == 0 ? null : Math.round(success * 1000.0 / total) / 10.0);
+        summary.put("totalTokens", s == null ? 0 : toLong(s[2]));
+        summary.put("avgMs", s == null || s[3] == null ? null
+                : Math.round(((Number) s[3]).doubleValue()));
+        summary.put("activeUsers", s == null ? 0 : toLong(s[4]));
+        result.put("summary", summary);
+
+        // 用户排行榜（top 20，按请求数）
+        List<Map<String, Object>> board = new ArrayList<>();
+        for (Object[] row : aiUsageLogRepository.leaderboard(since, PageRequest.of(0, 20))) {
+            String userId = String.valueOf(row[0]);
+            long requests = toLong(row[1]);
+            long ok = toLong(row[2]);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("userId", userId);
+            item.put("username", resolveUsername(userId));
+            item.put("requests", requests);
+            item.put("successRate", requests == 0 ? null : Math.round(ok * 1000.0 / requests) / 10.0);
+            item.put("tokens", toLong(row[3]));
+            item.put("avgMs", row[4] == null ? null : Math.round(((Number) row[4]).doubleValue()));
+            board.add(item);
+        }
+        result.put("leaderboard", board);
+
+        // 近 N 天趋势（Java 侧归组，方言无关）
+        Map<LocalDate, long[]> byDay = new HashMap<>();
+        for (Object[] row : aiUsageLogRepository.rowsForTrend(since)) {
+            if (!(row[0] instanceof LocalDateTime ts)) {
+                continue;
+            }
+            long[] agg = byDay.computeIfAbsent(ts.toLocalDate(), k -> new long[2]);
+            agg[0] += 1;
+            agg[1] += toLong(row[1]);
+        }
+        List<Map<String, Object>> trend = new ArrayList<>(safeDays);
+        for (int i = 0; i < safeDays; i++) {
+            LocalDate day = from.plusDays(i);
+            long[] agg = byDay.getOrDefault(day, new long[]{0, 0});
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("date", day.toString());
+            t.put("label", day.getMonthValue() + "/" + day.getDayOfMonth());
+            t.put("requests", agg[0]);
+            t.put("tokens", agg[1]);
+            trend.add(t);
+        }
+        result.put("trend", trend);
+        return result;
+    }
+
+    private static Map<String, Object> emptyUsageSummary() {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalRequests", 0L);
+        summary.put("successRequests", 0L);
+        summary.put("failedRequests", 0L);
+        summary.put("successRate", null);
+        summary.put("totalTokens", 0L);
+        summary.put("avgMs", null);
+        summary.put("activeUsers", 0L);
+        return summary;
+    }
+
+    /** userId → username 脱敏展示；非数字或不存在时原样回显 */
+    private String resolveUsername(String userId) {
+        try {
+            return userRepository.findById(Long.valueOf(userId))
+                    .map(UserEntity::getUsername)
+                    .orElse(userId);
+        } catch (NumberFormatException e) {
+            return userId;
+        }
     }
 
     // ── 系统指标 ──

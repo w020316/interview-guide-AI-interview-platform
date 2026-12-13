@@ -488,4 +488,87 @@ class AdminServiceTest {
         verify(userRepository, never()).findById(anyLong());
         verify(jobAgentService, never()).isRefreshing();
     }
+
+    // ── AI 用量看板（v1.101.0） ────────────────────────────────────────
+
+    @Test
+    @DisplayName("aiUsage: 无仓储（纯单测）时返回结构完整的空看板，不抛错")
+    void aiUsage_nullRepository_emptyStructure() {
+        Map<String, Object> usage = newService(new SimpleMeterRegistry()).aiUsage(30);
+
+        assertThat(usage.get("days")).isEqualTo(30);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> summary = (Map<String, Object>) usage.get("summary");
+        assertThat(summary.get("totalRequests")).isEqualTo(0L);
+        assertThat(summary.get("successRate")).isNull();
+        assertThat((List<?>) usage.get("leaderboard")).isEmpty();
+        assertThat((List<?>) usage.get("trend")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("aiUsage: 有数据时汇总/排行榜/趋势映射正确，days 钳位 1-90")
+    void aiUsage_mapsAggregates() {
+        AdminService service = newService(new SimpleMeterRegistry());
+        com.example.interview.repository.AiUsageLogRepository repo =
+                org.mockito.Mockito.mock(com.example.interview.repository.AiUsageLogRepository.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "aiUsageLogRepository", repo);
+
+        List<Object[]> summaryRows = List.<Object[]>of(new Object[]{3L, 2L, 105L, 1166.67, 2L});
+        when(repo.summary(any())).thenReturn(summaryRows);
+        List<Object[]> boardRows = List.<Object[]>of(new Object[]{"1", 3L, 2L, 40L, 1200.0});
+        when(repo.leaderboard(any(), any(Pageable.class))).thenReturn(boardRows);
+        List<Object[]> trendRows = List.<Object[]>of(new Object[]{
+                LocalDateTime.now().minusHours(2), 30L});
+        when(repo.rowsForTrend(any())).thenReturn(trendRows);
+        UserEntity u1 = UserEntity.builder().id(1L).username("alice").passwordHash("h").build();
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(u1));
+
+        // days 超界钳位 90
+        Map<String, Object> usage = service.aiUsage(500);
+        assertThat(usage.get("days")).isEqualTo(90);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> summary = (Map<String, Object>) usage.get("summary");
+        assertThat(summary.get("totalRequests")).isEqualTo(3L);
+        assertThat(summary.get("successRequests")).isEqualTo(2L);
+        assertThat(summary.get("failedRequests")).isEqualTo(1L);
+        assertThat(summary.get("successRate")).isEqualTo(66.7);
+        assertThat(summary.get("totalTokens")).isEqualTo(105L);
+        assertThat(summary.get("avgMs")).isEqualTo(1167L);
+        assertThat(summary.get("activeUsers")).isEqualTo(2L);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> board = (List<Map<String, Object>>) usage.get("leaderboard");
+        assertThat(board).hasSize(1);
+        assertThat(board.get(0).get("username")).isEqualTo("alice");
+        assertThat(board.get(0).get("requests")).isEqualTo(3L);
+        assertThat(board.get(0).get("successRate")).isEqualTo(66.7);
+        assertThat(board.get(0).get("tokens")).isEqualTo(40L);
+        assertThat(board.get(0).get("avgMs")).isEqualTo(1200L);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> trend = (List<Map<String, Object>>) usage.get("trend");
+        assertThat(trend).hasSize(90); // 与钳位后的窗口一致
+        long trendRequests = trend.stream().mapToLong(t -> (long) t.get("requests")).sum();
+        assertThat(trendRequests).isEqualTo(1); // 今日那 1 次
+    }
+
+    @Test
+    @DisplayName("aiUsage: 无数据时成功率为 null（渲染「—」而非误导性的 100%）")
+    void aiUsage_emptyData_nullSuccessRate() {
+        AdminService service = newService(new SimpleMeterRegistry());
+        com.example.interview.repository.AiUsageLogRepository repo =
+                org.mockito.Mockito.mock(com.example.interview.repository.AiUsageLogRepository.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "aiUsageLogRepository", repo);
+        List<Object[]> summaryRows = List.<Object[]>of(new Object[]{0L, 0L, null, null, 0L});
+        when(repo.summary(any())).thenReturn(summaryRows);
+        when(repo.leaderboard(any(), any(Pageable.class))).thenReturn(List.of());
+        when(repo.rowsForTrend(any())).thenReturn(List.of());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> summary = (Map<String, Object>) service.aiUsage(30).get("summary");
+        assertThat(summary.get("totalRequests")).isEqualTo(0L);
+        assertThat(summary.get("successRate")).isNull();
+        assertThat(summary.get("avgMs")).isNull();
+    }
 }

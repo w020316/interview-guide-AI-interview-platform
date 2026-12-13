@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.100.0'
+export const CURRENT_VERSION = '1.101.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.101.0',
+    date: '2026-12-13',
+    time: '17:20',
+    title: '版本 1.101.0 · 管理后台 AI 用量看板',
+    items: [
+      { text: '管理后台新增「AI 用量」页签：全站 AI 调用的请求数、成功率、Token 总量、平均耗时与活跃用户数一目了然', level: 'user' },
+      { text: '新增用户用量排行榜（Top 20）：按请求数排序，展示每人的成功率、Token 消耗与平均耗时', level: 'user' },
+      { text: '支持近 7 天 / 30 天 / 90 天统计窗口切换，并给出逐日调用趋势图', level: 'user' },
+    ],
+  },
   {
     version: '1.100.0',
     date: '2026-12-13',

@@ -251,7 +251,20 @@ public class SchemaInitializer implements CommandLineRunner {
             "ALTER TABLE ai_task ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0",
             // 并发双击防重：条件与 AiTaskStatus.ACTIVE 一致，FAILED/CANCELLED 后允许同键新建
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_task_user_key_active ON ai_task(user_id, idempotency_key) "
-                    + "WHERE status IN ('QUEUED','RUNNING','SUCCEEDED')"
+                    + "WHERE status IN ('QUEUED','RUNNING','SUCCEEDED')",
+            // ── v1.101.0：AI 调用用量审计表（管理端用量看板） ──
+            // 记录点在 SelfKeyAwareChatModel（全站唯一 ChatModel 汇聚点）；
+            // 行增长由 AiUsageRecorder#cleanup 每日清理兜底（默认保留 90 天）
+            "CREATE TABLE IF NOT EXISTS ai_usage_log ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64), "
+                    + "success BOOLEAN NOT NULL DEFAULT FALSE, "
+                    + "duration_ms BIGINT NOT NULL DEFAULT 0, "
+                    + "prompt_tokens BIGINT, "
+                    + "completion_tokens BIGINT, "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_log(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at)"
     };
 
     /**
@@ -278,7 +291,10 @@ public class SchemaInitializer implements CommandLineRunner {
             // 阶段六 M3：缺列时异步出题/评分任务成功但「结果取不回」——
             // 前端只会一直显示「排队中/执行中」，与静默失效等价，纳入启动自检
             {"ai_task", "result_text"},
-            {"ai_task", "version"}
+            {"ai_task", "version"},
+            // v1.101.0：AI 用量审计表。缺表时管理端用量看板 500（旁路记录器会静默吞掉
+            // 写入失败、主链路无感——静默失效，必须靠启动自检暴露）
+            {"ai_usage_log", null}
     };
 
     /** 必须存在的新表 */
@@ -289,7 +305,9 @@ public class SchemaInitializer implements CommandLineRunner {
             "resume_document",
             // 2026-10-31：任务中心。建表语句一度只写在 schema.sql，prod 从未建过这张表，
             // 表现为所有 /api/tasks 接口 500 —— 必须让「表没建成」在启动日志里立刻可见
-            "ai_task"
+            "ai_task",
+            // v1.101.0：AI 用量审计表（管理端用量看板数据源）
+            "ai_usage_log"
     };
 
     @Override

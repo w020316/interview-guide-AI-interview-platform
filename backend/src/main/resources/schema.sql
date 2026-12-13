@@ -305,6 +305,23 @@ ALTER TABLE ai_task ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_task_user_key_active ON ai_task(user_id, idempotency_key)
     WHERE status IN ('QUEUED', 'RUNNING', 'SUCCEEDED');
 
+-- ══════════ v1.101.0：AI 调用用量审计表（管理端用量看板） ══════════
+-- 设计见 AiUsageLogEntity / AiUsageRecorder：
+--   · 记录点在 SelfKeyAwareChatModel（全站唯一 ChatModel 汇聚点），一次模型调用一行；
+--   · token 列可空——上游未返回 usage 时留 null，不估算；
+--   · 行增长由 AiUsageRecorder#cleanup 每日清理兜底（默认保留 90 天）。
+CREATE TABLE IF NOT EXISTS ai_usage_log (
+    id               BIGSERIAL   PRIMARY KEY,
+    user_id          VARCHAR(64),
+    success          BOOLEAN     NOT NULL DEFAULT FALSE,
+    duration_ms      BIGINT      NOT NULL DEFAULT 0,
+    prompt_tokens    BIGINT,
+    completion_tokens BIGINT,
+    created_at       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at);
+
 -- 预置知识数据
 INSERT INTO knowledge_doc (category, title, content, source) VALUES
 ('Java 基础', 'HashMap 原理', 'HashMap 基于哈希表实现，JDK 8 后采用数组+链表+红黑树结构。', 'JavaGuide'),
