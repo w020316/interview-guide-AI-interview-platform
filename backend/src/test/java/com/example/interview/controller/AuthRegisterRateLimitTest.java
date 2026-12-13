@@ -50,6 +50,13 @@ class AuthRegisterRateLimitTest {
     @MockitoBean
     private UserBanRegistry userBanRegistry;
 
+    /** v1.104.0：邮箱验证码链路新增依赖 */
+    @MockitoBean
+    private com.example.interview.service.MailService mailService;
+
+    @MockitoBean
+    private com.example.interview.service.PasswordResetCodeService resetCodeService;
+
     private String body(String username) {
         try {
             return objectMapper.writeValueAsString(Map.of("username", username, "password", "StrongPw#2026"));

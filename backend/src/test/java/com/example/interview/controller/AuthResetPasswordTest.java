@@ -74,6 +74,13 @@ class AuthResetPasswordTest {
     @MockitoBean
     private com.example.interview.security.TokenVersionCache tokenVersionCache;
 
+    /** v1.104.0：邮箱验证码链路新增依赖 */
+    @MockitoBean
+    private com.example.interview.service.MailService mailService;
+
+    @MockitoBean
+    private com.example.interview.service.PasswordResetCodeService resetCodeService;
+
     @BeforeEach
     void resetIpTrustState() {
         // 全局静态状态：其它测试类可能把它改过，这里显式复位（本类只关心账号维度）

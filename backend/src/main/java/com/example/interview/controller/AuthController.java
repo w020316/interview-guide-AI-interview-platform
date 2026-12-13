@@ -5,6 +5,8 @@ import com.example.interview.common.Result;
 import com.example.interview.entity.UserEntity;
 import com.example.interview.repository.UserRepository;
 import com.example.interview.security.JwtUtil;
+import com.example.interview.service.MailService;
+import com.example.interview.service.PasswordResetCodeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -705,6 +707,154 @@ public class AuthController {
         //    那是语义污染，下一个读日志的人会以为出事故了。
         log.info("找回密码成功（self-service）ip={} xff={} account={} userId={} 旧 token 已全部失效",
                 clientIp, clipHeader(request), accountKey, user.getId());
+        return Result.success(null);
+    }
+
+    // ── 邮箱验证码链路（v1.104.0，缺失功能清单 #2：忘记密码加邮箱环节） ──────
+
+    @Autowired
+    private MailService mailService;
+
+    @Autowired
+    private PasswordResetCodeService resetCodeService;
+
+    /** 发码限流：按账号 5 次/小时（邮件轰炸防线，与注册限流同参数） */
+    @org.springframework.beans.factory.annotation.Value("${app.auth.reset-code-limit-per-hour:5}")
+    private int resetCodeLimitPerHour;
+
+    private com.example.interview.util.PerUserRateLimiter resetCodeLimiter;
+
+    @jakarta.annotation.PostConstruct
+    void initResetCodeLimiter() {
+        resetCodeLimiter = new com.example.interview.util.PerUserRateLimiter(resetCodeLimitPerHour, 60 * 60 * 1000L);
+    }
+
+    /**
+     * 发送密码重置验证码
+     * POST /api/auth/forgot-password-code
+     * Body: {"username":"alice"}
+     *
+     * <p>防枚举与防骚扰设计：
+     * <ul>
+     *   <li>验证码发到该账号的**注册邮箱**（不从请求读收件地址——不给任何人用
+     *       「任意用户名 × 任意邮箱」发邮件的能力）；</li>
+     *   <li>用户不存在 / 无邮箱 / 已封禁 / IP 不可靠时返回**同一条**成功响应
+     *       （掩码邮箱用占位），请求者无法据此区分账号是否存在；</li>
+     *   <li>同账号 60 秒重发冷却 + 5 次/小时上限。</li>
+     * </ul>
+     */
+    @Operation(summary = "发送密码重置验证码（发到注册邮箱）")
+    @PostMapping("/forgot-password-code")
+    public Result<Map<String, Object>> sendResetCode(@RequestBody Map<String, String> req) {
+        String username = req.get("username") == null ? "" : req.get("username").trim();
+        if (username.isEmpty() || username.length() > 64) {
+            return Result.error(400, "用户名不能为空");
+        }
+        if (!resetCodeLimiter.allow(username.toLowerCase(java.util.Locale.ROOT))) {
+            throw new RateLimitExceededException("验证码发送过于频繁，请一小时后再试");
+        }
+
+        String accountKey = username.toLowerCase(java.util.Locale.ROOT);
+        UserEntity user = userRepository.findByUsername(username).orElse(null);
+        boolean sendable = mailService.enabled()
+                && user != null
+                && user.getEmail() != null && !user.getEmail().isBlank()
+                && !userBanRegistry.isBanned(user.getId());
+        String emailMasked = sendable ? MailService.maskEmail(user.getEmail().trim()) : "a***@***";
+
+        if (sendable) {
+            try {
+                if (!resetCodeService.issue(accountKey)) {
+                    // 冷却期内：与成功同文案（不暴露冷却状态，防爆破探测）
+                    return Result.success(Map.of("sent", true, "emailMasked", emailMasked));
+                }
+                String code = lastIssuedCode(accountKey);
+                mailService.sendVerificationCode(user.getEmail().trim(), code);
+                log.info("重置验证码已发送 account={} userId={} 掩码={}", accountKey, user.getId(), emailMasked);
+            } catch (MailService.MailSendException e) {
+                // 未验证域名时 Resend 拒绝发往非账号本人邮箱：明确降级提示
+                log.warn("重置验证码发送失败 account={} 原因={}", accountKey, e.getMessage());
+                return Result.error(503,
+                        "验证码邮件发送失败（" + e.getMessage() + "）。"
+                                + "请稍后重试，或使用下方「用户名 + 注册邮箱 + 新密码」的备用方式重置");
+            }
+        }
+        // 统一成功文案：sendable=false（用户不存在/无邮箱/封禁/服务未配置）与成功完全同构
+        return Result.success(Map.of("sent", true, "emailMasked", emailMasked));
+    }
+
+    /** 取刚签发的验证码明文（仅进程内传递，绝不落日志） */
+    private String lastIssuedCode(String accountKey) {
+        return resetCodeService.peek(accountKey);
+    }
+
+    /**
+     * 验证码核验重置密码
+     * POST /api/auth/reset-password-code
+     * Body: {"username":"alice","code":"123456","newPassword":"..."}
+     *
+     * <p>核验通过即改密并 token_version+1；失败计入与三要素链路共用的
+     * {@link #resetPasswordFailMap} 账号锁定桶（防 6 位码爆破——验证码空间 10^6，
+     * 不加失败上限就能在有效期内全速试完）。
+     */
+    @Operation(summary = "验证码核验并重置密码")
+    @PostMapping("/reset-password-code")
+    public Result<Void> resetPasswordWithCode(@RequestBody Map<String, String> req, HttpServletRequest request) {
+        String username = req.get("username") == null ? "" : req.get("username").trim();
+        String code = req.get("code") == null ? "" : req.get("code").trim();
+        String newPassword = req.get("newPassword") == null ? "" : req.get("newPassword");
+        if (username.isEmpty() || code.isEmpty() || newPassword.isEmpty()) {
+            return Result.error(400, "用户名、验证码和新密码不能为空");
+        }
+        if (newPassword.length() > 64) {
+            return Result.error(400, "输入内容长度超限");
+        }
+        String weakReason = com.example.interview.util.PasswordPolicy.validate(newPassword, username);
+        if (weakReason != null) {
+            return Result.error(400, weakReason);
+        }
+
+        String clientIp = com.example.interview.util.ClientIpUtil.resolve(request);
+        boolean ipLimitEnforced = com.example.interview.util.ClientIpUtil.isClientIpReliable();
+        boolean ipAllowed = resetPasswordLimiter.allow(clientIp);
+        if (!ipAllowed && ipLimitEnforced) {
+            throw new RateLimitExceededException("重置密码请求过于频繁，请稍后再试");
+        }
+
+        String accountKey = username.toLowerCase(java.util.Locale.ROOT);
+        long lockedMin = lockedRemainingMinutes(
+                resetPasswordFailMap, accountKey, resetUsernameMaxFail, resetUsernameLockMs());
+        if (lockedMin > 0) {
+            throw new RateLimitExceededException(
+                    "该账号找回密码失败次数过多，请 " + lockedMin + " 分钟后再试；"
+                            + "也可以联系管理员人工重置（1181264839@qq.com）");
+        }
+
+        UserEntity user = userRepository.findByUsername(username).orElse(null);
+        boolean verified = user != null && resetCodeService.verify(accountKey, code);
+        if (!verified) {
+            // 与三要素链路同一失败桶：防「验证码爆破」与「邮箱猜解」共享账号锁定额度
+            passwordEncoder.matches(newPassword, dummyPasswordHash);
+            int fails = recordResetFail(accountKey);
+            log.warn("验证码核验未通过 ip={} account={} reason={} fails={}/{}",
+                    clientIp, accountKey,
+                    user == null ? "user_not_found" : "code_mismatch",
+                    fails, resetUsernameMaxFail);
+            return Result.error(400, "验证码不正确或已过期，请重新获取");
+        }
+        if (userBanRegistry.isBanned(user.getId())) {
+            return Result.error(403, "账号已被禁用，请联系管理员");
+        }
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            return Result.error(400, "新密码不能与当前密码相同");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.saveAndFlush(user);
+        bumpTokenVersion(user.getId(), "验证码重置密码");
+        resetPasswordFailMap.remove(accountKey);
+        log.info("验证码重置密码成功（self-service）ip={} account={} userId={} 旧 token 已全部失效",
+                clientIp, accountKey, user.getId());
         return Result.success(null);
     }
 

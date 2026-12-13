@@ -71,6 +71,7 @@ public class NotificationEntity {
     private String link;
 
     /** 是否已读 */
+    @Builder.Default
     @Column(name = "read", nullable = false, columnDefinition = "boolean default false")
     private Boolean read = false;
 

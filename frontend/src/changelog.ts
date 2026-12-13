@@ -109,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.103.0'
+export const CURRENT_VERSION = '1.104.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.104.0',
+    date: '2026-12-13',
+    time: '23:00',
+    title: '版本 1.104.0 · 忘记密码邮箱验证码',
+    items: [
+      { text: '「忘记密码」升级为邮箱验证码方式：输入用户名即可把 6 位验证码发到注册邮箱（10 分钟有效），凭验证码 + 新密码重置，不再需要记住完整注册邮箱', level: 'user' },
+      { text: '安全加固：验证码 5 次输错即作废、同账号 60 秒重发冷却、1 小时 5 次发送上限；原有的「用户名 + 注册邮箱 + 新密码」方式保留为备用链路', level: 'user' },
+    ],
+  },
   {
     version: '1.103.0',
     date: '2026-12-13',

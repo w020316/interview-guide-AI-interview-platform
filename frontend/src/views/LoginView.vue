@@ -255,35 +255,82 @@
           </button>
         </form>
 
-        <form v-if="isForgotPage" @submit.prevent="handleForgotReset" class="auth-form">
-          <div class="field">
-            <label>用户名</label>
-            <div class="input-wrap">
-              <input v-model="forgotForm.username" type="text" placeholder="请输入需要找回的用户名" autocomplete="username" />
-            </div>
+        <form v-if="isForgotPage" class="auth-form" @submit.prevent="forgotMode === 'code' ? handleResetByCode() : handleForgotReset()">
+          <!-- v1.104.0：找回方式双模式 —— 邮箱验证码（推荐）优先，三要素核验降级为备用 -->
+          <div class="filter-chips" style="margin-bottom: 14px;">
+            <button type="button" :class="{ active: forgotMode === 'code' }" @click="forgotMode = 'code'">邮箱验证码</button>
+            <button type="button" :class="{ active: forgotMode === 'legacy' }" @click="forgotMode = 'legacy'">备用方式</button>
           </div>
-          <div class="field">
-            <label>注册邮箱</label>
-            <div class="input-wrap">
-              <input v-model="forgotForm.email" type="email" placeholder="请输入注册时绑定的邮箱" autocomplete="email" />
+
+          <template v-if="forgotMode === 'code'">
+            <div class="field">
+              <label>用户名</label>
+              <div class="input-wrap">
+                <input v-model="codeForm.username" type="text" placeholder="请输入需要找回的用户名" autocomplete="username" />
+              </div>
             </div>
-          </div>
-          <div class="field">
-            <label>新密码（6–64 位）</label>
-            <div class="input-wrap">
-              <input v-model="forgotForm.newPassword" type="password" placeholder="请输入新密码" autocomplete="new-password" />
+            <div class="field">
+              <label>验证码（发到注册邮箱，10 分钟有效）</label>
+              <div class="input-wrap">
+                <input v-model="codeForm.code" type="text" inputmode="numeric" maxlength="6"
+                  placeholder="6 位数字验证码" autocomplete="one-time-code" style="letter-spacing: 4px;" />
+                <button type="button" class="pwd-toggle" style="width: auto; padding: 0 10px; font-size: 12px;"
+                  :disabled="sendingCode || codeCountdown > 0 || !codeForm.username.trim()"
+                  @click="handleSendCode">
+                  {{ sendingCode ? '发送中…' : codeCountdown > 0 ? `${codeCountdown}s` : '发送验证码' }}
+                </button>
+              </div>
+              <span v-if="codeSent" class="field-ok">已发送到 {{ codeSentTo }}，请查收（可能进入垃圾邮件）</span>
             </div>
-          </div>
-          <div class="field">
-            <label>确认新密码</label>
-            <div class="input-wrap">
-              <input v-model="forgotForm.confirmPassword" type="password" placeholder="请再次输入新密码" autocomplete="new-password" />
+            <div class="field">
+              <label>新密码（6–64 位）</label>
+              <div class="input-wrap">
+                <input v-model="codeForm.newPassword" type="password" placeholder="请输入新密码" autocomplete="new-password" />
+              </div>
             </div>
-          </div>
-          <button type="submit" class="btn-submit" :disabled="loading">
-            <span v-if="loading" class="spinner"></span>
-            {{ loading ? '提交中...' : '重置密码' }}
-          </button>
+            <div class="field">
+              <label>确认新密码</label>
+              <div class="input-wrap">
+                <input v-model="codeForm.confirmPassword" type="password" placeholder="请再次输入新密码" autocomplete="new-password" />
+              </div>
+            </div>
+            <button type="submit" class="btn-submit" :disabled="loading">
+              <span v-if="loading" class="spinner"></span>
+              {{ loading ? '提交中...' : '重置密码' }}
+            </button>
+            <p class="submit-hint">备用方式（验证码邮件收不到时）：切到「备用方式」，用用户名 + 注册邮箱 + 新密码直接核验</p>
+          </template>
+
+          <template v-else>
+            <div class="field">
+              <label>用户名</label>
+              <div class="input-wrap">
+                <input v-model="forgotForm.username" type="text" placeholder="请输入需要找回的用户名" autocomplete="username" />
+              </div>
+            </div>
+            <div class="field">
+              <label>注册邮箱</label>
+              <div class="input-wrap">
+                <input v-model="forgotForm.email" type="email" placeholder="请输入注册时绑定的邮箱" autocomplete="email" />
+              </div>
+            </div>
+            <div class="field">
+              <label>新密码（6–64 位）</label>
+              <div class="input-wrap">
+                <input v-model="forgotForm.newPassword" type="password" placeholder="请输入新密码" autocomplete="new-password" />
+              </div>
+            </div>
+            <div class="field">
+              <label>确认新密码</label>
+              <div class="input-wrap">
+                <input v-model="forgotForm.confirmPassword" type="password" placeholder="请再次输入新密码" autocomplete="new-password" />
+              </div>
+            </div>
+            <button type="submit" class="btn-submit" :disabled="loading">
+              <span v-if="loading" class="spinner"></span>
+              {{ loading ? '提交中...' : '重置密码' }}
+            </button>
+          </template>
         </form>
 
         <!-- 页脚入口：找回密码是独立页面（v1.93.0），这里只留「回登录」一条出路，
@@ -550,20 +597,102 @@ async function handleForgotReset() {
       email: email.trim(),
       newPassword,
     })
-    ElMessage.success('密码重置成功，请使用新密码登录')
-    // S5（v1.91.4 安全审计）：无发信能力时，这是「事发时告知」的唯一通道。
-    // 1) 本机凭据立即清掉 —— 服务端已 token_version+1，留着只会得到一个「看起来还在登录」的壳；
-    // 2) 登录页留一条常驻提示，写明修改时间 + 非本人操作的处置方式。
-    clearAuth()
-    resetNotice.value = new Date().toLocaleString('zh-CN', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit',
+    afterResetSuccess(username.trim())
+  } catch (e: unknown) {
+    const msg = getErrMessage(e, '重置密码失败')
+    lastError.value = msg
+    ElMessage.error(msg)
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 重置成功的公共收尾（S5：清本机凭据 + 登录页留痕） */
+function afterResetSuccess(username: string) {
+  ElMessage.success('密码重置成功，请使用新密码登录')
+  clearAuth()
+  resetNotice.value = new Date().toLocaleString('zh-CN', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit',
+  })
+  loginForm.value.username = username
+  loginForm.value.password = ''
+  forgotForm.value = { username: '', email: '', newPassword: '', confirmPassword: '' }
+  codeForm.value = { username: '', code: '', newPassword: '', confirmPassword: '' }
+  router.push('/login')
+}
+
+// ── 邮箱验证码链路（v1.104.0，缺失功能清单 #2） ─────────────────────────
+const forgotMode = ref<'code' | 'legacy'>('code')
+const codeForm = ref({ username: '', code: '', newPassword: '', confirmPassword: '' })
+const codeSent = ref(false)
+const codeSentTo = ref('')
+const codeCountdown = ref(0)
+const sendingCode = ref(false)
+let codeTimer: ReturnType<typeof setInterval> | undefined
+
+async function handleSendCode() {
+  const { username } = codeForm.value
+  if (!username.trim()) {
+    ElMessage.warning('请先填写用户名')
+    return
+  }
+  sendingCode.value = true
+  lastError.value = ''
+  try {
+    const data = (await api.post('/api/auth/forgot-password-code', {
+      username: username.trim(),
+    })) as unknown as { sent?: boolean; emailMasked?: string }
+    // 统一成功文案（防枚举）：无论账号是否存在，响应同构
+    codeSent.value = true
+    codeSentTo.value = data?.emailMasked || '注册邮箱'
+    codeCountdown.value = 60
+    if (codeTimer) clearInterval(codeTimer)
+    codeTimer = setInterval(() => {
+      codeCountdown.value--
+      if (codeCountdown.value <= 0 && codeTimer) {
+        clearInterval(codeTimer)
+        codeTimer = undefined
+      }
+    }, 1000)
+    ElMessage.success(`验证码已发送到 ${codeSentTo.value}，10 分钟内有效`)
+  } catch (e: unknown) {
+    const msg = getErrMessage(e, '发送验证码失败')
+    lastError.value = msg
+    ElMessage.error(msg)
+  } finally {
+    sendingCode.value = false
+  }
+}
+
+async function handleResetByCode() {
+  lastError.value = ''
+  const { username, code, newPassword, confirmPassword } = codeForm.value
+  if (!username.trim() || !code.trim() || !newPassword) {
+    lastError.value = '请填写用户名、验证码和新密码'
+    return
+  }
+  if (!/^\d{6}$/.test(code.trim())) {
+    lastError.value = '验证码为 6 位数字'
+    return
+  }
+  if (newPassword !== confirmPassword) {
+    lastError.value = '两次输入的新密码不一致'
+    return
+  }
+  const weakReason = validatePassword(newPassword, username.trim())
+  if (weakReason) {
+    lastError.value = weakReason
+    return
+  }
+  loading.value = true
+  try {
+    await api.post('/api/auth/reset-password-code', {
+      username: username.trim(),
+      code: code.trim(),
+      newPassword,
     })
-    loginForm.value.username = username.trim()
-    loginForm.value.password = ''
-    forgotForm.value = { username: '', email: '', newPassword: '', confirmPassword: '' }
-    // 重置成功回到登录页：resetNotice 会随组件实例一起带过去（同一组件、仅路由变化）
-    router.push('/login')
+    afterResetSuccess(username.trim())
   } catch (e: unknown) {
     const msg = getErrMessage(e, '重置密码失败')
     lastError.value = msg
@@ -1096,6 +1225,20 @@ async function handleRegister() {
   display: block;
   font-size: 12px;
   color: var(--c-danger);
+  margin-top: 2px;
+}
+
+/* ── 找回方式切换 chips（v1.104.0） ── */
+.filter-chips { display: flex; gap: 8px; }
+.filter-chips button { padding: 7px 16px; font-size: 13px; color: var(--c-text); background: transparent; border: 1px solid var(--c-border); border-radius: var(--radius-full); cursor: pointer; transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast); }
+.filter-chips button:hover { border-color: var(--brand-primary); color: var(--brand-primary); }
+.filter-chips button.active { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--c-on-primary); }
+
+/* ── 发送成功提示 ── */
+.field-ok {
+  display: block;
+  font-size: 12px;
+  color: var(--c-success);
   margin-top: 2px;
 }
 

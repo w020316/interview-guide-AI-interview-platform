@@ -64,6 +64,13 @@ class AuthResetPasswordIpLimitTest {
     @MockitoBean
     private com.example.interview.security.TokenVersionCache tokenVersionCache;
 
+    /** v1.104.0：邮箱验证码链路新增依赖 */
+    @MockitoBean
+    private com.example.interview.service.MailService mailService;
+
+    @MockitoBean
+    private com.example.interview.service.PasswordResetCodeService resetCodeService;
+
     @AfterEach
     void resetIpTrustState() {
         com.example.interview.util.ClientIpUtil.setBehindTrustedEdge(false);
