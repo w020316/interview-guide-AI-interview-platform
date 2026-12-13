@@ -67,14 +67,19 @@
 
 本地验证：后端 `mvn test` 全量、前端 `vue-tsc --noEmit` + `vitest` 全量。
 
-## 五、发布与上线配置
+## 五、发布与上线配置（已完成）
 
-1. 推送 → Cloudflare Pages / Render 自动部署
-2. GitHub 侧注册 OAuth App（callback = `https://offergo.pages.dev/oauth/github`），
-   取 client_id / client_secret
-3. Render 环境变量：`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`
-   （redirect_uri 省略时使用 OAuth App 注册的回调地址）
-4. 线上端到端：登录页出现按钮 → 授权 → 回调换 token → 进入平台；同邮箱账号验证绑定
+1. ✅ 推送 `9a65339` → CI 全绿 → Cloudflare Pages / Render 自动部署
+2. ✅ GitHub OAuth App 注册（应用 4110378，callback = `https://offergo.pages.dev/oauth/github`），
+   生成 Client ID / Client Secret
+3. ✅ Render 环境变量：`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`（redirect_uri
+   省略，使用 OAuth App 注册的回调地址），部署 `dep-dcf9jrg473hc739tugdg`
+4. ✅ 端点探测：`GET /api/auth/oauth/github/url` → `enabled:true` + 正确 authorize URL
+5. ✅ **端到端验证通过**（2026-12-13 21:15，桌面 Edge 实测）：
+   登录页「使用 GitHub 登录」→ GitHub 授权页（最小 scope 提示正确）→ 授权回跳
+   `/oauth/github?code&state` → 新版回调页消费 code → 后端 find-or-create 自动建号
+   `w020316` → 平台 JWT 签发 → 导航栏显示用户名进入登录态首页。
+   同 GitHub 账号再次登录时走 github_id 命中路径，直接登录。
 
 ## 六、边界与已知限制
 
@@ -84,3 +89,5 @@
   设置密码
 - state 存进程内存：Render 单实例部署无影响；多实例横向扩容时需改 Redis（当前 prod 已排除 Redis，
   与封禁缓存的同一权衡）
+- 旧版 SPA 缓存的浏览器在 OAuth 回跳时会 404（v1.91.2 等旧 bundle 无该路由）：
+  页面自带「立即刷新」横幅，刷新后回调页自动消费 URL 中的 code 完成登录，无需重新授权
