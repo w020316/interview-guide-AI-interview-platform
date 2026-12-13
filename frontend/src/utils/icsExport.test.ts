@@ -20,7 +20,9 @@ describe('icsLocalTime', () => {
 
 describe('eventsToIcs', () => {
   it('基础结构：VCALENDAR 包裹、UID/DTSTAMP/DTSTART/DTEND/SUMMARY 齐全', () => {
-    const ics = eventsToIcs([evt()], new Date(2026, 11, 13, 12, 0, 0))
+    // 用 Date.UTC 构造绝对时刻：DTSTAMP 走 getUTC*，任何时区的 CI 环境都得到 20261213T040000Z
+    // （本地 new Date(y,m,d,h) 依赖运行环境时区，UTC runner 上会得到 120000Z 而非 040000Z）
+    const ics = eventsToIcs([evt()], new Date(Date.UTC(2026, 11, 13, 4, 0, 0)))
     expect(ics).toContain('BEGIN:VCALENDAR')
     expect(ics).toContain('VERSION:2.0')
     expect(ics).toContain('PRODID:-//OfferGo//Interview Calendar//CN')
