@@ -88,6 +88,11 @@ public interface AiTaskRepository extends JpaRepository<AiTaskEntity, Long> {
     /** 某状态下我的任务数（summary 角标用） */
     long countByUserIdAndStatus(String userId, String status);
 
+    /** 注销账号（v1.100.0）：删除该用户全部 AI 任务，返回删除条数（须在调用方事务内） */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("delete from AiTaskEntity t where t.userId = :userId")
+    int deleteByUserId(@org.springframework.data.repository.query.Param("userId") String userId);
+
     // ── 启动收敛（P1-1，2026-10-31）──────────────────────────────────────
     //
     // 为什么需要：{@code @PreDestroy} 里的 {@code shutdownNow()} 会**硬杀**在途任务，

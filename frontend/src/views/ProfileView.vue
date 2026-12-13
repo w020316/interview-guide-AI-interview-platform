@@ -201,6 +201,27 @@
       </div>
     </section>
 
+    <!-- 危险区（v1.100.0）：自助注销账号，满足隐私政策「数据保留与删除」承诺 -->
+    <section class="data-section fade-in-up" data-danger-zone-section>
+      <div class="section-header">
+        <h2>危险区</h2>
+        <span class="section-note">注销后你的全部数据将被永久删除，且不可恢复</span>
+      </div>
+
+      <div class="data-actions ai-key-form danger-zone">
+        <p class="danger-desc">
+          注销将<b>立即且不可恢复地</b>删除你的账号与全部数据：简历、面试记录、投递台账、
+          日程、错题本、故事库、知识库导入、智能体会话等。建议先「导出我的数据」留存备份。
+          管理员账号不支持自助注销。
+        </p>
+        <div class="ai-key-actions">
+          <BaseButton variant="ghost" :disabled="deleting" @click="deleteAccount">
+            {{ deleting ? '注销中…' : '注销账号' }}
+          </BaseButton>
+        </div>
+      </div>
+    </section>
+
     <!-- 最近活动 -->
     <section class="recent-section">
       <div class="section-header">
@@ -252,7 +273,7 @@ import { computed, reactive, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
-import { clearAuth } from '../auth'
+import { clearAuth, authState } from '../auth'
 import { EMPTY } from '../utils/format'
 import {
   EXPORT_PATH,
@@ -360,6 +381,59 @@ async function changePassword() {
     pwdError.value = getErrMessage(e, '修改失败，请稍后再试')
   } finally {
     pwdSaving.value = false
+  }
+}
+
+// ───────────────────────── 自助注销账号（v1.100.0） ─────────────────────────
+// 三重确认：① 警示弹窗 ② 输入密码（服务端核验） ③ 输入用户名。
+// 全部走 ElMessageBox，任一步取消即中止，不发起请求。
+const deleting = ref(false)
+
+async function deleteAccount() {
+  try {
+    await ElMessageBox.confirm(
+      '注销后你的账号与全部数据将被永久删除，无法恢复。确定要继续吗？',
+      '注销账号', { type: 'warning', confirmButtonText: '继续', cancelButtonText: '取消' })
+  } catch { return }
+
+  let password = ''
+  try {
+    const r = await ElMessageBox.prompt(
+      '请输入登录密码，验证通过后才会执行注销',
+      '验证密码', {
+        inputType: 'password',
+        inputPlaceholder: '登录密码',
+        confirmButtonText: '下一步',
+        cancelButtonText: '取消',
+        inputValidator: (v: string) => (v && v.trim() ? true : '请输入密码'),
+      })
+    password = r.value
+  } catch { return }
+
+  const username = authState.username
+  try {
+    const r = await ElMessageBox.prompt(
+      `最后确认：请输入你的用户名「${username}」以执行注销`,
+      '输入用户名确认', {
+        confirmButtonText: '永久删除账号',
+        cancelButtonText: '取消',
+        inputValidator: (v: string) =>
+          (v || '').trim().toLowerCase() === username.toLowerCase() ? true : '用户名不一致',
+      })
+    if (!r.value) return
+  } catch { return }
+
+  deleting.value = true
+  try {
+    await api.delete('/api/me/account', { data: { password, confirmUsername: username } })
+    // 后端已删除账号并吊销全部 token：清本地凭证回登录页
+    ElMessage.success('账号已注销，所有数据已删除')
+    clearAuth()
+    router.push('/login')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '注销失败，请稍后再试'))
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -1011,6 +1085,11 @@ function fmtRelative(iso: string): string {
 .ai-field span { font-size: 12px; color: var(--c-text-tertiary); }
 .ai-key-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ai-key-privacy { font-size: 12px; color: var(--c-text-quaternary); line-height: 1.6; }
+
+/* 危险区（v1.100.0 自助注销） */
+.danger-zone { border: 1px solid var(--c-danger-border); border-radius: var(--radius-md); padding: 14px 16px; }
+.danger-desc { margin: 0 0 12px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.7; }
+.danger-desc b { color: var(--c-danger); }
 
 @media (max-width: 480px) {
   .stats-grid {

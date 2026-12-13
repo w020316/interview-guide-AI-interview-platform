@@ -5,6 +5,7 @@ import com.example.interview.service.BackupService;
 import com.example.interview.service.UserAiKeyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,6 +33,8 @@ import java.util.Map;
 @RequestMapping("/api/me")
 public class MeController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MeController.class);
+
     private final BackupService backupService;
     private final UserAiKeyService userAiKeyService;
 
@@ -39,6 +42,22 @@ public class MeController {
         this.backupService = backupService;
         this.userAiKeyService = userAiKeyService;
     }
+
+    @Autowired
+    private com.example.interview.repository.UserRepository userRepository;
+
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private com.example.interview.security.JwtUtil jwtUtil;
+
+    @Autowired
+    private com.example.interview.service.AccountDeletionService accountDeletionService;
+
+    /** required=false：@WebMvcTest 切片不加载 security 包的 @Component */
+    @Autowired(required = false)
+    private com.example.interview.security.TokenVersionCache tokenVersionCache;
 
     /** 从 SecurityContext 获取当前登录用户 ID（JWT subject） */
     private String currentUserId() {
@@ -117,5 +136,59 @@ public class MeController {
 
     private static String str(Object o) {
         return o == null ? null : o.toString();
+    }
+
+    // ── 自助注销账号（v1.100.0，合规：隐私政策「数据保留与删除」的可执行入口）──────
+
+    /**
+     * 自助注销账号
+     * DELETE /api/me/account
+     * Body: {password, confirmUsername}
+     *
+     * <p>三道门槛（全部在服务端核验，前端只是复述）：
+     * <ol>
+     *   <li>密码核验 —— 防「捡到已登录设备的人」一键毁号；</li>
+     *   <li>输入用户名一致 —— 防误触；</li>
+     *   <li>管理员名单账号拒绝 —— 管理员是平台运维资产，注销须人工处置。</li>
+     * </ol>
+     * 删除成功后 {@code users} 行已不存在，{@code TokenVersionCache} 对该 userId 判定
+     * USER_ABSENT（fail-closed），此前签发的所有 token 即刻失效。
+     */
+    @Operation(summary = "自助注销账号（删除全部个人数据，不可恢复）")
+    @DeleteMapping("/account")
+    public Result<java.util.Map<String, Object>> deleteAccount(@RequestBody Map<String, Object> req) {
+        String userId = currentUserId();
+        Long id;
+        try {
+            id = Long.valueOf(userId);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("账号标识异常，请重新登录后再试");
+        }
+        var user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("账号不存在或已注销"));
+
+        String password = str(req.get("password"));
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("请输入密码以确认注销");
+        }
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new IllegalArgumentException("密码不正确");
+        }
+        String confirmUsername = str(req.get("confirmUsername"));
+        if (confirmUsername == null
+                || !confirmUsername.trim().equalsIgnoreCase(user.getUsername())) {
+            throw new IllegalArgumentException("输入的用户名与当前账号不一致");
+        }
+        if (jwtUtil.isAdminUsername(user.getUsername())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "管理员账号不支持自助注销，如需处置请联系平台邮箱 1181264839@qq.com");
+        }
+
+        java.util.Map<String, Object> counts = accountDeletionService.deleteAccount(userId);
+        if (tokenVersionCache != null) {
+            tokenVersionCache.invalidate(id);
+        }
+        log.info("账号自助注销完成：userId={} username={}", userId, user.getUsername());
+        return Result.success(java.util.Map.of("deleted", true, "counts", counts));
     }
 }

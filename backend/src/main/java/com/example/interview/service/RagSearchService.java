@@ -572,6 +572,33 @@ public class RagSearchService {
     }
 
     /**
+     * 注销账号（v1.100.0）：清理该用户在向量库中的全部知识文档。
+     *
+     * <p>生产为 pgvector，按 {@code metadata->>'userId'} 一条 SQL 批删；与
+     * {@link #deleteOwnedDocument} 的归属判定同一口径。无 {@code vector_store} 表
+     * （H2 / 本地文件型库）或查询失败时返回 0 —— 注销主流程不应被向量层卡死，
+     * 账号行与其余业务数据仍会被 {@code AccountDeletionService} 删除。
+     *
+     * @return 实际删除的文档条数
+     */
+    public int purgeUserDocuments(String userId) {
+        if (userId == null || userId.isBlank() || jdbcTemplate == null) {
+            return 0;
+        }
+        try {
+            int n = jdbcTemplate.update(
+                    "DELETE FROM vector_store WHERE metadata->>'userId' = ?", userId);
+            if (n > 0) {
+                storedDocs.updateAndGet(cur -> Math.max(0, cur - n));
+            }
+            return n;
+        } catch (Exception e) {
+            log.info("清理用户向量文档跳过（无 pgvector 表或删除失败）：{}", e.getMessage());
+            return 0;
+        }
+    }
+
+    /**
      * 导入知识文档到向量库（绑定 userId）
      * - 空列表直接返回，避免无意义调用
      * - 去重预检：对每个文档做相似度搜索，相似度 >= {@link #DEDUP_SIMILARITY_THRESHOLD} 视为重复，跳过

@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.99.0'
+export const CURRENT_VERSION = '1.100.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.100.0',
+    date: '2026-12-13',
+    time: '15:30',
+    title: '版本 1.100.0 · 自助注销账号（隐私合规）',
+    items: [
+      { text: '个人中心新增「危险区」：支持自助注销账号。注销将立即且不可恢复地删除账号与全部数据（简历、面试记录、投递台账、日程、错题本、故事库、知识库导入、智能体会话等），此前缺失功能清单的合规缺口已补齐', level: 'user' },
+      { text: '注销需三重确认：警示弹窗 → 输入登录密码（服务端核验）→ 输入用户名；管理员账号不支持自助注销', level: 'user' },
+      { text: '安全：注销完成后该账号此前登录的所有会话立即失效，捡到旧设备也无法继续操作', level: 'user' },
+    ],
+  },
   {
     version: '1.99.0',
     date: '2026-12-13',

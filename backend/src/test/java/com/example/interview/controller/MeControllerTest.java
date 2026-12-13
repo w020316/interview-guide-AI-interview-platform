@@ -22,6 +22,8 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -49,6 +51,16 @@ class MeControllerTest {
 
     @MockitoBean
     private RateLimitInterceptor rateLimitInterceptor;
+
+    // v1.100.0 自助注销账号新增依赖
+    @MockitoBean
+    private com.example.interview.repository.UserRepository userRepository;
+
+    @MockitoBean
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private com.example.interview.service.AccountDeletionService accountDeletionService;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -119,5 +131,78 @@ class MeControllerTest {
                         .content("{\"mode\":\"bad\",\"payload\":{}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
+    }
+
+    // ── 自助注销账号（v1.100.0） ────────────────────────────────────────
+
+    private com.example.interview.entity.UserEntity user(long id, String username) {
+        com.example.interview.entity.UserEntity u = new com.example.interview.entity.UserEntity();
+        u.setId(id);
+        u.setUsername(username);
+        u.setPasswordHash("bcrypt-hash");
+        return u;
+    }
+
+    @Test
+    @DisplayName("DELETE /api/me/account 密码错误 → HTTP 400")
+    void deleteAccount_wrongPassword_returns400() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(user(1L, "alice")));
+        when(passwordEncoder.matches(any(), any())).thenReturn(false);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/me/account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"wrong\",\"confirmUsername\":\"alice\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("请求参数错误：密码不正确"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/me/account 确认用户名不一致 → HTTP 400，不触发删除")
+    void deleteAccount_usernameMismatch_returns400() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(user(1L, "alice")));
+        when(passwordEncoder.matches(any(), any())).thenReturn(true);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/me/account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"ok\",\"confirmUsername\":\"bob\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("请求参数错误：输入的用户名与当前账号不一致"));
+        verify(accountDeletionService, never()).deleteAccount(any());
+    }
+
+    @Test
+    @DisplayName("DELETE /api/me/account 管理员名单账号 → HTTP 403，不触发删除")
+    void deleteAccount_admin_returns403() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(user(1L, "admin")));
+        when(passwordEncoder.matches(any(), any())).thenReturn(true);
+        when(jwtUtil.isAdminUsername("admin")).thenReturn(true);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/me/account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"ok\",\"confirmUsername\":\"admin\"}"))
+                .andExpect(status().isForbidden());
+        verify(accountDeletionService, never()).deleteAccount(any());
+    }
+
+    @Test
+    @DisplayName("DELETE /api/me/account 校验全通过 → HTTP 200，删除并返回统计")
+    void deleteAccount_success_returns200() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(user(1L, "alice")));
+        when(passwordEncoder.matches(any(), any())).thenReturn(true);
+        when(jwtUtil.isAdminUsername("alice")).thenReturn(false);
+        when(accountDeletionService.deleteAccount(any()))
+                .thenReturn(Map.of("resumes", 2, "interviewSessions", 1));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/me/account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"ok\",\"confirmUsername\":\"alice\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted").value(true))
+                .andExpect(jsonPath("$.data.counts.resumes").value(2));
+        verify(accountDeletionService).deleteAccount("1");
     }
 }
