@@ -98,7 +98,14 @@ public class MailService {
         java.util.Properties props = sender.getJavaMailProperties();
         props.put("mail.transport.protocol", "smtp");
         props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.ssl.enable", "true");
+        // 2026-12-13：Render（GCP 出口）实测连 smtp.qq.com:465 超时（MailConnectException），
+        // 改为端口自适应：465 → 隐式 SSL；其他（587）→ STARTTLS
+        if (port == 465) {
+            props.put("mail.smtp.ssl.enable", "true");
+        } else {
+            props.put("mail.smtp.starttls.enable", "true");
+            props.put("mail.smtp.starttls.required", "true");
+        }
         props.put("mail.smtp.connectiontimeout", "10000");
         props.put("mail.smtp.timeout", "15000");
         props.put("mail.smtp.writetimeout", "15000");
