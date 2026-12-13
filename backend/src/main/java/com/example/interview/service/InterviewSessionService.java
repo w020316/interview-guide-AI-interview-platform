@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -133,6 +134,88 @@ public class InterviewSessionService {
         questionRepository.deleteBySessionId(sessionId);
         sessionRepository.delete(session);
         return questionCount;
+    }
+
+    /**
+     * 批量删除面试会话（v1.105.0，缺失功能清单 #9：会话批量清理）。
+     *
+     * <p><b>归属校验 fail-fast</b>：先取全部目标会话，任何一个不存在或不属于当前用户
+     * 都整体拒绝——绝不出现「删掉合法的、跳过非法的」的半截状态。校验通过后一次批量
+     * 删题目 + 一次批量删会话，单事务完成（与单条 {@link #deleteSession} 同语义：
+     * 连带题目、不动收藏夹）。
+     *
+     * @param sessionIds    业务 sessionId 列表
+     * @param currentUserId 当前登录用户 ID
+     * @return {deletedSessions, deletedQuestions}
+     */
+    @Transactional
+    public Map<String, Long> batchDeleteSessions(List<String> sessionIds, String currentUserId) {
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            throw new IllegalArgumentException("sessionIds 不能为空");
+        }
+        List<InterviewSessionEntity> targets = sessionRepository.findBySessionIdIn(sessionIds);
+        if (targets.size() != sessionIds.size()) {
+            throw new ResourceNotFoundException("部分会话不存在，已取消本次批量删除");
+        }
+        boolean foreign = targets.stream().anyMatch(s -> !currentUserId.equals(s.getUserId()));
+        if (foreign) {
+            throw new org.springframework.security.access.AccessDeniedException("无权删除他人会话");
+        }
+        long questionCount = questionRepository.countBySessionIdIn(sessionIds);
+        questionRepository.deleteBySessionIdIn(sessionIds);
+        sessionRepository.deleteAll(targets);
+        Map<String, Long> result = new HashMap<>();
+        result.put("deletedSessions", (long) targets.size());
+        result.put("deletedQuestions", questionCount);
+        return result;
+    }
+
+    /**
+     * 导出用户全部面试会话与题目（v1.105.0，缺失功能清单 #9：会话导出）。
+     *
+     * <p>返回结构：[{sessionId, jobDescription, status, createdAt, resumeId,
+     * questions: [{question, category, difficulty, userAnswer, evaluationScore,
+     * referenceAnswer, keyPoints, createdAt}]}]，按会话创建时间倒序、题目按 ID 升序。
+     * 前端拿到后按所选 sessionId 过滤再下载（导出全部与导出所选共用一个端点，
+     * 避免逐会话 N 次请求）。
+     */
+    public List<Map<String, Object>> exportSessions(String userId) {
+        List<InterviewSessionEntity> sessions = sessionRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        if (sessions.isEmpty()) {
+            return List.of();
+        }
+        List<String> sessionIds = sessions.stream()
+                .map(InterviewSessionEntity::getSessionId)
+                .collect(Collectors.toList());
+        Map<String, List<InterviewQuestionEntity>> bySession = new HashMap<>();
+        for (InterviewQuestionEntity q : questionRepository.findBySessionIdIn(sessionIds)) {
+            bySession.computeIfAbsent(q.getSessionId(), k -> new java.util.ArrayList<>()).add(q);
+        }
+        List<Map<String, Object>> result = new java.util.ArrayList<>(sessions.size());
+        for (InterviewSessionEntity s : sessions) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("sessionId", s.getSessionId());
+            item.put("jobDescription", s.getJobDescription());
+            item.put("status", s.getStatus());
+            item.put("createdAt", s.getCreatedAt());
+            item.put("resumeId", s.getResumeId());
+            List<Map<String, Object>> questions = new java.util.ArrayList<>();
+            for (InterviewQuestionEntity q : bySession.getOrDefault(s.getSessionId(), List.of())) {
+                Map<String, Object> qItem = new LinkedHashMap<>();
+                qItem.put("question", q.getQuestion());
+                qItem.put("category", q.getCategory());
+                qItem.put("difficulty", q.getDifficulty());
+                qItem.put("userAnswer", q.getUserAnswer());
+                qItem.put("evaluationScore", q.getEvaluationScore());
+                qItem.put("referenceAnswer", q.getReferenceAnswer());
+                qItem.put("keyPoints", q.getKeyPoints());
+                qItem.put("createdAt", q.getCreatedAt());
+                questions.add(qItem);
+            }
+            item.put("questions", questions);
+            result.add(item);
+        }
+        return result;
     }
 
     // ─────────────────────────────── 题目管理 ───────────────────────────────

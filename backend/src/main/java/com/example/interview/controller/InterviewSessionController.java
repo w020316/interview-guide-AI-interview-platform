@@ -166,6 +166,41 @@ public class InterviewSessionController {
     }
 
     /**
+     * 批量删除面试会话（v1.105.0，缺失功能清单 #9：会话批量清理）
+     * POST /api/session/batch-delete
+     * Body: {"sessionIds":["a","b"]}
+     *
+     * <p>语义与单条删除一致：连带题目、不动收藏夹。归属校验 fail-fast——
+     * 任何一个会话不存在或非本人所有，整体拒绝（404/403），绝不半删。
+     */
+    @PostMapping("/batch-delete")
+    public Result<Map<String, Object>> batchDelete(@RequestBody Map<String, Object> req) {
+        Object raw = req.get("sessionIds");
+        if (!(raw instanceof Collection<?> col) || col.isEmpty()) {
+            return Result.error(400, "sessionIds 不能为空");
+        }
+        if (col.size() > 100) {
+            return Result.error(400, "单次最多删除 100 场会话");
+        }
+        List<String> sessionIds = col.stream().map(String::valueOf).collect(Collectors.toList());
+        Map<String, Long> counts = sessionService.batchDeleteSessions(sessionIds, currentUserId());
+        Map<String, Object> data = new java.util.LinkedHashMap<>(counts);
+        return Result.success(data);
+    }
+
+    /**
+     * 导出当前用户全部面试会话与题目（v1.105.0，缺失功能清单 #9：会话导出）
+     * GET /api/session/export
+     *
+     * <p>返回完整 JSON（会话 + 题目 + 回答 + 评分）；前端「导出全部 / 导出所选」
+     * 共用本端点，所选模式由前端按 sessionId 过滤，避免逐会话 N 次请求。
+     */
+    @GetMapping("/export")
+    public Result<List<Map<String, Object>>> exportSessions() {
+        return Result.success(sessionService.exportSessions(currentUserId()));
+    }
+
+    /**
      * 查询会话下的所有题目（仅限本人会话）
      * GET /api/session/{sessionId}/questions
      */

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,4 +61,12 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
 
     /** 指定用户某状态的会话，按创建时间升序（趋势聚合用） */
     List<InterviewSessionEntity> findByUserIdAndStatusOrderByCreatedAtAsc(String userId, String status);
+
+    /**
+     * 批量按业务 sessionId 取会话实体（v1.105.0 批量清理/导出用）。
+     *
+     * <p>归属校验在 Service 层做：取回后逐个比对 userId，任何一个不属于当前用户
+     * 即整体拒绝（fail-fast，绝不「删掉合法的、跳过非法的」造成半截状态）。
+     */
+    List<InterviewSessionEntity> findBySessionIdIn(Collection<String> sessionIds);
 }

@@ -42,75 +42,110 @@
     </div>
 
     <!-- 会话列表 -->
-    <div v-else class="session-list" v-auto-animate>
-      <div v-for="s in sessions" :key="s.sessionId" class="session-card fade-in-up">
-        <div class="session-head" role="button" tabindex="0"
-          @click="toggleSession(s.sessionId)"
-          @keydown.enter="toggleSession(s.sessionId)"
-          @keydown.space.prevent="toggleSession(s.sessionId)">
-          <div class="session-info">
-            <div class="session-title">{{ s.jobDescription || '未指定岗位' }}</div>
-            <div class="session-meta">
-              <span class="meta-item">
-                <span class="meta-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 8v4l3 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"
-                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </span>
-                {{ fmtDate(s.createdAt) }}
-              </span>
-              <span class="status-badge" :class="statusClass(s.status)">{{ statusText(s.status) }}</span>
-            </div>
-          </div>
-          <div class="session-actions">
-            <!-- N1 断点续面：仅「进行中」的会话给「继续作答」——
-                 此前这里只有「查看题目 / 复盘报告」，未完成的面试没有回到答题现场的入口 -->
-            <BaseButton v-if="isResumableSession(s.status)" variant="gradient" size="sm" @click.stop="resumeInterview(s)">
-              继续作答
-            </BaseButton>
-            <BaseButton variant="ghost" size="sm" :loading="loadingId === s.sessionId" @click.stop="loadQuestions(s.sessionId)">
-              {{ qMap[s.sessionId] ? '收起' : '查看题目' }}
-            </BaseButton>
-            <!-- 第三批 A：历史回看复用 ReportPanel（旧会话 eval_detail 为 null 时自动降级） -->
-            <BaseButton variant="ghost" size="sm" @click.stop="openReport(s)">复盘报告</BaseButton>
-            <!-- G2-b：删除这场面试（连带题目；收藏夹不受影响） -->
-            <button class="session-del" type="button" title="删除这场面试记录"
-                    aria-label="删除这场面试记录" @click.stop="askDelete(s)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="2"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-          </div>
+    <div v-else>
+      <!-- 批量管理工具条（v1.105.0，缺失功能清单 #9：会话批量清理与导出） -->
+      <div v-if="batchMode" class="batch-bar" role="toolbar" aria-label="批量管理工具条">
+        <label class="batch-check all">
+          <input type="checkbox" :checked="allSelected" @change="toggleSelectAll" />
+          <span>全选</span>
+        </label>
+        <span class="batch-count">已选 {{ selected.size }} / {{ sessions.length }} 场</span>
+        <div class="batch-actions">
+          <BaseButton variant="ghost" size="sm" :disabled="!selected.size || exporting" @click="exportSelected">
+            {{ exporting ? '导出中…' : '导出所选' }}
+          </BaseButton>
+          <BaseButton variant="ghost" size="sm" :disabled="!selected.size || batchDeleting" class="batch-del-btn"
+            @click="batchDeleteSelected">
+            {{ batchDeleting ? '删除中…' : '删除所选' }}
+          </BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="exitBatchMode">退出批量</BaseButton>
         </div>
+      </div>
+      <div v-else class="list-toolbar">
+        <span class="list-tip">共 {{ sessions.length }} 场面试记录</span>
+        <div class="list-toolbar-actions">
+          <BaseButton variant="ghost" size="sm" :disabled="exporting" @click="exportAll">
+            {{ exporting ? '导出中…' : '导出全部' }}
+          </BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="enterBatchMode">批量管理</BaseButton>
+        </div>
+      </div>
 
-        <div v-if="qMap[s.sessionId]" class="question-list">
-          <div v-if="!qMap[s.sessionId].length" class="empty-questions">
-            该会话暂无题目记录
-          </div>
-          <div v-for="(q, idx) in qMap[s.sessionId]" :key="q.id" class="question-item">
-            <div class="q-index">{{ idx + 1 }}</div>
-            <div class="q-content">
-              <div class="q-text">{{ q.question }}</div>
-              <div v-if="q.userAnswer" class="q-answer">
-                <span class="answer-label">我的回答：</span>
-                <span class="answer-text">{{ q.userAnswer }}</span>
+      <div class="session-list" v-auto-animate>
+        <div v-for="s in sessions" :key="s.sessionId" class="session-card fade-in-up" :class="{ selected: batchMode && selected.has(s.sessionId) }">
+          <label v-if="batchMode" class="batch-check" aria-label="选择这场面试记录">
+            <input type="checkbox" :checked="selected.has(s.sessionId)" @change="toggleSelect(s.sessionId)" />
+          </label>
+          <div class="session-body" style="flex: 1; min-width: 0;">
+            <div class="session-head" role="button" tabindex="0"
+              @click="batchMode ? toggleSelect(s.sessionId) : toggleSession(s.sessionId)"
+              @keydown.enter="batchMode ? toggleSelect(s.sessionId) : toggleSession(s.sessionId)"
+              @keydown.space.prevent="batchMode ? toggleSelect(s.sessionId) : toggleSession(s.sessionId)">
+              <div class="session-info">
+                <div class="session-title">{{ s.jobDescription || '未指定岗位' }}</div>
+                <div class="session-meta">
+                  <span class="meta-item">
+                    <span class="meta-icon" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 8v4l3 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"
+                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    {{ fmtDate(s.createdAt) }}
+                  </span>
+                  <span class="status-badge" :class="statusClass(s.status)">{{ statusText(s.status) }}</span>
+                </div>
               </div>
-              <div v-else class="q-answer q-answer-empty">
-                <span class="answer-label">未作答</span>
+              <div class="session-actions">
+                <!-- N1 断点续面：仅「进行中」的会话给「继续作答」——
+                     此前这里只有「查看题目 / 复盘报告」，未完成的面试没有回到答题现场的入口 -->
+                <BaseButton v-if="isResumableSession(s.status)" variant="gradient" size="sm" @click.stop="resumeInterview(s)">
+                  继续作答
+                </BaseButton>
+                <BaseButton variant="ghost" size="sm" :loading="loadingId === s.sessionId" @click.stop="loadQuestions(s.sessionId)">
+                  {{ qMap[s.sessionId] ? '收起' : '查看题目' }}
+                </BaseButton>
+                <!-- 第三批 A：历史回看复用 ReportPanel（旧会话 eval_detail 为 null 时自动降级） -->
+                <BaseButton variant="ghost" size="sm" @click.stop="openReport(s)">复盘报告</BaseButton>
+                <!-- G2-b：删除这场面试（连带题目；收藏夹不受影响） -->
+                <button class="session-del" type="button" title="删除这场面试记录"
+                        aria-label="删除这场面试记录" @click.stop="askDelete(s)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
               </div>
-              <div v-if="q.evaluationScore != null" class="q-score num-display">
-                评分 {{ q.evaluationScore }} 分
+            </div>
+
+            <div v-if="qMap[s.sessionId]" class="question-list">
+              <div v-if="!qMap[s.sessionId].length" class="empty-questions">
+                该会话暂无题目记录
               </div>
-              <button
-                type="button"
-                class="q-fav-btn"
-                :class="{ active: favoritedQIds.has(q.id) }"
-                @click="toggleFavoriteQ(q.id)"
-              >
-                {{ favoritedQIds.has(q.id) ? '★ 已收藏' : '☆ 收藏题目' }}
-              </button>
+              <div v-for="(q, idx) in qMap[s.sessionId]" :key="q.id" class="question-item">
+                <div class="q-index">{{ idx + 1 }}</div>
+                <div class="q-content">
+                  <div class="q-text">{{ q.question }}</div>
+                  <div v-if="q.userAnswer" class="q-answer">
+                    <span class="answer-label">我的回答：</span>
+                    <span class="answer-text">{{ q.userAnswer }}</span>
+                  </div>
+                  <div v-else class="q-answer q-answer-empty">
+                    <span class="answer-label">未作答</span>
+                  </div>
+                  <div v-if="q.evaluationScore != null" class="q-score num-display">
+                    评分 {{ q.evaluationScore }} 分
+                  </div>
+                  <button
+                    type="button"
+                    class="q-fav-btn"
+                    :class="{ active: favoritedQIds.has(q.id) }"
+                    @click="toggleFavoriteQ(q.id)"
+                  >
+                    {{ favoritedQIds.has(q.id) ? '★ 已收藏' : '☆ 收藏题目' }}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -139,6 +174,13 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
+import {
+  filterSessions,
+  sessionExportFileName,
+  sessionsToJson,
+  sessionsToMarkdown,
+  type SessionExportItem,
+} from '../utils/sessionExport'
 
 const favoritedQIds = ref<Set<number>>(new Set())
 
@@ -190,6 +232,106 @@ const qMap = ref<Record<string, Question[]>>({})
 const loadingId = ref('')
 const loadError = ref(false)
 const loading = ref(false)
+
+// ── 批量管理（v1.105.0，缺失功能清单 #9）──
+const batchMode = ref(false)
+const selected = ref<Set<string>>(new Set())
+const exporting = ref(false)
+const batchDeleting = ref(false)
+
+const allSelected = computed(() => sessions.value.length > 0 && selected.value.size === sessions.value.length)
+
+function toggleSelect(sessionId: string) {
+  const next = new Set(selected.value)
+  if (next.has(sessionId)) next.delete(sessionId)
+  else next.add(sessionId)
+  selected.value = next
+}
+
+function toggleSelectAll() {
+  selected.value = allSelected.value ? new Set() : new Set(sessions.value.map((s) => s.sessionId))
+}
+
+function enterBatchMode() {
+  batchMode.value = true
+  selected.value = new Set()
+}
+
+function exitBatchMode() {
+  batchMode.value = false
+  selected.value = new Set()
+}
+
+function downloadText(content: string, filename: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+/** 拉取全量导出数据并按所选过滤后下载；exportAll=true 时不过滤 */
+async function exportSessionsFile(exportAll: boolean) {
+  exporting.value = true
+  try {
+    const data = (await api.get('/api/session/export')) as unknown as SessionExportItem[]
+    const all = Array.isArray(data) ? data : []
+    const chosen = exportAll ? all : filterSessions(all, selected.value)
+    if (!chosen.length) {
+      ElMessage.warning(exportAll ? '暂无面试记录可导出' : '所选会话没有可导出的数据')
+      return
+    }
+    downloadText(sessionsToJson(chosen), sessionExportFileName('json'), 'application/json;charset=utf-8')
+    downloadText(sessionsToMarkdown(chosen), sessionExportFileName('md'), 'text/markdown;charset=utf-8')
+    ElMessage.success(`已导出 ${chosen.length} 场会话（JSON + Markdown）`)
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '导出失败，请稍后再试'))
+  } finally {
+    exporting.value = false
+  }
+}
+
+function exportAll() {
+  exportSessionsFile(true)
+}
+
+function exportSelected() {
+  exportSessionsFile(false)
+}
+
+/**
+ * 批量删除所选会话（#9）。文案与单条删除对齐：说明连带题目、收藏夹不受影响。
+ */
+async function batchDeleteSelected() {
+  const ids = Array.from(selected.value)
+  if (!ids.length) return
+  try {
+    await ElMessageBox.confirm(
+      `删除后不可恢复：已选 ${ids.length} 场面试的题目、回答与评分都会移除。收藏夹里已收藏的题目不受影响。`,
+      `删除 ${ids.length} 场面试记录？`,
+      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    return // 用户取消
+  }
+  batchDeleting.value = true
+  try {
+    const res = (await api.post('/api/session/batch-delete', { sessionIds: ids })) as unknown as {
+      deletedSessions?: number
+      deletedQuestions?: number
+    }
+    const s = res?.deletedSessions ?? ids.length
+    const q = res?.deletedQuestions ?? 0
+    ElMessage.success(q > 0 ? `已删除 ${s} 场会话，同时移除 ${q} 道题` : `已删除 ${s} 场会话`)
+    selected.value = new Set()
+    await loadHistory()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '批量删除失败，请稍后再试'))
+  } finally {
+    batchDeleting.value = false
+  }
+}
 
 // ── 复盘报告（第三批 A）──
 const reportOpen = ref(false)
@@ -395,6 +537,83 @@ function statusText(status: string) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* ── 批量管理（v1.105.0 #9）── */
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.list-tip {
+  font-size: 13px;
+  color: var(--c-text-tertiary);
+}
+
+.list-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  background: var(--brand-primary-light);
+  border: 1px solid var(--c-border-light);
+  border-radius: var(--radius-md);
+}
+
+.batch-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--c-text-secondary);
+}
+
+.batch-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--brand-primary);
+  cursor: pointer;
+}
+
+.batch-count {
+  font-size: 13px;
+  color: var(--c-text-tertiary);
+}
+
+.batch-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.batch-del-btn {
+  color: var(--c-danger);
+}
+
+.session-card.selected {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 1px var(--brand-primary);
+}
+
+/* 批量模式下卡片改为「勾选框 + 卡片体」横排 */
+.session-card {
+  display: flex;
+  align-items: stretch;
+}
+
+.session-card > .batch-check {
+  padding: 0 4px 0 16px;
 }
 
 .session-card {

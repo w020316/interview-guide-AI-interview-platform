@@ -21,6 +21,14 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
     List<InterviewQuestionEntity> findBySessionIdOrderByIdAsc(String sessionId);
 
     /**
+     * 查询多个会话的全部题目（v1.105.0 会话导出用，无分页）。
+     *
+     * <p>与分页版 {@link #findBySessionIdIn(Collection, Pageable)} 构成重载：导出场景
+     * 需要一次性取全量（题目总量与用户会话数同阶，免费档可承受）。
+     */
+    List<InterviewQuestionEntity> findBySessionIdIn(Collection<String> sessionIds);
+
+    /**
      * 分页查询多个会话的题目，按创建时间倒序（P1/S-02：聚合与计数下推数据库，
      * 避免全量加载后内存 limit 导致 total 失真）
      */
@@ -36,6 +44,9 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
 
     /** 统计指定会话的题目数量 */
     long countBySessionId(String sessionId);
+
+    /** 统计多个会话的题目总数（v1.105.0 批量删除回执用，先计数后删除） */
+    long countBySessionIdIn(Collection<String> sessionIds);
 
     /** 删除指定会话的所有题目（级联删除场景） */
     void deleteBySessionId(String sessionId);

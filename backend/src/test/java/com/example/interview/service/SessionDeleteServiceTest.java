@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
  * 因此断言不只看返回值，还要看「调了哪些仓储、没调哪些」。
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("InterviewSessionService.deleteSession 删除会话")
+@DisplayName("InterviewSessionService.deleteSession / batchDeleteSessions 删除会话")
 class SessionDeleteServiceTest {
 
     @Mock private InterviewSessionRepository sessionRepository;
@@ -93,6 +93,62 @@ class SessionDeleteServiceTest {
         assertThatThrownBy(() -> service.deleteSession("nope", "alice"))
                 .isInstanceOf(ResourceNotFoundException.class);
 
+        verifyNoInteractions(questionRepository);
+    }
+
+    // ── batchDeleteSessions（v1.105.0，缺失功能清单 #9：会话批量清理）──
+
+    @Test
+    @DisplayName("批量删除本人会话 → 先批量删题目再删会话，回执含两组计数")
+    void batchDelete_ownSessions_deletesQuestionsThenSessions() {
+        var s1 = session("s1", "alice");
+        var s2 = session("s2", "alice");
+        when(sessionRepository.findBySessionIdIn(java.util.List.of("s1", "s2")))
+                .thenReturn(java.util.List.of(s1, s2));
+        when(questionRepository.countBySessionIdIn(java.util.List.of("s1", "s2"))).thenReturn(5L);
+
+        var result = service.batchDeleteSessions(java.util.List.of("s1", "s2"), "alice");
+
+        assertThat(result.get("deletedSessions")).isEqualTo(2L);
+        assertThat(result.get("deletedQuestions")).isEqualTo(5L);
+        var order = org.mockito.Mockito.inOrder(questionRepository, sessionRepository);
+        order.verify(questionRepository).deleteBySessionIdIn(java.util.List.of("s1", "s2"));
+        order.verify(sessionRepository).deleteAll(java.util.List.of(s1, s2));
+    }
+
+    @Test
+    @DisplayName("混入他人会话 → 整体 403，一场都不删（fail-fast，不留半截状态）")
+    void batchDelete_mixedOwnership_throws403AndDeletesNothing() {
+        when(sessionRepository.findBySessionIdIn(java.util.List.of("mine", "theirs")))
+                .thenReturn(java.util.List.of(session("mine", "alice"), session("theirs", "mallory")));
+
+        assertThatThrownBy(() -> service.batchDeleteSessions(java.util.List.of("mine", "theirs"), "alice"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(questionRepository, never()).deleteBySessionIdIn(any());
+        verify(sessionRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("部分会话不存在 → 404，整体取消")
+    void batchDelete_missingSession_throws404() {
+        when(sessionRepository.findBySessionIdIn(java.util.List.of("ghost")))
+                .thenReturn(java.util.List.of());
+
+        assertThatThrownBy(() -> service.batchDeleteSessions(java.util.List.of("ghost"), "alice"))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(questionRepository, never()).deleteBySessionIdIn(any());
+        verify(sessionRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("空 sessionIds → 400 语义（IllegalArgumentException），不触达仓储")
+    void batchDelete_empty_throwsAndTouchesNothing() {
+        assertThatThrownBy(() -> service.batchDeleteSessions(java.util.List.of(), "alice"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verifyNoInteractions(sessionRepository);
         verifyNoInteractions(questionRepository);
     }
 }

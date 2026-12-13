@@ -109,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.104.0'
+export const CURRENT_VERSION = '1.105.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.105.0',
+    date: '2026-12-13',
+    time: '20:30',
+    title: '版本 1.105.0 · 历史记录批量管理',
+    items: [
+      { text: '历史面试页新增「批量管理」：勾选多场面试后一键删除（连带题目与评分，收藏夹不受影响），告别一条条删', level: 'user' },
+      { text: '新增面试记录导出：支持「导出全部」或「导出所选」，同时下载 JSON（完整备份）与 Markdown（贴进笔记软件回顾）', level: 'user' },
+    ],
+  },
   {
     version: '1.104.0',
     date: '2026-12-13',
