@@ -216,7 +216,7 @@
           </button>
         </div>
         <label class="ai-field"><span>反馈内容（10-2000 字）</span>
-          <BaseTextarea v-model="fbForm.content" block rows="4" maxlength="2000"
+          <BaseTextarea v-model="fbForm.content" block :rows="4" :maxlength="2000"
             placeholder="遇到的问题 / 期望的功能 / 任何建议" />
         </label>
         <label class="ai-field"><span>联系方式（可选，方便回访）</span>

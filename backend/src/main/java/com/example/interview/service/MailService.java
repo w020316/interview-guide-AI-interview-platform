@@ -12,23 +12,22 @@ import java.util.Map;
 /**
  * 邮件发送服务（v1.104.0，缺失功能清单 #2：忘记密码邮箱验证链路）。
  *
- * <h2>实现</h2>
- * Resend HTTP API（{@code POST https://api.resend.com/emails}）+ JDK HttpClient，
- * 不引 SDK 依赖 —— 发信是低频旁路调用，一发一收足够。
+ * <h2>双渠道</h2>
+ * <ol>
+ *   <li><b>QQ 邮箱 SMTP</b>（首选）：{@code QQ_SMTP_AUTH_CODE}（16 位授权码）配置时启用，
+ *       {@code smtp.qq.com:465 SSL}，发件人 {@code QQ_SMTP_USER}（默认 1181264839@qq.com），
+ *       可发任意收件人，完全免费 —— 解决 Resend 免费档「未验证域名只发本人邮箱」的限制；</li>
+ *   <li><b>Resend HTTP API</b>（兜底）：JDK HttpClient 直连 {@code POST /emails}，不引 SDK。
+ *       免费档未验证自有域名时只允许发往注册账号本人的邮箱。</li>
+ * </ol>
  *
- * <h2>配置与降级</h2>
- * <ul>
- *   <li>{@code app.mail.resend-api-key}（环境变量 {@code RESEND_API_KEY}）未配置时
- *       {@link #enabled()} 返回 false，调用方降级为既有「用户名+注册邮箱+新密码」三要素链路；</li>
- *   <li>{@code app.mail.from} 默认 {@code onboarding@resend.dev} —— Resend 免费档
- *       **未验证自有域名时只允许发往注册账号本人的邮箱**，验证自有域名前，
- *       其他收件地址会被 API 拒绝（{@link MailSendException} 的 message 会带上游原因，
- *       调用方据此降级提示）。</li>
- * </ul>
+ * <h2>降级</h2>
+ * 两个渠道都未配置时 {@link #enabled()} 返回 false，调用方降级为既有
+ * 「用户名+注册邮箱+新密码」三要素链路。
  *
  * <h2>边界</h2>
  * 发送失败抛 {@link MailSendException}；日志只记收件人掩码与上游原因摘要，
- * API Key 与验证码明文绝不落日志。
+ * 授权码 / API Key 与验证码明文绝不落日志。
  */
 @Service
 public class MailService {
@@ -47,21 +46,63 @@ public class MailService {
     private final String from;
     private final String fromName;
     private final boolean enabled;
+    /** true = QQ SMTP 渠道；false = Resend 渠道 */
+    private final boolean smtpChannel;
+    private final org.springframework.mail.javamail.JavaMailSenderImpl smtpSender;
 
     public MailService(
             @Value("${app.mail.resend-api-key:${RESEND_API_KEY:}}") String apiKey,
             @Value("${app.mail.from:${APP_MAIL_FROM:onboarding@resend.dev}}") String from,
-            @Value("${app.mail.from-name:${APP_MAIL_FROM_NAME:OfferGo}}") String fromName) {
-        this.enabled = apiKey != null && !apiKey.isBlank();
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.from = from;
-        this.fromName = fromName;
+            @Value("${app.mail.from-name:${APP_MAIL_FROM_NAME:OfferGo}}") String fromName,
+            @Value("${app.mail.qq-auth-code:${QQ_SMTP_AUTH_CODE:}}") String qqAuthCode,
+            @Value("${app.mail.qq-user:${QQ_SMTP_USER:1181264839@qq.com}}") String qqUser,
+            @Value("${app.mail.smtp-host:${QQ_SMTP_HOST:smtp.qq.com}}") String smtpHost,
+            @Value("${app.mail.smtp-port:${QQ_SMTP_PORT:465}}") int smtpPort) {
         this.httpClient = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofSeconds(10))
                 .build();
-        if (!enabled) {
-            log.info("RESEND_API_KEY 未配置：邮件功能关闭，忘记密码降级为三要素核验链路");
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.fromName = fromName;
+        String trimmedCode = qqAuthCode == null ? "" : qqAuthCode.trim();
+        if (!trimmedCode.isEmpty()) {
+            this.smtpChannel = true;
+            this.enabled = true;
+            this.from = qqUser;
+            this.smtpSender = buildSmtpSender(smtpHost, smtpPort, qqUser, trimmedCode);
+            log.info("邮件渠道：QQ SMTP（{}:{}，from={}）—— 已解除 Resend 免费档收件人限制",
+                    smtpHost, smtpPort, maskEmail(qqUser));
+        } else if (!this.apiKey.isEmpty()) {
+            this.smtpChannel = false;
+            this.enabled = true;
+            this.from = from;
+            this.smtpSender = null;
+            log.info("邮件渠道：Resend（未配置 QQ_SMTP_AUTH_CODE，免费档只能发往注册账号本人邮箱）");
+        } else {
+            this.smtpChannel = false;
+            this.enabled = false;
+            this.from = from;
+            this.smtpSender = null;
+            log.info("RESEND_API_KEY / QQ_SMTP_AUTH_CODE 均未配置：邮件功能关闭，忘记密码降级为三要素核验链路");
         }
+    }
+
+    private static org.springframework.mail.javamail.JavaMailSenderImpl buildSmtpSender(
+            String host, int port, String user, String authCode) {
+        org.springframework.mail.javamail.JavaMailSenderImpl sender =
+                new org.springframework.mail.javamail.JavaMailSenderImpl();
+        sender.setHost(host);
+        sender.setPort(port);
+        sender.setUsername(user);
+        sender.setPassword(authCode);
+        sender.setDefaultEncoding("UTF-8");
+        java.util.Properties props = sender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.ssl.enable", "true");
+        props.put("mail.smtp.connectiontimeout", "10000");
+        props.put("mail.smtp.timeout", "15000");
+        props.put("mail.smtp.writetimeout", "15000");
+        return sender;
     }
 
     public boolean enabled() {
@@ -82,6 +123,36 @@ public class MailService {
         if (!enabled) {
             throw new MailSendException("邮件服务未配置");
         }
+        if (smtpChannel) {
+            sendViaSmtp(to, code);
+        } else {
+            sendViaResend(to, code);
+        }
+    }
+
+    /** QQ 邮箱 SMTP 渠道：MimeMessage + 内联样式 HTML */
+    private void sendViaSmtp(String to, String code) {
+        try {
+            jakarta.mail.internet.MimeMessage message = smtpSender.createMimeMessage();
+            org.springframework.mail.javamail.MimeMessageHelper helper =
+                    new org.springframework.mail.javamail.MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject("OfferGo 密码重置验证码：" + code);
+            helper.setText(htmlOf(code), true);
+            smtpSender.send(message);
+            log.info("验证码邮件已发送（QQ SMTP）：to={}", maskEmail(to));
+        } catch (jakarta.mail.MessagingException e) {
+            log.warn("验证码邮件发送失败（QQ SMTP 构建消息）：to={}", maskEmail(to));
+            throw new MailSendException("邮件构建失败：" + e.getMessage());
+        } catch (org.springframework.mail.MailException e) {
+            log.warn("验证码邮件发送失败（QQ SMTP）：to={}", maskEmail(to));
+            throw new MailSendException("SMTP 发送失败，请稍后重试");
+        }
+    }
+
+    /** Resend HTTP API 渠道（兜底） */
+    private void sendViaResend(String to, String code) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("from", fromName + " <" + from + ">");
         payload.put("to", List.of(to));
@@ -108,7 +179,7 @@ public class MailService {
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 throw new MailSendException("HTTP " + resp.statusCode() + "：" + briefBody(resp.body()));
             }
-            log.info("验证码邮件已发送：to={}", maskEmail(to));
+            log.info("验证码邮件已发送（Resend）：to={}", maskEmail(to));
         } catch (MailSendException e) {
             throw e;
         } catch (java.io.IOException | InterruptedException e) {

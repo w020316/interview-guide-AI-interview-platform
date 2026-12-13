@@ -83,6 +83,13 @@ class AuthChangePasswordTest {
     @MockitoBean
     private com.example.interview.security.TokenVersionCache tokenVersionCache;
 
+    /** v1.104.0：邮箱验证码链路新增依赖（@WebMvcTest 切片必须全部补桩） */
+    @MockitoBean
+    private com.example.interview.service.MailService mailService;
+
+    @MockitoBean
+    private com.example.interview.service.PasswordResetCodeService resetCodeService;
+
     /**
      * 限流拦截器必须在切片里打成桩并显式放行。
      *

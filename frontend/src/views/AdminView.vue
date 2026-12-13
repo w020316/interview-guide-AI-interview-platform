@@ -416,7 +416,7 @@
           <div v-if="row.reply" class="fb-admin-reply">已回复：{{ row.reply }}</div>
           <div class="fb-admin-actions">
             <BaseTextarea v-if="row.status !== 'RESOLVED'" v-model="replyDrafts[row.id]"
-              block rows="2" maxlength="1000" placeholder="回复内容（可选）" />
+              block :rows="2" :maxlength="1000" placeholder="回复内容（可选）" />
             <div class="fb-admin-btns">
               <button v-if="row.status !== 'RESOLVED'" class="ghost-btn"
                 :disabled="processingId === row.id" @click="processFeedback(row, 'PROCESSING')">
