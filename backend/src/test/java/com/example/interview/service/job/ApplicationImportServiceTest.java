@@ -239,6 +239,52 @@ class ApplicationImportServiceTest {
     }
 
     @Test
+    @DisplayName("v1.106.1 B4：中文「阶段/状态」必须被识别，不能静默重置为待投递")
+    void parseStatus_chineseLabels_areRecognized() {
+        assertThat(ApplicationImportService.parseStatus("已投递")).isEqualTo("APPLIED");
+        assertThat(ApplicationImportService.parseStatus("面试中")).isEqualTo("INTERVIEW");
+        assertThat(ApplicationImportService.parseStatus("已拿 Offer")).isEqualTo("OFFER");
+        assertThat(ApplicationImportService.parseStatus("已拿offer")).isEqualTo("OFFER");
+        assertThat(ApplicationImportService.parseStatus("已笔试")).isEqualTo("WRITTEN_TEST");
+        assertThat(ApplicationImportService.parseStatus("已淘汰")).isEqualTo("REJECTED");
+        assertThat(ApplicationImportService.parseStatus("已放弃")).isEqualTo("WITHDRAWN");
+        assertThat(ApplicationImportService.parseStatus("有回复")).isEqualTo("REPLIED");
+        assertThat(ApplicationImportService.parseStatus("待投递")).isEqualTo("PLANNED");
+        // 未识别值仍回落 PLANNED，但必须能被 isStatusRecognized 判出来（用于给出可见警告）
+        assertThat(ApplicationImportService.parseStatus("去面试了")).isEqualTo("PLANNED");
+        assertThat(ApplicationImportService.isStatusRecognized("去面试了")).isFalse();
+        assertThat(ApplicationImportService.isStatusRecognized("面试中")).isTrue();
+        assertThat(ApplicationImportService.isStatusRecognized(null)).isTrue();
+    }
+
+    @Test
+    @DisplayName("v1.106.1 B4：未识别状态在 dryRun 汇总里计入 warnings，且行级给出可读原因")
+    @SuppressWarnings("unchecked")
+    void dryRun_unrecognizedStatus_producesVisibleWarning() {
+        when(repository.findByUserIdOrderByUpdatedAtDesc("u1")).thenReturn(List.of());
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Map<String, Object> ok = row("字节跳动", "Java 后端");
+        ok.put("status", "面试中");
+        rows.add(ok);
+        Map<String, Object> weird = row("腾讯", "前端");
+        weird.put("status", "去面试了");
+        rows.add(weird);
+
+        Map<String, Object> result = service.run("u1", "csv", rows, true);
+
+        assertThat(summary(result).get("errors")).isEqualTo(0);
+        assertThat(summary(result).get("warnings")).isEqualTo(1);
+        List<Map<String, Object>> planRows = (List<Map<String, Object>>) result.get("rows");
+        assertThat(planRows).hasSize(2);
+        assertThat(planRows.get(0)).doesNotContainKey("warning");
+        assertThat((String) planRows.get(1).get("warning")).contains("去面试了").contains("待投递");
+        // 已识别的中文状态按真实状态落库（预览 normalized 里就能看到）
+        Map<String, Object> normalized = (Map<String, Object>) planRows.get(0).get("normalized");
+        assertThat(normalized.get("status")).isEqualTo("INTERVIEW");
+    }
+
+    @Test
     @DisplayName("去重键归一化：去空格 + 大小写不敏感")
     void dedupeKey_normalization() {
         assertThat(ApplicationImportService.dedupeKey(" Byte ", "Java"))

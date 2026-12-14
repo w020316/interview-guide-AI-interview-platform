@@ -395,10 +395,14 @@ public class InterviewSessionService {
     public Map<String, Object> questionSummary(String userId) {
         final int wrongThreshold = 60;
 
-        Object[] top = questionRepository.summaryTopByUserId(userId, wrongThreshold);
-        long total = top[0] instanceof Number n ? n.longValue() : 0L;
-        long answered = top[1] instanceof Number n ? n.longValue() : 0L;
-        long wrong = top[2] instanceof Number n ? n.longValue() : 0L;
+        // v1.106.1（线上 P1）：聚合查询返回的是「行列表」，必须先取第一行再按下标读列。
+        // 此前仓储方法声明为 Object[] 被 Spring Data 当成集合查询（长度 1、元素是行数组），
+        // top[1] 直接越界 → 接口稳定 500。
+        List<Object[]> topRows = questionRepository.summaryTopByUserId(userId, wrongThreshold);
+        Object[] top = (topRows == null || topRows.isEmpty()) ? null : topRows.get(0);
+        long total = top != null && top.length > 0 && top[0] instanceof Number n ? n.longValue() : 0L;
+        long answered = top != null && top.length > 1 && top[1] instanceof Number n ? n.longValue() : 0L;
+        long wrong = top != null && top.length > 2 && top[2] instanceof Number n ? n.longValue() : 0L;
 
         Double avg = questionRepository.avgEvaluationScoreByUserId(userId);
         Double avgScore = avg == null ? null : Math.round(avg * 10) / 10.0;

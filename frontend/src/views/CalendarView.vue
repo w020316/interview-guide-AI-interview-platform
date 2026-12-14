@@ -22,9 +22,18 @@
         </div>
       </div>
       <div class="toolbar-actions">
-        <BaseButton variant="ghost" :disabled="exporting || !events.length" @click="exportIcs">
-          {{ exporting ? '导出中…' : '导出 .ics' }}
-        </BaseButton>
+        <div class="export-wrap">
+          <BaseButton
+            variant="ghost"
+            :disabled="exporting || !events.length"
+            :title="events.length ? '导出为 .ics，可导入 Google / Apple / Outlook 日历' : '暂无可导出的日程：先新增一条面试日程'"
+            @click="exportIcs"
+          >
+            {{ exporting ? '导出中…' : '导出 .ics' }}
+          </BaseButton>
+          <!-- v1.106.1：按钮禁用必须给出原因，否则用户只会看到「点不动」 -->
+          <span v-if="!events.length" class="export-hint">暂无日程可导出：先「新增日程」记录一场面试，即可导出并导入系统日历</span>
+        </div>
         <BaseButton variant="gradient" size="md" @click="openCreate">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -446,6 +455,8 @@ onMounted(load)
 /* 工具行 */
 .cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 .toolbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.export-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.export-hint { font-size: 12px; color: var(--c-text-tertiary); line-height: 1.5; max-width: 260px; }
 .stats-row { display: flex; gap: 28px; }
 .mini-stat { display: flex; flex-direction: column; }
 .mini-num { font-size: 24px; font-weight: 700; color: var(--c-text); line-height: 1.1; }

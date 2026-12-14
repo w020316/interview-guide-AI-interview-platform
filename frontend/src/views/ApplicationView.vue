@@ -217,6 +217,11 @@
             <span v-if="a.location">{{ a.location }}</span>
             <span v-if="a.salary">{{ a.salary }}</span>
             <span v-if="a.deadline">截止 {{ a.deadline }}</span>
+            <!-- v1.106.1：过期岗位此前完全没有标记，用户会对着一个 2 个月前的截止日期继续「前往投递」 -->
+            <BaseTag v-if="isExpired(a)" variant="danger" size="sm">已截止</BaseTag>
+          </div>
+          <div v-if="isExpired(a) && a.status === 'PLANNED'" class="app-note is-expired">
+            该岗位投递入口可能已关闭（截止 {{ a.deadline }}），建议先到来源页确认；必要时可把状态改为「已放弃」。
           </div>
           <!-- 地点是上游给的自由文本；多城市串（如「杭州/北京/深圳」）与远程岗会被组件自动隐藏 -->
           <MapOpenLink v-if="a.location" :keyword="a.location" />
@@ -546,6 +551,8 @@
               <span class="pc pc-merge">合并 {{ importDry.summary.merged }}</span>
               <span class="pc pc-skip">跳过 {{ importDry.summary.skipped }}</span>
               <span class="pc pc-warn">警告 {{ importDry.summary.errors }}</span>
+              <!-- v1.106.1：非致命提示必须单独计数，否则「警告 0」会掩盖状态被回落的事实 -->
+              <span v-if="importDry.summary.warnings" class="pc pc-hint">提示 {{ importDry.summary.warnings }}</span>
             </div>
             <div v-if="!importDry.canApply" class="notice-unrecognized">
               存在致命错误行（缺少公司名称 / 岗位名称），已阻止导入，数据零变化。请修正单元格后重新选择文件。
@@ -555,6 +562,7 @@
                 <BaseTag :variant="actionVariant(r.action)" size="sm">{{ actionLabel(r.action) }}</BaseTag>
                 <span class="plan-name">{{ r.normalized.companyName || '（缺公司）' }} · {{ r.normalized.title || '（缺岗位）' }}</span>
                 <span class="plan-reason">{{ r.reason }}</span>
+                <span v-if="r.warning" class="plan-warning">{{ r.warning }}</span>
               </div>
             </div>
           </div>
@@ -710,9 +718,11 @@ onMounted(load)
 /** C1：连续操作（确认投递/改状态）会并发触发 load，旧响应不得覆盖新台账 */
 const loadGuard = createLatestGuard()
 
-async function load() {
+async function load(silent = false) {
   const ticket = loadGuard.begin()
-  loading.value = true
+  // v1.106.1：删除等「已生效的写操作」后的刷新走静默模式——不再整页切骨架屏，
+  // 否则用户看到的是「卡片停一会儿 → 全页闪一下 → 列表重排」，很像「删了没反应」。
+  if (!silent) loading.value = true
   loadError.value = false
   try {
     // 台账与看板互不依赖，必须并发拉取。
@@ -737,8 +747,11 @@ async function load() {
   } catch (e: unknown) {
     if (!loadGuard.isLatest(ticket)) return
     ElMessage.error(getErrMessage(e, '加载投递台账失败'))
-    loadError.value = true
+    // 静默刷新失败时不把已有列表打成错误态：写操作已经成功，回滚展示反而误导
+    if (!silent) loadError.value = true
   } finally {
+    // 无论静默与否都要收掉 loading：若静默刷新抢占了前一次非静默加载的票据，
+    // 前者的 finally 会因「不是最新」而跳过清理，页面就会永远停在骨架屏上。
     if (loadGuard.isLatest(ticket)) loading.value = false
   }
   // 时序数据单独加载：它是**附加视图**，取不到就不显示该区块，
@@ -820,12 +833,21 @@ async function remove(a: Application) {
     return // 用户取消
   }
   busyId.value = a.id
+  // v1.106.1：确认后立即从列表与「待跟进」里移除（乐观更新），再静默刷新核对。
+  // 此前要等 DELETE 往返 + 全量刷新两次 RTT 才消失，中间那几秒卡片还在、
+  // 按钮全灰，用户会判定「删了没反应」甚至再点一次。
+  const itemsBackup = items.value
+  const followUpsBackup = followUps.value
+  items.value = items.value.filter((x) => x.id !== a.id)
+  followUps.value = followUps.value.filter((x) => x.id !== a.id)
   try {
     await api.delete(`/api/application/${a.id}`)
-    items.value = items.value.filter((x) => x.id !== a.id)
     ElMessage.success('已移除')
-    await load()
+    await load(true)
   } catch (e: unknown) {
+    // 删除失败必须回滚乐观更新，否则界面显示「已删除」而服务端仍在，用户会丢数据
+    items.value = itemsBackup
+    followUps.value = followUpsBackup
     ElMessage.error(getErrMessage(e, '移除失败'))
   } finally {
     busyId.value = null
@@ -985,6 +1007,26 @@ function statusVariant(key?: string) {
     case 'WITHDRAWN': return 'info'
     default: return 'info'
   }
+}
+
+/** 今天（本地时区）的 ISO 日期串，用于与 deadline（yyyy-MM-dd）做同日比较 */
+function todayIso(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * 岗位是否已过截止日期（v1.106.1）。
+ *
+ * <p>此前看板完全不看 deadline：腾讯 2027 届秋招截止 2026-09-30，过期两个月后
+ * 仍以「待投递」呈现并且「前往投递」按钮照常可用。这里只做**标注**、不替用户改状态，
+ * 也不隐藏记录——台账是用户的账本，过滤交给用户自己判断。
+ */
+function isExpired(a: Pick<Application, 'deadline'>): boolean {
+  const d = (a.deadline || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false
+  return d < todayIso()
 }
 
 // ───────────────────────── 投递通知识别（E） ─────────────────────────
@@ -1218,13 +1260,16 @@ interface ImportPlanRow {
   index: number
   action: 'ADD' | 'MERGE' | 'SKIP' | 'ERROR'
   reason: string
+  /** 非致命提示（如状态值无法识别已按「待投递」导入） */
+  warning?: string
   normalized: ImportRow
 }
 interface ImportResult {
   source: string
   dryRun: boolean
   canApply: boolean
-  summary: { added: number; merged: number; skipped: number; errors: number }
+  /** warnings：非致命提示条数（v1.106.1），与 errors（致命、阻止导入）分开 */
+  summary: { added: number; merged: number; skipped: number; errors: number; warnings?: number }
   rows: ImportPlanRow[]
   fatalErrors: Array<{ index: number; message: string }>
   applied?: boolean
@@ -1506,6 +1551,7 @@ function actionVariant(action: string) {
 .app-title { font-family: var(--font-title); font-size: 16px; font-weight: 600; color: var(--c-text); }
 .app-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--c-text-tertiary); }
 .app-note { margin-top: 8px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.6; }
+.app-note.is-expired { color: var(--c-warning); }
 .app-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-border-light); }
 
 .mini-btn { padding: 6px 12px; font-size: 13px; border: 1px solid var(--c-border-strong); background: var(--c-surface); color: var(--c-text-secondary); border-radius: var(--radius-md); cursor: pointer; text-decoration: none; transition: color var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast); }
@@ -1653,9 +1699,12 @@ function actionVariant(action: string) {
 .pc-merge { color: var(--c-info); }
 .pc-skip { color: var(--c-text-tertiary); }
 .pc-warn { color: var(--c-danger); }
+.pc-hint { color: var(--c-warning); }
 .plan-table { border: 1px solid var(--c-border-light); border-radius: var(--radius-md); max-height: 280px; overflow-y: auto; }
-.plan-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--c-border-light); font-size: 13px; }
+.plan-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--c-border-light); font-size: 13px; }
 .plan-row:last-child { border-bottom: none; }
 .plan-name { color: var(--c-text); font-weight: 500; }
 .plan-reason { color: var(--c-text-tertiary); font-size: 12px; margin-left: auto; text-align: right; }
+/* 非致命提示单独占一行，避免被右侧的 reason 挤成半截文本 */
+.plan-warning { flex-basis: 100%; font-size: 12px; color: var(--c-warning); line-height: 1.6; }
 </style>

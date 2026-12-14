@@ -26,7 +26,7 @@
 
     <!-- ══════════ 数据总览 ══════════ -->
     <section v-show="activeTab === 'overview'" class="panel">
-      <div class="cards" v-if="!overviewError">
+      <div class="cards" v-if="!overviewError && !firstLoading">
         <div v-for="c in overviewCards" :key="c.label" class="stat-card" :class="c.tone">
           <div class="stat-value">{{ c.value }}</div>
           <div class="stat-label">{{ c.label }}</div>
@@ -34,11 +34,20 @@
       </div>
 
       <div class="overview-meta">
-        <span>最近数据更新：<b>{{ fmtDate(overview?.lastRefreshedAt ?? null) }}</b></span>
+        <span>最近数据更新：<b>{{ firstLoading ? '加载中…' : fmtDate(overview?.lastRefreshedAt ?? null) }}</b></span>
         <span v-if="overview?.refreshing" class="badge-warn">刷新中…</span>
         <span v-if="refreshResult" class="badge-ok">
           本次：新增 {{ refreshResult.inserted }} · 更新 {{ refreshResult.updated }} · 下架 {{ refreshResult.expired }}
         </span>
+      </div>
+
+      <!-- v1.106.1：首屏加载态。此前 onMounted 的请求还没回来时，
+           「最近数据更新：—」+「暂无岗位数据」已经渲染出来（岗位库实际有 7000+ 条），
+           空态与真实状态矛盾，用户只能手动切 tab 或点刷新才发现数据是有的。 -->
+      <div v-if="firstLoading" class="overview-loading" role="status" aria-live="polite">
+        <span class="sk-line"></span>
+        <span class="sk-line short"></span>
+        <p>正在加载数据总览…</p>
       </div>
 
       <!-- 总览加载失败：区分「服务不可用」与「暂无数据」（此前失败会退化为后者，误导运维） -->
@@ -72,7 +81,7 @@
         <button class="alert-action" @click="switchTab('sources')">查看数据源</button>
       </div>
 
-      <div class="chart-grid" v-if="!overviewError">
+      <div class="chart-grid" v-if="!overviewError && !firstLoading">
         <!-- 数据源分布 -->
         <div class="chart-card">
           <h3>数据源分布 <span class="chart-hint">按有效岗位数排序</span></h3>
@@ -567,6 +576,9 @@ const OVERSEAS_MARKERS = [
 const activeTab = ref<TabKey>('overview')
 const overview = ref<Overview | null>(null)
 const overviewError = ref(false)
+/** 首屏/无数据时的一次性加载态（v1.106.1）：避免「最近数据更新：—」+「暂无岗位数据」先闪出来 */
+const overviewLoading = ref(false)
+const firstLoading = computed(() => overviewLoading.value && !overview.value)
 const refreshing = ref(false)
 const refreshResult = ref<RefreshResult | null>(null)
 
@@ -908,6 +920,7 @@ function switchTab(k: TabKey) {
 }
 
 async function fetchOverview() {
+  overviewLoading.value = true
   try {
     overview.value = (await api.get('/api/admin/overview')) as unknown as Overview
     overviewError.value = false
@@ -915,6 +928,8 @@ async function fetchOverview() {
     // 记录失败态：否则图表会退化为「暂无岗位数据」空态，把「服务不可用」呈现为「没有数据」
     overviewError.value = true
     ElMessage.error(getErrMessage(e, '获取总览失败'))
+  } finally {
+    overviewLoading.value = false
   }
 }
 
@@ -1252,6 +1267,35 @@ onMounted(() => {
   border-radius: var(--radius-lg);
   color: var(--c-warning);
   text-align: center;
+}
+
+/* 首屏加载占位（v1.106.1）：与总览里的卡片/图表同构，避免空态先闪一下 */
+.overview-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  margin-top: 16px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+}
+
+.overview-loading .sk-line {
+  height: 14px;
+  width: 62%;
+  border-radius: var(--radius-sm);
+  background: var(--c-bg-alt);
+}
+
+.overview-loading .sk-line.short {
+  width: 34%;
+}
+
+.overview-loading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--c-text-tertiary);
 }
 
 .overview-error p {

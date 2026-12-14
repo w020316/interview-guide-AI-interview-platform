@@ -445,8 +445,25 @@ function dimChecklist(name: string): ResumeChecklistItem[] {
 
 function getPreview(r: Resume): string {
   if (!r.content) return '简历记录'
-  const text = r.content.replace(/^\[上传文件\]\s*/, '')
+  const text = maskPii(r.content.replace(/^\[上传文件\]\s*/, ''))
   return text.length > 40 ? text.slice(0, 40) + '…' : text
+}
+
+/**
+ * 卡片预览的 PII 遮挡（v1.106.1）。
+ *
+ * <p>简历原文里通常带手机号与邮箱，卡片预览会把它们直接铺在列表上——
+ * 投屏、共享屏幕或截图分享时会泄露。这里只在**预览**里遮挡，
+ * 点进详情仍展示原文（用户自己要看的完整内容不能丢）。
+ */
+function maskPii(text: string): string {
+  return text
+    .replace(/\b1[3-9]\d{9}\b/g, (m) => `${m.slice(0, 3)}****${m.slice(-4)}`)
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (m) => {
+      const [user, domain] = m.split('@')
+      const head = user.slice(0, Math.min(2, user.length))
+      return `${head}***@${domain}`
+    })
 }
 
 function fmtDate(dt: string): string {

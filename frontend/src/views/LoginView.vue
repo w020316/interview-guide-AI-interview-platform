@@ -202,7 +202,7 @@
               <input v-model="regForm.username" type="text" placeholder="请输入用户名" autocomplete="username"
                 @keyup.enter="handleRegister" />
             </div>
-            <span v-if="regForm.username && !isUsernameValid" class="field-error">用户名只能包含中文、字母、数字和下划线</span>
+            <span v-if="regForm.username && !isUsernameValid" class="field-error">{{ regUsernameError }}</span>
           </div>
           <div class="field">
             <label>密码 <span class="hint">6-64 位，建议字母 + 数字组合</span></label>
@@ -476,6 +476,19 @@ const retryLabel = computed(() =>
 
 // 表单校验
 const isUsernameValid = computed(() => /^[A-Za-z0-9_\u4e00-\u9fa5]{2,32}$/.test(regForm.value.username))
+/**
+ * 用户名行内错误必须指向**具体**违反的规则（v1.106.1）。
+ * 此前不论长度不足 2 位还是超 32 位，都提示「只能包含中文、字母、数字和下划线」，
+ * 用户按提示改字符集却仍然提交不了。
+ */
+const regUsernameError = computed(() => {
+  const u = regForm.value.username
+  if (!u) return ''
+  if (/[^A-Za-z0-9_\u4e00-\u9fa5]/.test(u)) return '用户名只能包含中文、字母、数字和下划线'
+  if (u.length < 2) return '用户名至少 2 个字符'
+  if (u.length > 32) return '用户名不能超过 32 个字符'
+  return ''
+})
 const isEmailValid = computed(() => !regForm.value.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.value.email))
 /**
  * 密码即时校验：长度先拦，再走后端同款强度规则。

@@ -104,6 +104,13 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
      * 恒返回一行 [total, answered, wrong]；answered 判定与原内存过滤一致
      * （userAnswer 非空且非全空白）。sum 无行时 JPQL 返回 null 而非 0，故用 coalesce 兜底。
      *
+     * <p><b>返回 {@code List<Object[]>} 而非 {@code Object[]}（v1.106.1 线上 P1 修复）</b>：
+     * Spring Data JPA 把数组返回类型当作「集合查询」，会执行 getResultList 再把
+     * {@code List<Object[]>} 转成 {@code Object[]}——得到的是「长度 1、唯一元素是行数组」，
+     * 于是调用方 {@code top[1]}/{@code top[2]} 直接抛 ArrayIndexOutOfBoundsException，
+     * {@code /api/knowledge/question-summary} 稳定 500。改为 List 后语义明确：
+     * 列表长度 = 行数，元素 = 该行的列数组。
+     *
      * <p>注：TRIM 只去除 ASCII 空格，与 {@link String#isBlank()} 在「回答仅含
      * 制表符/全角空格」的极端输入下判定可能不同；此类回答几乎不存在，接受该差异。
      */
@@ -112,7 +119,7 @@ public interface InterviewQuestionRepository extends JpaRepository<InterviewQues
             "coalesce(sum(case when q.evaluationScore is not null and q.evaluationScore < :threshold then 1 else 0 end), 0) " +
             "from InterviewQuestionEntity q " +
             "where q.sessionId in (select s.sessionId from InterviewSessionEntity s where s.userId = :userId)")
-    Object[] summaryTopByUserId(@Param("userId") String userId, @Param("threshold") int threshold);
+    List<Object[]> summaryTopByUserId(@Param("userId") String userId, @Param("threshold") int threshold);
 
     /**
      * 指定用户按分类的汇总聚合（v1.98.0）：每行 [category, total, answered, wrong, avgScore]。

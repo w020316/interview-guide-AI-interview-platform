@@ -127,6 +127,13 @@
         >{{ shortSource(s) }}</button>
       </div>
 
+      <!-- 分栏口径说明（v1.106.1）：此前「海外远程」大量条目的来源不可知，
+           用户看到英文岗位与国内岗位混排时无法判断是不是分类错了 -->
+      <p v-if="recruitType === 'OVERSEAS' && meta.overseasSources.length" class="overseas-note">
+        「海外远程」只收录海外 / 远程数据源（{{ meta.overseasSources.join('、') }}），国内岗位不会出现在这里；
+        来源清单由后端数据源适配器声明，失效源会在刷新时被下架清理。
+      </p>
+
       <!-- 简历匹配推荐（v1.29.0） -->
       <div v-if="matchOpen" class="filter-row match-panel">
         <textarea v-model="matchResume" rows="3" class="filter-input ta"
@@ -220,8 +227,11 @@
 
     <!-- 岗位列表（P0 修复）：此处必须是独立条件，不能接在「结果计数」后面做 v-else。
          计数条只在「非收藏、非匹配」时出现，若列表是它的 v-else，
-         有结果时就会「显示共 N 条、同时把列表整个隐藏」——线上曾因此一条岗位都点不到。 -->
-    <div v-if="displayJobs.length > 0" class="job-list fade-in-up" v-auto-animate>
+         有结果时就会「显示共 N 条、同时把列表整个隐藏」——线上曾因此一条岗位都点不到。
+         v1.106.1：加载中必须同时隐藏旧列表。此前骨架屏与上一批结果同时渲染，
+         切换「海外远程」等分栏时旧分类的国内岗位会继续留在页面上，
+         被误读为「海外远程里混进了国内岗」（线上体验测试 P2）。 -->
+    <div v-if="!loading && !loadError && !matching && displayJobs.length > 0" class="job-list fade-in-up" v-auto-animate>
       <!-- 岗位卡（v1.91.4 重构）：**卡片本身不再是可点控件**。
            原实现是 div[role=button] + tabindex，卡内又嵌了收藏按钮 / 地图链接 / 立即申请，
            属「交互控件嵌套交互控件」——ARIA 明确禁止 button 角色含可聚焦后代，
@@ -1556,6 +1566,14 @@ onMounted(() => {
   font-weight: 600;
   color: var(--c-text-tertiary);
   white-space: nowrap;
+}
+
+/* 分栏口径说明（v1.106.1） */
+.overseas-note {
+  margin: 2px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-tertiary);
 }
 
 .source-chip {

@@ -109,9 +109,25 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.106.0'
+export const CURRENT_VERSION = '1.106.1'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.106.1',
+    date: '2026-12-14',
+    time: '21:40',
+    title: '版本 1.106.1 · 体验问题修复',
+    items: [
+      { text: '修复知识库「题目汇总」与「成长趋势」整页加载失败的问题，答题统计恢复正常显示', level: 'user' },
+      { text: '从表格导入投递记录时，中文的「阶段 / 状态」（已投递、面试中、已拿 Offer…）会被正确保留；无法识别的状态会在预览里明确提示，不再悄悄变成「待投递」', level: 'user' },
+      { text: '投递看板删除记录后卡片立即消失，不再需要手动刷新页面；截止日期已过的岗位会标注「已截止」并说明投递入口可能已关闭', level: 'user' },
+      { text: '招聘广场切换分栏（如「海外远程」）时不再短暂显示上一个分栏的岗位，旧列表在加载完成前即隐藏', level: 'user' },
+      { text: '管理后台数据总览进入即显示加载状态，不再先闪一下「暂无岗位数据」再出现真实数据', level: 'user' },
+      { text: '面试日历「导出 .ics」在没有日程时会说明为什么不能点、下一步该做什么', level: 'user' },
+      { text: '注册页用户名错误提示会指出具体违反的规则（非法字符 / 少于 2 位 / 超过 32 位）', level: 'user' },
+      { text: '简历历史卡片预览对手机号与邮箱做遮挡，投屏或截图分享时不再直接暴露联系方式（点开详情仍看完整内容）', level: 'user' },
+    ],
+  },
   {
     version: '1.106.0',
     date: '2026-12-13',

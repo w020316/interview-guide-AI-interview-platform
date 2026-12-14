@@ -120,6 +120,7 @@ public class ApplicationImportService {
         summary.put("merged", plan.merged);
         summary.put("skipped", plan.skipped);
         summary.put("errors", plan.errors);
+        summary.put("warnings", plan.warnings);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("source", source);
@@ -225,6 +226,13 @@ public class ApplicationImportService {
             plan.added++;
             row.put("action", "ADD");
             row.put("reason", "将新增到台账");
+            // v1.106.1（B4）：状态值无法识别时**必须可见**。此前回落 PLANNED 却零提示，
+            // 用户导入后才发现「已投递」全变成了「待投递」，阶段数据像被吞了。
+            if (!isStatusRecognized(raw.get("status"))) {
+                plan.warnings++;
+                row.put("warning", "状态「" + trimToNull(str(raw.get("status")))
+                        + "」无法识别，将按「待投递」导入，导入后可在看板里改");
+            }
             plan.rows.add(row);
             if (persist) {
                 repository.save(buildEntity(userId, company, title, raw));
@@ -351,15 +359,75 @@ public class ApplicationImportService {
         return s == null ? "" : s.trim().replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
-    /** 状态归一：合法则大写，非法/缺失回落到 PLANNED（非致命）。 */
+    /**
+     * 状态别名表（v1.106.1）：中文表头「阶段 / 状态」里的中文值必须能被识别。
+     *
+     * <p><b>线上 P1（体验测试第二轮 B4）</b>：导入预检显示「警告 0」，但用户表格里的
+     * 「已投递 / 面试中」全部被静默重置为「待投递」——{@link #parseStatus} 只认英文枚举，
+     * 中文不匹配就无条件回落 PLANNED，阶段数据无声丢失。
+     * 现在中文、英文、常见口语写法都归一化（去空格/下划线/连字符），识别不了的值
+     * 会在 dryRun 里给出可读警告（见 {@link #isStatusRecognized}），不再静默。
+     */
+    private static final Map<String, String> STATUS_ALIASES = buildStatusAliases();
+
+    private static Map<String, String> buildStatusAliases() {
+        Map<String, String> m = new HashMap<>();
+        putStatusAliases(m, JobApplicationEntity.STATUS_PLANNED,
+                "待投递", "未投递", "待申请", "计划中", "planned", "plan", "todo", "pending");
+        putStatusAliases(m, JobApplicationEntity.STATUS_APPLIED,
+                "已投递", "已申请", "已提交", "投递中", "applied", "submitted", "apply");
+        putStatusAliases(m, JobApplicationEntity.STATUS_VIEWED,
+                "已查看", "已阅览", "已读", "viewed", "view", "read");
+        putStatusAliases(m, JobApplicationEntity.STATUS_REPLIED,
+                "有回复", "已回复", "已回音", "replied", "reply");
+        putStatusAliases(m, JobApplicationEntity.STATUS_WRITTEN_TEST,
+                "已笔试", "笔试中", "笔试", "written test", "written-test", "written_test", "test");
+        putStatusAliases(m, JobApplicationEntity.STATUS_INTERVIEW,
+                "面试中", "面试", "已面试", "interview", "interviewing", "interviewed");
+        putStatusAliases(m, JobApplicationEntity.STATUS_OFFER,
+                "已拿offer", "拿到offer", "已录用", "录用", "offer", "offered", "hired");
+        putStatusAliases(m, JobApplicationEntity.STATUS_REJECTED,
+                "已淘汰", "已拒绝", "被拒绝", "被拒", "未通过", "rejected", "reject");
+        putStatusAliases(m, JobApplicationEntity.STATUS_WITHDRAWN,
+                "已放弃", "放弃", "撤回", "withdrawn", "withdraw", "cancel");
+        return m;
+    }
+
+    private static void putStatusAliases(Map<String, String> target, String status, String... aliases) {
+        target.put(normStatusKey(status), status);
+        for (String a : aliases) {
+            target.put(normStatusKey(a), status);
+        }
+    }
+
+    /** 状态值归一化键：小写、去空白与常见分隔符、全角括号（「已拿 Offer」→「已拿offer」） */
+    private static String normStatusKey(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("（", "").replace("）", "")
+                .replaceAll("[\\s_\\-—/（）()]+", "")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    /** 该状态值是否可被识别（空值视为「未提供」，不算无法识别） */
+    static boolean isStatusRecognized(Object v) {
+        String s = trimToNull(str(v));
+        return s == null || STATUS_ALIASES.containsKey(normStatusKey(s));
+    }
+
+    /** 状态归一：合法则大写，非法/缺失回落到 PLANNED（非致命，调用方负责提示）。 */
     static String parseStatus(Object v) {
         String s = trimToNull(str(v));
         if (s == null) {
             return JobApplicationEntity.STATUS_PLANNED;
         }
         String upper = s.toUpperCase(Locale.ROOT);
-        return JobApplicationService.ALL_STATUSES.contains(upper)
-                ? upper : JobApplicationEntity.STATUS_PLANNED;
+        if (JobApplicationService.ALL_STATUSES.contains(upper)) {
+            return upper;
+        }
+        return STATUS_ALIASES.getOrDefault(normStatusKey(s), JobApplicationEntity.STATUS_PLANNED);
     }
 
     /** 日期解析：支持 ISO 与常见中文/斜杠/点分格式；不可解析返回 null（非致命）。 */
@@ -462,6 +530,8 @@ public class ApplicationImportService {
         int merged;
         int skipped;
         int errors;
+        /** 非致命提示条数（如状态值无法识别已回落「待投递」），不阻止导入 */
+        int warnings;
         final List<Map<String, Object>> rows = new ArrayList<>();
         final List<Map<String, Object>> fatalErrors = new ArrayList<>();
 

@@ -338,8 +338,9 @@ class InterviewSessionServiceTest {
     @DisplayName("questionSummary: 空用户应返回零计数，但平均分为 null（无样本 ≠ 0 分，P1-02 回归）")
     void questionSummary_emptyUser_shouldReturnZeroStats() {
         // v1.98.0 聚合下推后：顶层 SQL 恒返回一行 [count=0, coalesce(sum)=0, coalesce(sum)=0]
+        // v1.106.1：仓储返回「行列表」，mock 必须保持同一形状（此前返 Object[] 掩盖了线上 500）
         when(questionRepository.summaryTopByUserId("user1", 60))
-                .thenReturn(new Object[]{0L, 0L, 0L});
+                .thenReturn(List.<Object[]>of(new Object[]{0L, 0L, 0L}));
         when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(null);
         when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.of());
         when(questionRepository.difficultySummaryByUserId("user1", 60)).thenReturn(List.of());
@@ -360,7 +361,7 @@ class InterviewSessionServiceTest {
     void questionSummary_unansweredGroup_avgScoreIsNullAndNoNpe() {
         // 原缺陷形状在 SQL 侧表现为分组行的 avg 列为 null（该组无任何评分）
         when(questionRepository.summaryTopByUserId("user1", 60))
-                .thenReturn(new Object[]{2L, 0L, 0L});
+                .thenReturn(List.<Object[]>of(new Object[]{2L, 0L, 0L}));
         when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(null);
         when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
                 new Object[]{"核心技术", 2L, 0L, 0L, null}));
@@ -422,7 +423,7 @@ class InterviewSessionServiceTest {
         // v1.98.0：service 只负责「聚合行 → 输出 Map」的转换；
         // answered/wrong/avg 的判定语义由 SQL 承担（TRIM/COALESCE/CASE），mock 直接给聚合结果
         when(questionRepository.summaryTopByUserId("user1", 60))
-                .thenReturn(new Object[]{3L, 1L, 1L});
+                .thenReturn(List.<Object[]>of(new Object[]{3L, 1L, 1L}));
         // 仅 q1/q2 有评分：(50+80)/2 = 65.0
         when(questionRepository.avgEvaluationScoreByUserId("user1")).thenReturn(65.0);
         when(questionRepository.categorySummaryByUserId("user1", 60)).thenReturn(List.<Object[]>of(
