@@ -180,6 +180,17 @@ public interface JobPostingRepository extends JpaRepository<JobPostingEntity, Lo
     int deleteStaleThirdParty(@Param("builtin") String builtin, @Param("date") LocalDateTime date);
 
     /**
+     * 清理「已下线来源」的无效存量（v1.107.0，数据治理）。
+     *
+     * <p>只删 {@code active = false} 且 {@code updatedAt < cutoff} 的行：有效行与近期更新过的行
+     * 一律不动，把「暂时失效」与「确定下线且已久未更新」分开。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM JobPostingEntity j WHERE j.platform = :platform AND j.active = false AND j.updatedAt < :cutoff")
+    int deleteInactiveByPlatformBefore(@Param("platform") String platform,
+                                       @Param("cutoff") LocalDateTime cutoff);
+
+    /**
      * 历史重复岗位 → <b>下架</b>（v1.94.0，体验审计 #3）。
      *
      * <p><b>为什么需要它</b>：{@code refreshJobs} 的跨源去重（dedupKey）只防「本轮新插入」，

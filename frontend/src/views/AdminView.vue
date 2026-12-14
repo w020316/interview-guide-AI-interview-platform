@@ -163,9 +163,19 @@
     <section v-show="activeTab === 'sources'" class="panel">
       <div class="toolbar">
         <span class="tip">
-          共 {{ sources.length }} 个来源，其中 {{ enabledCount }} 个已启用。
+          共 {{ sources.length }} 个来源，其中 {{ enabledCount }} 个已启用
+          <template v-if="retiredSources.length">，{{ retiredSources.length }} 个已下线（存量不再更新，可清理）</template>。
           表内「有效 / 失效」为当前库中岗位数，「最近更新」反映该源最近一次成功写入的时间。
         </span>
+        <label v-if="retiredSources.length" class="retired-toggle">
+          <input type="checkbox" v-model="showRetired" /> 显示已下线来源
+        </label>
+        <button
+          v-if="retiredSources.length"
+          class="ghost-btn"
+          :disabled="cleaningRetired"
+          @click="cleanupRetired"
+        >{{ cleaningRetired ? '清理中…' : '清理已下线来源' }}</button>
         <button class="ghost-btn" @click="fetchSources">刷新</button>
       </div>
       <LoadErrorState
@@ -181,12 +191,22 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in sources" :key="s.platform">
+            <tr v-for="s in visibleSources" :key="s.platform" :class="{ 'row-retired': s.retired }">
               <td class="strong">
                 {{ s.platform }}
                 <span v-if="s.overseas || isOverseas(s.platform)" class="pill accent">海外</span>
+                <span v-if="s.retired" class="pill">已下线</span>
               </td>
-              <td><span :class="statusOf(s).cls">{{ statusOf(s).label }}</span></td>
+              <td>
+                <span :class="statusOf(s).cls">{{ statusOf(s).label }}</span>
+                <!-- v1.107.0：被自动停用/隔离的源可人工立即重试，不必等冷却结束 -->
+                <button
+                  v-if="s.autoDisabled || s.circuitOpen || s.quarantined"
+                  class="link-btn"
+                  :disabled="resettingPlatform === s.platform"
+                  @click="resetSource(s)"
+                >{{ resettingPlatform === s.platform ? '重置中…' : '立即重试' }}</button>
+              </td>
               <td class="mono" :class="{ 'cell-error': s.health && !s.health.healthy }">{{ healthText(s) }}</td>
               <td>{{ s.active }}</td>
               <td>{{ Math.max(0, s.total - s.active) }}</td>
@@ -194,7 +214,7 @@
               <td class="mono">{{ relativeTime(s.lastUpdatedAt) }}</td>
               <td class="note">{{ noteText(s) }}</td>
             </tr>
-            <tr v-if="!sources.length"><td colspan="8" class="empty-cell">暂无数据源</td></tr>
+            <tr v-if="!visibleSources.length"><td colspan="8" class="empty-cell">暂无数据源</td></tr>
           </tbody>
         </table>
       </div>
@@ -519,6 +539,13 @@ interface SourceRow {
   note: string | null
   /** 最近一次拉取的健康快照；从未拉取过为 null */
   health?: SourceHealth | null
+  /** v1.107.0：数据治理状态 */
+  autoDisabled?: boolean
+  circuitOpen?: boolean
+  cooldownRemainingMs?: number
+  quarantined?: boolean
+  /** 无适配器声明的历史来源（已下线） */
+  retired?: boolean
 }
 interface Metrics {
   /** 注意：p95Ms 在「窗口内无样本」时为 null（后端主动返回 null，前端渲染「—」） */
@@ -877,6 +904,9 @@ const sourceAlerts = computed<SourceHealth[]>(() => overview.value?.sourceAlerts
  * 后者才是需要运维介入的信号。此前只看 enabled + total，导致源挂掉后仍显示「正常」。
  */
 function statusOf(s: SourceRow): { label: string; cls: string } {
+  if (s.retired) return { label: '已下线', cls: 'badge-mute' }
+  if (s.quarantined) return { label: '已隔离·岗位已下架', cls: 'badge-off' }
+  if (s.circuitOpen) return { label: '已自动停用（熔断中）', cls: 'badge-off' }
   if (s.health && !s.health.healthy) return { label: '拉取失败', cls: 'badge-off' }
   if (s.enabled && s.total > 0) return { label: '正常', cls: 'badge-ok' }
   if (s.enabled && s.total === 0) return { label: '已启用·待产出', cls: 'badge-warn' }
@@ -902,13 +932,68 @@ function healthText(s: SourceRow): string {
   const h = s.health
   if (!h) return '—'
   const when = relativeTime(h.lastAttemptAt)
-  return h.healthy ? `成功 ${h.lastCount} 条 · ${h.lastElapsedMs}ms · ${when}` : `失败 ${h.consecutiveFailures} 次 · ${when}`
+  const cooldown = s.cooldownRemainingMs && s.cooldownRemainingMs > 0
+    ? ` · ${Math.max(1, Math.round(s.cooldownRemainingMs / 60000))} 分钟后自动重试`
+    : ''
+  return h.healthy
+    ? `成功 ${h.lastCount} 条 · ${h.lastElapsedMs}ms · ${when}`
+    : `失败 ${h.consecutiveFailures} 次 · ${when}${cooldown}`
 }
 
 /** 说明列：失败时优先展示错误摘要（这是排查的第一手线索） */
 function noteText(s: SourceRow): string {
+  if (s.quarantined) {
+    return '连续失败且 72 小时无成功拉取，存量岗位已下架（该源重新拉取成功会自动恢复）'
+  }
   if (s.health && !s.health.healthy && s.health.lastError) return s.health.lastError
   return s.note || '—'
+}
+
+/** 已下线来源（无适配器声明）：默认隐藏，避免与活源平铺制造「数据源都很好」的错觉 */
+const retiredSources = computed(() => sources.value.filter((s) => s.retired))
+const showRetired = ref(false)
+const visibleSources = computed(() =>
+  showRetired.value ? sources.value : sources.value.filter((s) => !s.retired),
+)
+const cleaningRetired = ref(false)
+const resettingPlatform = ref<string | null>(null)
+
+/** 人工解除某个源的熔断/隔离：只清运行态，下一轮刷新会重新拉取 */
+async function resetSource(s: SourceRow) {
+  resettingPlatform.value = s.platform
+  try {
+    await api.post(`/api/admin/sources/${encodeURIComponent(s.platform)}/reset`)
+    ElMessage.success(`已重置「${s.platform}」，下一轮刷新会重新拉取`)
+    await fetchSources()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '重置失败'))
+  } finally {
+    resettingPlatform.value = null
+  }
+}
+
+/** 清理已下线来源的无效存量（仅 active=false 且 30 天未更新的行） */
+async function cleanupRetired() {
+  const list = retiredSources.value.map((s) => s.platform).join('、')
+  try {
+    await ElMessageBox.confirm(
+      `将永久删除以下已下线来源中「已失效且 30 天未更新」的岗位：${list}。有效岗位不受影响，删除后不可恢复。`,
+      '清理已下线来源',
+      { type: 'warning', confirmButtonText: '清理', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  cleaningRetired.value = true
+  try {
+    const res = (await api.post('/api/admin/sources/cleanup')) as unknown as { removed?: number }
+    ElMessage.success(`已清理 ${res?.removed ?? 0} 条失效岗位`)
+    await Promise.all([fetchSources(), fetchOverview()])
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '清理失败'))
+  } finally {
+    cleaningRetired.value = false
+  }
 }
 
 function switchTab(k: TabKey) {
@@ -1763,6 +1848,39 @@ onMounted(() => {
 
 .ghost-btn:disabled {
   opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 已下线来源开关（v1.107.0）：默认隐藏，避免与活源平铺 */
+.retired-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--c-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.row-retired td {
+  opacity: 0.65;
+}
+
+/* 行内次要操作（立即重试） */
+.link-btn {
+  margin-left: 6px;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--brand-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.link-btn:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 

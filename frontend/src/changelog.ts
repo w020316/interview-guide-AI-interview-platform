@@ -109,9 +109,21 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.106.1'
+export const CURRENT_VERSION = '1.107.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.107.0',
+    date: '2026-12-14',
+    time: '23:10',
+    title: '版本 1.107.0 · 数据源治理与新数据源',
+    items: [
+      { text: '招聘广场新增「Ruby China 招聘」中文数据源：补充中小公司与远程岗位，岗位城市/薪资来自帖子中明确写出的信息', level: 'user' },
+      { text: '数据源自动治理：连续 3 次拉取失败的源会自动停用（冷却结束后自动重试一次），不再每轮都失败报错', level: 'user' },
+      { text: '失效源自动清理：连续失败且 72 小时没有成功拉取过的源，其存量岗位会自动下架；该源恢复后岗位自动回来', level: 'user' },
+      { text: '管理后台「数据源」页升级：显示「自动停用 / 已隔离」状态与冷却倒计时、有效岗位数，支持「立即重试」；已下线来源默认折叠，可一键清理其失效存量', level: 'user' },
+    ],
+  },
   {
     version: '1.106.1',
     date: '2026-12-14',

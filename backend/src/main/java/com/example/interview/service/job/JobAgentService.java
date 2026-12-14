@@ -258,6 +258,13 @@ public class JobAgentService {
                 log.info("数据源 {} 处于刷新冷却期，本轮跳过", name);
                 continue;
             }
+            // 熔断（v1.107.0）：连续失败 3 次的源在冷却期内完全跳过，
+            // 否则一个已挂死的源会每轮都失败一次，把日志与告警彻底噪声化。
+            if (healthRegistry.isCircuitOpen(name)) {
+                log.info("数据源 {} 已自动停用（熔断中，约 {} 分钟后重试），本轮跳过",
+                        name, Math.max(1, healthRegistry.circuitRemainingMs(name) / 60000));
+                continue;
+            }
             long startedAt = System.currentTimeMillis();
             try {
                 List<JobDto> fetched = adapter.fetch();
@@ -350,8 +357,32 @@ public class JobAgentService {
         Integer removed = transactionTemplate.execute(status ->
                 repository.deleteStaleThirdParty("内置精选", LocalDateTime.now().minusDays(180)));
 
-        log.info("招聘信息刷新完成：新增 {} / 更新 {} / 过期下架 {} / 重复岗位下架 {} / 长期未更新下架 {} / 物理清理 {}",
-                inserted, updated, expired, duplicatesHidden, deactivated, removed);
+        // 数据源隔离（v1.107.0）：连续失败且 72 小时没成功过一次的源，
+        // 其存量岗位已无法确认仍在招聘，继续以「有效」展示属于误导 → 下架（可恢复）。
+        // 只对「已启用且有自己的 platform 名」的适配器执行；聚合适配器（第三方平台）按渠道名入库，跳过。
+        int quarantinedJobs = 0;
+        List<String> quarantinedSources = new ArrayList<>();
+        for (JobPlatformAdapter adapter : adapters) {
+            if (adapter == httpAdapter || !adapter.isEnabled()) {
+                continue;
+            }
+            String name = adapter.platform();
+            if (!healthRegistry.shouldQuarantine(name)) {
+                continue;
+            }
+            Integer hidden = transactionTemplate.execute(status ->
+                    repository.deactivateByPlatforms(List.of(name)));
+            healthRegistry.markQuarantined(name);
+            quarantinedSources.add(name);
+            quarantinedJobs += hidden == null ? 0 : hidden;
+        }
+        if (!quarantinedSources.isEmpty()) {
+            log.warn("数据源隔离：{} 连续失败且 72 小时无成功拉取，已下架其存量岗位 {} 条（源重新拉取成功即自动恢复）",
+                    quarantinedSources, quarantinedJobs);
+        }
+
+        log.info("招聘信息刷新完成：新增 {} / 更新 {} / 过期下架 {} / 重复岗位下架 {} / 长期未更新下架 {} / 物理清理 {} / 隔离下架 {}",
+                inserted, updated, expired, duplicatesHidden, deactivated, removed, quarantinedJobs);
         // 数据已变，meta 缓存必须立刻失效（否则最多 5 分钟内筛选面板显示旧计数）
         metaCache.clear();
         // 列表缓存同理：刷新后仍返回旧列表会让用户以为刷新没生效
@@ -757,9 +788,32 @@ public class JobAgentService {
             row.put("aggregate", a == httpAdapter);
             row.put("overseas", a.overseas());
             row.put("health", healthRegistry.get(name));
+            // v1.107.0：熔断/隔离状态——管理后台据此展示「自动停用 / 已隔离 / 多久后重试」
+            row.put("autoDisabled", healthRegistry.isAutoDisabled(name));
+            row.put("circuitOpen", healthRegistry.isCircuitOpen(name));
+            row.put("cooldownRemainingMs", healthRegistry.circuitRemainingMs(name));
+            row.put("quarantined", healthRegistry.isQuarantined(name));
             rows.add(row);
         }
         return rows;
+    }
+
+    /**
+     * 人工解除某个数据源的熔断/隔离（管理后台「重置」）。
+     *
+     * @return 该平台是否为当前已声明的数据源（false 表示平台名不认识，调用方应返回 404）
+     */
+    public boolean resetSourceCircuit(String platform) {
+        if (platform == null || platform.isBlank()) {
+            return false;
+        }
+        boolean declared = adapters.stream().anyMatch(a -> platform.equals(a.platform()));
+        if (!declared) {
+            return false;
+        }
+        healthRegistry.resetCircuit(platform);
+        log.info("管理后台手动重置数据源熔断/隔离：{}", platform);
+        return true;
     }
 
     /**
@@ -781,6 +835,22 @@ public class JobAgentService {
     /** 需要告警的数据源（最近一次失败，或连续失败 ≥ 2 次），供管理后台总览横幅使用 */
     public List<JobSourceHealthRegistry.Health> sourceAlerts() {
         return healthRegistry.alerts();
+    }
+
+    /**
+     * 当前「仍在维护」的全部来源名（v1.107.0）。
+     *
+     * <p>= 全部适配器的 platform() + 第三方聚合器按渠道名入库的那些名字。
+     * 库里有、但不在此集合中的 platform 才算「已下线来源」——不能只看适配器名字，
+     * 否则配置过的第三方渠道会被误判为已下线（它们的数据用渠道展示名入库）。
+     */
+    public java.util.Set<String> declaredPlatformNames() {
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        for (JobPlatformAdapter a : adapters) {
+            names.add(a.platform());
+        }
+        names.addAll(httpAdapter.configuredNames());
+        return names;
     }
 
     /** 定时刷新调度（由 JobRefreshScheduler 调用与手动接口共用） */

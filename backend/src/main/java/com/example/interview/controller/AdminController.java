@@ -80,6 +80,38 @@ public class AdminController {
         return Result.success(adminService.sources());
     }
 
+    /**
+     * 手动重置某个数据源的熔断/隔离（v1.107.0）。
+     *
+     * <p>用途：上游恢复后不想等 6 小时冷却；或运维确认「隔离」是误判。
+     * 只清运行态，不动数据：下一轮刷新重新拉取，成功即自动恢复岗位。
+     */
+    @Operation(summary = "重置数据源熔断/隔离（人工）")
+    @PostMapping("/sources/{platform}/reset")
+    public Result<Map<String, Object>> resetSource(@PathVariable String platform) {
+        if (!adminService.resetSourceCircuit(platform)) {
+            throw new com.example.interview.common.ResourceNotFoundException("未找到该数据源");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("platform", platform);
+        body.put("reset", true);
+        return Result.success(body);
+    }
+
+    /**
+     * 清理「已下线来源」的无效存量（v1.107.0）。
+     *
+     * <p>仅删除 {@code active=false} 且 30 天未更新的行；有效岗位不动。
+     */
+    @Operation(summary = "清理已下线来源的无效存量数据")
+    @PostMapping("/sources/cleanup")
+    public Result<Map<String, Object>> cleanupSources() {
+        int removed = adminService.cleanupRetiredSources();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("removed", removed);
+        return Result.success(body);
+    }
+
     @Operation(summary = "岗位列表（含失效，可按来源/招聘类型/状态/海内外范围检索）")
     @GetMapping("/jobs")
     public Result<Map<String, Object>> listJobs(

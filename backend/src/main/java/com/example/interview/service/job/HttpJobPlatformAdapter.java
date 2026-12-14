@@ -78,6 +78,30 @@ public class HttpJobPlatformAdapter implements JobPlatformAdapter {
         return cfg != null && cfg.getEndpoint() != null && !cfg.getEndpoint().isBlank();
     }
 
+    /**
+     * 本适配器会以「独立 platform 名」入库的全部来源（v1.107.0）。
+     *
+     * <p>用途：管理后台判定「已下线来源」时，配置过的第三方平台 / 通用渠道**不能**被当成
+     * 已下线（它们的行在 DB 里用渠道展示名，而适配器本身只叫「第三方平台」）。
+     */
+    public java.util.List<String> configuredNames() {
+        java.util.List<String> names = new ArrayList<>();
+        for (var entry : properties.getPlatforms().entrySet()) {
+            if (isEnabled(entry.getKey())) {
+                names.add(PLATFORM_NAMES.getOrDefault(entry.getKey(), entry.getKey()));
+            }
+        }
+        for (JobAgentProperties.ChannelConfig channel : properties.getChannels()) {
+            if (channel.getEndpoint() == null || channel.getEndpoint().isBlank()) {
+                continue;
+            }
+            String name = channel.getName() == null || channel.getName().isBlank()
+                    ? "第三方渠道" : channel.getName().trim();
+            names.add(name);
+        }
+        return names;
+    }
+
     @Override
     public List<JobDto> fetch() {
         List<JobDto> all = new ArrayList<>();

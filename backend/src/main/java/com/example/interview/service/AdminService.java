@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -227,6 +228,10 @@ public class AdminService {
 
         List<Map<String, Object>> adapterStatus = jobAgentService.platformStatus();
         Set<String> declared = new LinkedHashSet<>();
+        Set<String> fromAgent = jobAgentService.declaredPlatformNames();
+        if (fromAgent != null) {
+            declared.addAll(fromAgent);
+        }
         for (Map<String, Object> a : adapterStatus) {
             declared.add(String.valueOf(a.get("platform")));
         }
@@ -248,6 +253,12 @@ public class AdminService {
             row.put("overseas", a.get("overseas"));
             // v1.38.0：最近一次拉取的健康快照（成败/条数/耗时/错误摘要/连续失败次数）
             row.put("health", a.get("health"));
+            // v1.107.0：熔断/隔离状态（自动停用的源不再每轮重试，只能人工重置或等冷却结束）
+            row.put("autoDisabled", a.get("autoDisabled"));
+            row.put("circuitOpen", a.get("circuitOpen"));
+            row.put("cooldownRemainingMs", a.get("cooldownRemainingMs"));
+            row.put("quarantined", a.get("quarantined"));
+            row.put("retired", false);
             long[] s = stat.getOrDefault(name, new long[]{0L, 0L});
             row.put("total", s[0]);
             row.put("active", s[1]);
@@ -270,7 +281,10 @@ public class AdminService {
             row.put("total", e.getValue()[0]);
             row.put("active", e.getValue()[1]);
             row.put("lastUpdatedAt", lastUpdated.get(e.getKey()));
-            row.put("note", "当前没有适配器申明该来源（可能是已配置的第三方渠道或已关闭的数据源）");
+            // v1.107.0：无适配器声明的历史来源（如已下线的 Arbeitnow / Himalayas / Jobicy）
+            // 单独标记为「已下线」，前端默认折叠，不再与活源平铺在一起制造「数据源很好」的错觉
+            row.put("retired", true);
+            row.put("note", "已下线来源：当前没有适配器声明该来源，存量岗位不会再更新（有效 0 条时可由管理员清理）");
             rows.add(row);
         }
 
@@ -278,7 +292,49 @@ public class AdminService {
         result.put("items", rows);
         result.put("count", rows.size());
         result.put("enabledCount", enabledCount);
+        result.put("retiredCount", rows.stream().filter(r -> Boolean.TRUE.equals(r.get("retired"))).count());
         return result;
+    }
+
+    /**
+     * 人工解除某个数据源的熔断/隔离（v1.107.0）。
+     *
+     * @return 该平台是否为已声明的数据源（false → 控制器返回 404）
+     */
+    public boolean resetSourceCircuit(String platform) {
+        return jobAgentService.resetSourceCircuit(platform);
+    }
+
+    /**
+     * 清理「已下线来源」的存量数据（v1.107.0，数据治理）。
+     *
+     * <p><b>只删「无效且长期未更新」的行</b>：{@code active = false} 且
+     * {@code updatedAt} 早于 30 天前，且该平台已无任何适配器声明。
+     * 有效行一律不动、近 30 天更新过的行也不动——把「暂时失效」和「确定下线」分开，
+     * 避免一次误操作抹掉仍可能恢复的岗位。
+     *
+     * @return 本次物理删除的行数
+     */
+    @Transactional
+    public int cleanupRetiredSources() {
+        Set<String> declared = new LinkedHashSet<>();
+        Set<String> fromAgent = jobAgentService.declaredPlatformNames();
+        if (fromAgent != null) {
+            declared.addAll(fromAgent);
+        }
+        for (Map<String, Object> a : jobAgentService.platformStatus()) {
+            declared.add(String.valueOf(a.get("platform")));
+        }
+        java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusDays(30);
+        int removed = 0;
+        for (Object[] row : jobPostingRepository.countGroupByPlatform()) {
+            String platform = String.valueOf(row[0]);
+            if (declared.contains(platform)) {
+                continue;
+            }
+            removed += jobPostingRepository.deleteInactiveByPlatformBefore(platform, cutoff);
+        }
+        return removed;
     }
 
     // ── 岗位数据管理 ──

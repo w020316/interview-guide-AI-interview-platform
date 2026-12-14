@@ -121,6 +121,63 @@ class JobSourceHealthRegistryTest {
         assertThat(registry.snapshot()).isEmpty();
         assertThat(registry.get(null)).isNull();
         assertThat(registry.isCoolingDown(null, 1000)).isFalse();
+        assertThat(registry.isCircuitOpen(null)).isFalse();
         assertThat(registry.alerts()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("熔断：连续失败 3 次自动停用，冷却期内跳过拉取；成功一次即恢复")
+    void circuit_opensAfterThreeFailures_andResetsOnSuccess() {
+        registry.recordFailure("挂死的源", "Connection refused", 10);
+        registry.recordFailure("挂死的源", "Connection refused", 10);
+        assertThat(registry.isCircuitOpen("挂死的源")).as("未达阈值不熔断").isFalse();
+        assertThat(registry.isAutoDisabled("挂死的源")).isFalse();
+
+        registry.recordFailure("挂死的源", "Connection refused", 10);
+        assertThat(registry.isCircuitOpen("挂死的源")).as("达到阈值立即熔断").isTrue();
+        assertThat(registry.isAutoDisabled("挂死的源")).isTrue();
+        assertThat(registry.circuitRemainingMs("挂死的源")).isPositive();
+
+        registry.recordSuccess("挂死的源", 5, 100);
+        assertThat(registry.isCircuitOpen("挂死的源")).as("恢复后不再熔断").isFalse();
+        assertThat(registry.circuitRemainingMs("挂死的源")).isZero();
+    }
+
+    @Test
+    @DisplayName("隔离：从未成功 + 连续失败 3 次 → 应下架存量；成功过的源不会因 3 次失败被隔离")
+    void quarantine_requiresLongSilence() {
+        for (int i = 0; i < 3; i++) {
+            registry.recordFailure("从未成功的源", "HTTP 404", 10);
+        }
+        assertThat(registry.shouldQuarantine("从未成功的源")).isTrue();
+
+        registry.markQuarantined("从未成功的源");
+        assertThat(registry.isQuarantined("从未成功的源")).isTrue();
+        assertThat(registry.shouldQuarantine("从未成功的源")).as("已隔离不重复判定").isFalse();
+
+        registry.recordSuccess("刚挂的源", 1, 1);
+        for (int i = 0; i < 3; i++) {
+            registry.recordFailure("刚挂的源", "超时", 10);
+        }
+        assertThat(registry.shouldQuarantine("刚挂的源"))
+                .as("6 小时内刚成功过的源不应被隔离（72h 阈值）")
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("手动重置：清熔断与隔离，并把连续失败计数归零")
+    void resetCircuit_clearsRuntimeState() {
+        for (int i = 0; i < 3; i++) {
+            registry.recordFailure("手动重置源", "HTTP 500", 10);
+        }
+        registry.markQuarantined("手动重置源");
+
+        registry.resetCircuit("手动重置源");
+
+        assertThat(registry.isCircuitOpen("手动重置源")).isFalse();
+        assertThat(registry.isQuarantined("手动重置源")).isFalse();
+        assertThat(registry.isAutoDisabled("手动重置源")).isFalse();
+        assertThat(registry.get("手动重置源").consecutiveFailures()).isZero();
+        assertThat(registry.get("手动重置源").lastError()).as("错误摘要保留，便于排查").isEqualTo("HTTP 500");
     }
 }
