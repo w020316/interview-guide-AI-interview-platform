@@ -90,7 +90,11 @@ public class RetiredJobSourceCleaner implements CommandLineRunner {
     public static final List<String> RETIRED_PLATFORMS = List.of(
             "Arbeitnow 欧洲",
             "Jobicy 全球远程",
-            "Himalayas 全球远程"
+            "Himalayas 全球远程",
+            // v1.107.1：美团补充池改名（原「美团门店与物流岗」名实不符）。改名后旧名不再被
+            // 任何适配器声明，其存量行会以「已下线来源」出现在后台；这里在启动时下架，
+            // 避免同一批岗位在新旧两个来源名下各显示一次。
+            "美团门店与物流岗"
     );
 
     private final JobPostingRepository repository;

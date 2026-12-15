@@ -10,14 +10,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 美团门店与物流岗（国内实时数据源，v1.107.1）
+ * 美团岗位补充池（国内实时数据源，v1.107.1）
  *
- * <p><b>为什么要单独一个源</b>：既有 {@link MeituanJobProvider} 拉的是
- * {@code jobShareType=1} 的主站岗位池（约 3400 条，以技术 / 产品 / 运营为主）。
- * 同一个公开接口下 {@code jobShareType=2} 是**另一批完全不重叠**的岗位
- * （实测约 2700 条，以门店、仓储、配送、零售运营为主，如「华南仓拣经理」），
- * 这批岗位此前完全不在库里——而平台本身有「服务精选 / 兼职专区」分栏，
- * 说明蓝领与服务类求职者在目标用户内，不该只覆盖白领岗。
+ * <p><b>为什么要单独一个源</b>：既有 {@link MeituanJobProvider} 只拉
+ * {@code jobShareType=1} 的岗位池（约 3400 条）。同一个公开接口下
+ * {@code jobShareType=2} 是**另一批岗位**（实测约 2700 条）：其中既有门店 / 仓储 /
+ * 配送岗，也混有区域运维、驻外运营等不在主站池里的岗位。两池按公司 + 岗位去重后
+ * 仍能带来净新增，因此作为**补充池**接入。
+ *
+ * <p><b>命名口径（修正记录）</b>：最初按首个样本「华南仓拣经理」把它命名为
+ * 「美团门店与物流岗」，上线后抽样发现池内大多数仍是常规运营 / 产品岗 ——
+ * 名实不符会误导用户按「物流」预期点进来，故改名为「美团岗位补充池」，
+ * 不再对池内岗位类别做承诺。
  *
  * <p><b>接口</b>：{@code POST https://zhaopin.meituan.com/api/official/job/getJobList}
  * —— 与主站源同一公开端点、同一鉴权要求（无 Key / 无 Cookie），
@@ -25,14 +29,14 @@ import java.util.List;
  * 上游不公开薪资 / 学历 / 截止日期的一律留空，不推算。
  *
  * <p><b>去重</b>：externalId 前缀用 {@code mt2-} 与主站源区分；跨源同公司+同岗位
- * 由 {@code JobAgentService} 的去重键兜底。
+ * 由 {@code JobAgentService} 的去重键剔除（主站池先入，重复标题不再重复入库）。
  */
 @Component
 public class MeituanStoreJobProvider extends AbstractOpenApiJobProvider {
 
     private static final Logger log = LoggerFactory.getLogger(MeituanStoreJobProvider.class);
 
-    private static final String PLATFORM = "美团门店与物流岗";
+    private static final String PLATFORM = "美团岗位补充池";
 
     /** 实测 50 条/页稳定 */
     private static final int PAGE_SIZE = 50;
@@ -101,7 +105,7 @@ public class MeituanStoreJobProvider extends AbstractOpenApiJobProvider {
         return all;
     }
 
-    /** 请求体：jobShareType=2 即门店/物流岗池（页码是唯一变量） */
+    /** 请求体：jobShareType=2 即第二岗位池（页码是唯一变量） */
     static String buildBody(int pageNo) {
         return "{\"jobShareType\":\"2\",\"keyword\":\"\",\"page\":{\"pageNo\":" + pageNo
                 + ",\"pageSize\":" + PAGE_SIZE + "}}";
@@ -153,7 +157,7 @@ public class MeituanStoreJobProvider extends AbstractOpenApiJobProvider {
                     clip(title, LEN_TITLE),
                     "美团",
                     null,                                   // 行业未提供，交给分类服务
-                    // 门店/物流岗的 jobFamily 多为「零售类 / 物流类」，与系统 jobType 不等价时不硬塞
+                    // 该池里的类别与系统 jobType 不一定等价（如「零售类 / 物流类」），不等价时交分类服务
                     MeituanJobProvider.jobTypeOf(jobFamily),
                     clip(MeituanJobProvider.cityNames(node.get("cityList")), LEN_LOCATION),
                     null,                                   // 薪资未公开

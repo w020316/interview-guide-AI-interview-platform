@@ -51,10 +51,12 @@ class RetiredJobSourceCleanerTest {
     @Test
     @DisplayName("常量与已删除适配器 platform() 的返回值逐字一致（含空格）")
     void retiredPlatforms_mustMatchLegacyPlatformNames() {
-        // 这三个字符串就是 v1.88.0 及之前入库时写进 job_posting.platform 的原值。
+        // 前三个字符串就是 v1.88.0 及之前入库时写进 job_posting.platform 的原值。
         // 改动它们等于放弃对存量数据的清理，必须同时改 SQL 脚本并做数据核对。
+        // v1.107.1 追加「美团门店与物流岗」：该源改名为「美团岗位补充池」，
+        // 旧名不再被任何适配器声明，存量行需在启动时下架，避免同一批岗位被算两次。
         assertThat(RetiredJobSourceCleaner.RETIRED_PLATFORMS).containsExactly(
-                "Arbeitnow 欧洲", "Jobicy 全球远程", "Himalayas 全球远程");
+                "Arbeitnow 欧洲", "Jobicy 全球远程", "Himalayas 全球远程", "美团门店与物流岗");
     }
 
     @Test

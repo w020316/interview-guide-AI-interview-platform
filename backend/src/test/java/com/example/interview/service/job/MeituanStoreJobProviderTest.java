@@ -9,13 +9,13 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 美团门店与物流岗源测试（v1.107.1）
+ * 美团岗位补充池源测试（v1.107.1）
  *
  * <p>重点锁定两件事：
  * ① 请求体必须带 {@code jobShareType=2}（与主站岗位池区分，拉错池子等于这个源不存在）；
  * ② 「零售类 / 物流类」这类与系统 jobType 不等价的类别**不能硬塞**，交给分类服务。
  */
-@DisplayName("美团门店与物流岗源：请求体与字段口径")
+@DisplayName("美团岗位补充池：请求体与字段口径")
 class MeituanStoreJobProviderTest {
 
     private final ObjectMapper mapper = new ObjectMapper();

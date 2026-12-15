@@ -18,6 +18,8 @@
 --     backend/src/main/java/com/example/interview/service/job/RetiredJobSourceCleaner.java
 --   里的 RETIRED_PLATFORMS **逐字一致（含空格）**：
 --     "Arbeitnow 欧洲" / "Jobicy 全球远程" / "Himalayas 全球远程"
+--     / "美团门店与物流岗"（v1.107.1 追加：该源改名为「美团岗位补充池」，
+--       旧名的存量行需一并下架，避免同一批岗位被算两次）
 --   差一个空格就匹配不到，而且**不会报错**——只会「更新 0 行」。
 --   改任何一边都必须同步改另一边。
 --
@@ -63,7 +65,7 @@ ORDER BY platform;
 -- -----------------------------------------------------------------------------
 UPDATE job_posting
 SET active = false
-WHERE platform IN ('Arbeitnow 欧洲', 'Jobicy 全球远程', 'Himalayas 全球远程')
+WHERE platform IN ('Arbeitnow 欧洲', 'Jobicy 全球远程', 'Himalayas 全球远程', '美团门店与物流岗')
   AND active IS TRUE;
 -- 期望：UPDATE 3（实际数字以 ① 的 active_rows 合计为准）
 
