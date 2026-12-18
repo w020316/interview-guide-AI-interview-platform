@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.107.1'
+export const CURRENT_VERSION = '1.107.2'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.107.2',
+    date: '2026-12-18',
+    time: '14:30',
+    title: '版本 1.107.2 · 招聘广场筛选折叠与登录引导优化',
+    items: [
+      '招聘广场筛选区精简：首屏保留核心搜索与操作，行业/职位/来源/学历/经验等次要条件收纳至「高级筛选」折叠面板，并显示已选条件数量角标',
+      '首页与登录页引导优化：未登录时明确提示需登录的功能范围，从受保护页面跳转登录页时提供「先逛逛招聘广场」快捷入口',
+      '无障碍与表单细节修复：补全登录/注册表单字段 name 属性以支持浏览器自动填充，修复嵌套语义标签并统一「JD 拆解」页面标题',
+    ],
+  },
   {
     version: '1.107.1',
     date: '2026-12-15',
