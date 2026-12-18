@@ -41,90 +41,93 @@
 
     <!-- 筛选栏（收藏模式无筛选与分页） -->
     <div v-if="!favoriteMode" class="filter-card">
-      <div class="filter-row">
+      <div class="filter-row primary-filter-row">
         <input
           v-model="keyword"
+          name="keyword"
           class="filter-input search"
           placeholder="搜索岗位 / 企业 / 标签..."
           @keyup.enter="applyFilters"
         />
         <!-- P1-12：此前清空搜索只能手动删字再点搜索 -->
         <button v-if="keyword" type="button" class="search-clear" @click="clearKeyword">清除</button>
-        <select v-model="industry" class="filter-input">
-          <option value="">全部行业</option>
-          <option v-for="i in meta.industries" :key="i" :value="i">{{ i }}</option>
-        </select>
-        <select v-model="jobType" class="filter-input">
-          <option value="">全部职位类型</option>
-          <option v-for="t in meta.jobTypes" :key="t" :value="t">{{ t }}</option>
-        </select>
-        <!-- v1.39.0：这里也必须用 visibleSources。
-             真机走查发现只改了下面的来源 chips、漏了这个下拉 —— 国内分栏下
-             下拉里仍能选到「RemoteOK 全球远程」，选中后必然空列表且没有任何提示，
-             正是本轮要消除的那种死路。两个控件必须用同一个来源清单。 -->
-        <select v-model="source" class="filter-input">
-          <option value="">全部来源</option>
-          <option v-for="s in visibleSources" :key="s" :value="s">{{ s }}</option>
-        </select>
-        <select v-model="degree" class="filter-input">
-          <option value="">学历不限</option>
-          <option v-for="d in meta.degrees" :key="d" :value="d">{{ d }}</option>
-        </select>
-        <select v-model="experience" class="filter-input">
-          <option value="">经验不限</option>
-          <option v-for="e in meta.experiences" :key="e" :value="e">{{ e }}</option>
-        </select>
         <BaseButton variant="gradient" :loading="loading" :disabled="loading" @click="applyFilters">
           搜索
         </BaseButton>
-        <label class="hide-expired-toggle" :title="hideExpired ? '已隐藏已截止岗位，取消勾选可查看' : '当前显示全部岗位（含已截止）'">
-          <input type="checkbox" v-model="hideExpired" @change="toggleHideExpired" />
-          <span>隐藏已截止</span>
-        </label>
+        <button
+          type="button"
+          class="adv-filter-toggle"
+          :class="{ open: advFilterOpen, active: activeAdvFilterCount > 0 }"
+          :aria-expanded="advFilterOpen"
+          @click="advFilterOpen = !advFilterOpen"
+        >
+          <span>{{ advFilterOpen ? '收起筛选' : '高级筛选' }}</span>
+          <span v-if="activeAdvFilterCount > 0" class="adv-count">{{ activeAdvFilterCount }}</span>
+        </button>
         <BaseButton variant="ghost" @click="toggleMatchPanel">
           {{ matchOpen ? '收起匹配' : '简历匹配推荐' }}
         </BaseButton>
-      </div>
-      <div class="filter-row location-row">
-        <input
-          v-model="location"
-          class="filter-input"
-          placeholder="工作地点（如：深圳 / 杭州 / 北京）"
-          @keyup.enter="applyFilters"
-        />
         <span class="update-hint" v-if="meta.lastUpdatedAt">
-          数据更新于 {{ formatTime(meta.lastUpdatedAt) }}
+          更新于 {{ formatTime(meta.lastUpdatedAt) }}
         </span>
         <button class="refresh-btn" :disabled="refreshing" @click="refreshData">
           {{ refreshing ? `刷新中 ${refreshElapsedLabel}` : '刷新数据' }}
         </button>
       </div>
 
-      <!-- 刷新等待反馈（体验审计二轮 #1）：多源抓取 + AI 分类最长可达数分钟。
-           只报已用时长，不做假进度；超过 8s 给「停止等待」出口 —— 停止的只是前端轮询，
-           后端任务继续跑，文案必须如实告知。 -->
-      <div v-if="refreshing" class="refresh-wait" role="status" aria-live="polite">
-        <span>正在刷新岗位数据，已等待 <b>{{ refreshElapsedLabel }}</b>（多源抓取通常 1-3 分钟，冷启动更久）</span>
-        <button v-if="refreshElapsedSec >= 8" type="button" class="refresh-cancel" @click="stopRefreshWait">停止等待</button>
-      </div>
+      <div v-if="advFilterOpen" class="adv-filter-panel">
+        <div class="filter-row">
+          <select v-model="industry" class="filter-input">
+            <option value="">全部行业</option>
+            <option v-for="i in meta.industries" :key="i" :value="i">{{ i }}</option>
+          </select>
+          <select v-model="jobType" class="filter-input">
+            <option value="">全部职位类型</option>
+            <option v-for="t in meta.jobTypes" :key="t" :value="t">{{ t }}</option>
+          </select>
+          <!-- v1.39.0：这里也必须用 visibleSources。 -->
+          <select v-model="source" class="filter-input">
+            <option value="">全部来源</option>
+            <option v-for="s in visibleSources" :key="s" :value="s">{{ s }}</option>
+          </select>
+          <select v-model="degree" class="filter-input">
+            <option value="">学历不限</option>
+            <option v-for="d in meta.degrees" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-model="experience" class="filter-input">
+            <option value="">经验不限</option>
+            <option v-for="e in meta.experiences" :key="e" :value="e">{{ e }}</option>
+          </select>
+          <input
+            v-model="location"
+            name="location"
+            class="filter-input"
+            placeholder="工作地点（如：深圳 / 杭州 / 北京）"
+            @keyup.enter="applyFilters"
+          />
+          <label class="hide-expired-toggle" :title="hideExpired ? '已隐藏已截止岗位，取消勾选可查看' : '当前显示全部岗位（含已截止）'">
+            <input type="checkbox" v-model="hideExpired" @change="toggleHideExpired" />
+            <span>隐藏已截止</span>
+          </label>
+        </div>
 
-      <!-- 数据来源快捷筛选（v1.37.0）：多源聚合后来源变多，用 chips 直选比下拉更直观，
-           同时让「岗位来自多个数据源」这件事对用户可见 -->
-      <div v-if="meta.sources.length" class="filter-row source-row">
-        <span class="source-label">数据来源</span>
-        <button
-          class="source-chip"
-          :class="{ active: !source }"
-          @click="pickSource('')"
-        >全部</button>
-        <button
-          v-for="s in visibleSources"
-          :key="s"
-          class="source-chip"
-          :class="{ active: source === s, overseas: isOverseasSource(s) }"
-          :title="isOverseasSource(s) ? '海外 / 远程岗位数据源' : '国内岗位数据源'"
-          @click="pickSource(s)"
-        >{{ shortSource(s) }}</button>
+        <!-- 数据来源快捷筛选（v1.37.0） -->
+        <div v-if="meta.sources.length" class="filter-row source-row">
+          <span class="source-label">数据来源</span>
+          <button
+            class="source-chip"
+            :class="{ active: !source }"
+            @click="pickSource('')"
+          >全部</button>
+          <button
+            v-for="s in visibleSources"
+            :key="s"
+            class="source-chip"
+            :class="{ active: source === s, overseas: isOverseasSource(s) }"
+            :title="isOverseasSource(s) ? '海外 / 远程岗位数据源' : '国内岗位数据源'"
+            @click="pickSource(s)"
+          >{{ shortSource(s) }}</button>
+        </div>
       </div>
 
       <!-- 分栏口径说明（v1.106.1）：此前「海外远程」大量条目的来源不可知，
@@ -680,6 +683,10 @@ const favoriteMode = computed(() => recruitType.value === 'FAVORITE')
 
 // ── 简历匹配推荐（v1.29.0）──
 const matchOpen = ref(false)
+const advFilterOpen = ref(false)
+const activeAdvFilterCount = computed(() =>
+  [industry.value, jobType.value, source.value, degree.value, experience.value, location.value].filter(Boolean).length
+)
 const matchActive = ref(false)
 const matching = ref(false)
 const matchResume = ref('')
@@ -1398,6 +1405,47 @@ onMounted(() => {
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.adv-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-text-1, inherit);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.adv-filter-toggle:hover,
+.adv-filter-toggle.open,
+.adv-filter-toggle.active {
+  border-color: var(--c-primary, #6366f1);
+  color: var(--c-primary, #6366f1);
+}
+.adv-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--c-primary, #6366f1);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.adv-filter-panel {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .filter-input {

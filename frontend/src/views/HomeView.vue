@@ -183,9 +183,9 @@
       <div class="cta-card">
         <div class="cta-content">
           <h2 class="cta-title">准备好开启下一段职业旅程了吗？</h2>
-          <p class="cta-desc">免费使用，无需信用卡，从找岗位到模拟面试一站搞定</p>
+          <p class="cta-desc">免费使用，无需信用卡，从找岗位到模拟面试一站搞定{{ !loggedIn ? '（招聘广场可直接浏览，AI 核心功能需登录后使用）' : '' }}</p>
           <BaseButton variant="cta" size="lg" hoverable @click="goTo(loggedIn ? '/interview' : '/login')">
-            立即开始
+            {{ loggedIn ? '立即开始' : '登录并开始使用' }}
             <svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
               <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>

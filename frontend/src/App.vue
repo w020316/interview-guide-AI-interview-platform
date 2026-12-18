@@ -357,12 +357,12 @@
           <div class="footer-copy">
             <span class="footer-copyright">© 2026 OfferGo（AI 智能面试辅助平台） · MIT License</span>
             <div class="footer-links">
-              <button class="version-link" @click="openLegalDialog('terms')">用户协议</button>
-              <button class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
-              <button class="version-link" @click="openLegalDialog('faq')">帮助与 FAQ</button>
-              <button class="version-link" @click="openLegalDialog('feedback')">意见反馈</button>
-              <button class="version-link" @click="openLegalDialog('about')">关于我们</button>
-              <button class="version-link" @click="openChangelog">
+              <button type="button" class="version-link" @click="openLegalDialog('terms')">用户协议</button>
+              <button type="button" class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
+              <button type="button" class="version-link" @click="openLegalDialog('faq')">帮助与 FAQ</button>
+              <button type="button" class="version-link" @click="openLegalDialog('feedback')">意见反馈</button>
+              <button type="button" class="version-link" @click="openLegalDialog('about')">关于我们</button>
+              <button type="button" class="version-link" @click="openChangelog">
                 v{{ CURRENT_VERSION }}
                 <!-- v1.34.1（UX P2-3）：存在未读更新时给一个轻量红点提示，
                      替代「首访直接弹模态框遮挡首屏」的打扰式提醒 -->

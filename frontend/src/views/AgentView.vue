@@ -32,7 +32,7 @@
       </aside>
 
       <!-- 对话主区 -->
-      <main class="chat-main">
+      <div class="chat-main">
         <div ref="chatBox" class="chat-box">
           <!-- 欢迎语 + 推荐提问 -->
           <div v-if="loadingConversation" class="welcome">
@@ -101,7 +101,7 @@
           </BaseButton>
         </div>
         <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 对话记录自动保存</div>
-      </main>
+      </div>
     </div>
   </div>
 </template>

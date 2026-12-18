@@ -54,7 +54,7 @@
     </aside>
 
     <!-- 右侧表单 -->
-    <main class="auth-main">
+    <section class="auth-main" aria-label="账号认证">
       <div class="auth-card fade-in-up">
         <div class="card-header">
           <h2>{{ pageTitle }}</h2>
@@ -114,7 +114,7 @@
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="loginForm.username" type="text" placeholder="请输入用户名" autocomplete="username"
+              <input v-model="loginForm.username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"
                 @keyup.enter="handleLogin" />
             </div>
           </div>
@@ -125,7 +125,7 @@
                 <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="loginForm.password" :type="showLoginPwd ? 'text' : 'password'"
+              <input v-model="loginForm.password" name="password" :type="showLoginPwd ? 'text' : 'password'"
                 placeholder="请输入密码" autocomplete="current-password" @keyup.enter="handleLogin" />
               <button type="button" class="pwd-toggle" @click="showLoginPwd = !showLoginPwd"
                 :aria-label="showLoginPwd ? '隐藏密码' : '显示密码'">
@@ -199,7 +199,7 @@
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="regForm.username" type="text" placeholder="请输入用户名" autocomplete="username"
+              <input v-model="regForm.username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"
                 @keyup.enter="handleRegister" />
             </div>
             <span v-if="regForm.username && !isUsernameValid" class="field-error">{{ regUsernameError }}</span>
@@ -211,7 +211,7 @@
                 <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="regForm.password" :type="showRegPwd ? 'text' : 'password'"
+              <input v-model="regForm.password" name="password" :type="showRegPwd ? 'text' : 'password'"
                 placeholder="请输入密码" autocomplete="new-password" @keyup.enter="handleRegister" />
               <button type="button" class="pwd-toggle" @click="showRegPwd = !showRegPwd"
                 :aria-label="showRegPwd ? '隐藏密码' : '显示密码'">
@@ -234,7 +234,7 @@
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M22 6l-10 7L2 6"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="regForm.email" type="email" placeholder="name@example.com" autocomplete="email"
+              <input v-model="regForm.email" name="email" type="email" placeholder="name@example.com" autocomplete="email"
                 @keyup.enter="handleRegister" />
             </div>
             <span v-if="regForm.email && !isEmailValid" class="field-error">邮箱格式不正确</span>
@@ -351,9 +351,13 @@
           <button class="link-btn" @click="activeTab = activeTab === 'login' ? 'register' : 'login'">
             {{ activeTab === 'login' ? '立即注册' : '去登录' }}
           </button>
+          <template v-if="route.query.redirect">
+            <span class="foot-sep" aria-hidden="true">·</span>
+            <button type="button" class="link-btn" @click="router.push('/jobs')">先逛逛招聘广场</button>
+          </template>
         </p>
       </div>
-    </main>
+    </section>
   </div>
 </template>
 
@@ -404,11 +408,13 @@ const isForgotPage = computed(() => route.path === '/forgot-password')
 const pageTitle = computed(() =>
   isForgotPage.value ? '找回密码' : activeTab.value === 'login' ? '欢迎回来' : '创建账号'
 )
-const pageSubtitle = computed(() =>
-  isForgotPage.value
-    ? '通过注册邮箱核验身份并重置密码'
-    : activeTab.value === 'login' ? '登录后继续你的面试准备' : '注册后即可开始使用'
-)
+const pageSubtitle = computed(() => {
+  if (isForgotPage.value) return '通过注册邮箱核验身份并重置密码'
+  if (route.query.redirect && activeTab.value === 'login') {
+    return '登录后可保存简历分析记录、同步投递看板与面试历史'
+  }
+  return activeTab.value === 'login' ? '登录后继续你的面试准备' : '注册后即可开始使用'
+})
 const agreeTerms = ref(false)
 const loading = ref(false)
 const loginForm = ref({ username: '', password: '' })

@@ -93,7 +93,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/resume': '简历分析',
   '/resume/history': '简历历史',
   '/resume/studio': '简历模板',
-  '/job': '岗位分析',
+  '/job': 'JD 拆解',
   '/jobs': '招聘广场',
   '/agent': 'AI 助手',
   '/career': '职业规划',
