@@ -1,0 +1,106 @@
+/* Shell regions share a single width token, including the compact rail. */
+.rail, .fold, .place, .top-date { display: none; }
+.pocket-logo, .rail .brand-text {
+  font: 750 25px/1.2 "Segoe UI", Arial, var(--font-sans);
+  letter-spacing: -.05em;
+  color: var(--c-text);
+}
+.pocket-logo { display:flex; align-items:center; margin-right:auto; gap:6px; font-size:21px; min-height:48px; }
+.navbar .nav-inner { height:auto; padding:0; max-width:none; }
+.navbar .nav-actions {
+  flex:1; display:flex; align-items:center; min-width:0;
+  padding:0 16px; gap:4px; min-height:64px;
+}
+.navbar .nav-actions :is(.theme-toggle,.user-chip,.menu-toggle,.btn-login,.btn-register,.fold) {
+  min-width:48px; min-height:48px; border:0;
+  box-shadow:none; background:transparent; color:var(--c-text);
+}
+.navbar .nav-actions .theme-toggle svg { width:20px; height:20px; }
+.navbar .nav-actions .btn-login { padding:0 12px; font-size:14px; font-weight:600; }
+.navbar .nav-actions .btn-register {
+  position:relative; isolation:isolate; font-size:14px; padding:0 18px; color:var(--c-surface);
+}
+.navbar .nav-actions .btn-register::before {
+  content:""; position:absolute; inset:4px 0; background:var(--c-text);
+  border-radius:var(--radius-lg); z-index:-1;
+}
+.navbar .nav-actions :is(.theme-toggle,.user-chip,.menu-toggle,.fold,.btn-login):hover {
+  background:var(--c-bg-alt); color:var(--brand-primary); border-radius:var(--radius-lg);
+}
+.navbar :is(.dd-item,.notif-item) { min-height:48px; }
+.navbar :is(button,a,[role=link]):focus-visible { outline:3px solid var(--brand-primary); outline-offset:-2px; }
+.app-footer .peak-logo { width:26px; height:26px; }
+.app-footer .footer-brand .brand-mark { display:none; }
+.app-footer .version-link { background:transparent; color:var(--c-text-tertiary); font-size:13px; }
+.app-wrapper .app-footer { padding:24px 16px; }
+.app-wrapper .main-content { max-width:none; padding:20px 0 36px; }
+@media (min-width:1024px) {
+  .app-wrapper.compact { --rail-size:80px; }
+  .app-wrapper { display:block; padding-left:var(--rail-size); }
+  .navbar, .navbar.scrolled {
+    position:relative; background:transparent; box-shadow:none; border:0; z-index:40;
+  }
+  .navbar .rail {
+    position:fixed; inset:0 auto 0 0; width:var(--rail-size);
+    display:flex; flex-direction:column; align-items:stretch;
+    padding:0 16px 16px; background:var(--c-surface);
+    border-right:1px solid var(--c-border); overflow-y:auto; scrollbar-width:thin;
+  }
+  .rail .nav-brand { flex:none; min-height:84px; padding:0 12px; gap:9px; }
+  .rail .nav-menu { display:flex; flex-direction:column; align-items:stretch; gap:3px; padding-bottom:24px; }
+  .rail .nav-caption { padding:20px 16px 8px; font-size:12px; font-weight:500; letter-spacing:.06em; color:var(--c-text-tertiary); }
+  .rail .nav-divider { display:block; margin:16px 10px 0; width:auto; height:1px; background:var(--c-border); }
+  .rail .nav-link {
+    display:flex; align-items:center; justify-content:flex-start; min-height:48px; width:100%;
+    gap:14px; padding:0 16px; border:none; background:transparent;
+    border-radius:var(--radius-lg); font:500 15px/1.4 var(--font-sans); color:var(--c-text-secondary);
+  }
+  .rail .nav-link::after { display:none; }
+  .rail .nav-link svg:not(.chev) { width:19px; height:19px; opacity:1; stroke-width:1.8; }
+  .rail .nav-link svg path { stroke-width:1.8; }
+  .rail .nav-link:hover { color:var(--c-text); background:var(--c-bg-alt); }
+  .rail .nav-link.active { color:var(--brand-primary); background:var(--brand-primary-50); font-weight:700; }
+  .rail .nav-link .chev { margin-left:auto; transform:rotate(-90deg); }
+  .rail .help-entry { margin-top:auto; flex:none; }
+  /* Keep the flyout outside the independently scrolling rail. */
+  .rail .nav-dropdown .tools-panel {
+    position:fixed; inset:auto auto 16px calc(var(--rail-size) - 6px);
+    width:284px; min-width:0; max-height:calc(100dvh - 32px); overflow:auto;
+    grid-template-columns:1fr; background:var(--c-surface);
+  }
+  .compact .rail :is(.nav-caption,.brand-text-wrap,.nav-link > span,.chev) { display:none; }
+  .compact .rail :is(.nav-brand,.nav-link) { justify-content:center; padding:0; }
+  .compact .rail .nav-divider { margin-block:12px; }
+  .navbar .nav-actions, .app-wrapper .main-content {
+    max-width:calc(1280px + var(--shell-gap) * 2); margin:auto; padding-inline:var(--shell-gap);
+  }
+  .navbar .nav-actions { height:84px; gap:8px; }
+  .navbar .nav-actions .fold {
+    display:grid; place-items:center; margin-left:-14px; cursor:pointer; color:var(--c-text-secondary);
+  }
+  .navbar .place { display:block; margin-right:auto; font-size:19px; font-weight:700; }
+  .navbar .top-date { display:flex; align-items:center; min-height:48px; gap:9px; color:var(--c-text-tertiary); font-size:14px; }
+  .navbar .top-date:hover { color:var(--brand-primary); }
+  .navbar .nav-actions .theme-toggle:not(.bell-btn) { margin-inline:8px; position:relative; }
+  .navbar .theme-toggle:not(.bell-btn)::after { content:""; position:absolute; right:-8px; height:20px; border-right:1px solid var(--c-border); }
+  .navbar :is(.pocket-logo,.menu-toggle,.scroll-progress,.mobile-drawer) { display:none; }
+  .app-wrapper .main-content { padding-top:4px; min-height:calc(100dvh - 84px); }
+  .app-wrapper .main-content > :first-child { padding-inline:0; }
+}
+@media (max-width:1023px) {
+  .app-wrapper .app-footer { padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
+  .app-wrapper .main-content > .auth-page { padding-inline:16px; }
+  .navbar .mobile-drawer { max-height:calc(100dvh - 140px); overflow:auto; }
+}
+@media (max-width:480px) {
+  .navbar .nav-actions { padding-inline:12px; gap:0; }
+  .navbar .nav-actions .btn-register { display:none; }
+  .navbar .nav-actions .btn-login { display:inline-flex; align-items:center; justify-content:center; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rail .nav-link svg { transition:transform var(--transition-base); }
+  .rail .nav-link:hover svg:not(.chev) { transform:translateX(2px); }
+}
+
+@media (min-width:1024px) { .app-wrapper.compact .rail { padding-inline:12px; } }
+@media (prefers-reduced-motion:reduce) { .rail .nav-link svg { transition:none; transform:none; } }

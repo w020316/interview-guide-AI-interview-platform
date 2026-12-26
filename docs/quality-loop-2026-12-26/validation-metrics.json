@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-26",
+  "routes": 26,
+  "final_breakpoints": [
+    375,
+    414,
+    768,
+    1024,
+    1440,
+    1920
+  ],
+  "final_layout_samples": 156,
+  "final_structural_failures": 0,
+  "round1": {
+    "routes": 26,
+    "widths": [
+      375,
+      390,
+      414,
+      768,
+      1024,
+      1440,
+      1920
+    ],
+    "samples": 182,
+    "structural_failures": 0
+  },
+  "round2": {
+    "routes": 26,
+    "widths": [
+      375,
+      390,
+      414,
+      768,
+      1024,
+      1440,
+      1920
+    ],
+    "samples": 182,
+    "structural_failures": 0
+  },
+  "round3_interactions": {
+    "pass": 11,
+    "fail": 0
+  },
+  "existing_shell_interactions": {
+    "pass": 14,
+    "fail": 0
+  },
+  "vitest": {
+    "files_passed": 96,
+    "tests_passed": 1147,
+    "failed": 0
+  },
+  "vue_tsc": {
+    "errors": 0
+  },
+  "production_build": "passed",
+  "wcag21_aa_tokens": {
+    "small_text_minimum": 4.5,
+    "light": {
+      "theme": "light",
+      "primary_text_on_surface": 15.73,
+      "secondary_text_on_surface": 5.94,
+      "primary_button_text_on_fill": 4.92,
+      "tokens": {
+        "--brand-primary": "#c84313",
+        "--c-on-primary": "#ffffff",
+        "--c-surface": "#ffffff",
+        "--c-text": "#232322",
+        "--c-text-tertiary": "#646460"
+      }
+    },
+    "dark": {
+      "theme": "dark",
+      "primary_text_on_surface": 14.92,
+      "secondary_text_on_surface": 6.63,
+      "primary_button_text_on_fill": 7.85,
+      "tokens": {
+        "--brand-primary": "#ff9566",
+        "--c-on-primary": "#311507",
+        "--c-surface": "#211d1a",
+        "--c-text": "#f2f2f0",
+        "--c-text-tertiary": "#a8a29e"
+      }
+    }
+  },
+  "display_frame_rate": "not measured on physical 60Hz display"
+}

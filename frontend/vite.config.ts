@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
           // 平台 Web App Manifest 规范不支持 CSS 变量，只能用实色 hex；
           // 本文件不在 designGuards 的 src/ 扫描域内，故无需白名单条目（见设计 §9）。
           background_color: '#ffffff',
-          theme_color: '#0f766e', // = --brand-primary 当前实值（deep teal-700）
+          theme_color: '#c84313', // --brand-primary 的浅色主题实值
           icons: [
             // 真实 PNG 图标（192/512 各一条 any，外加 maskable），SVG 保留作矢量回退
             { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

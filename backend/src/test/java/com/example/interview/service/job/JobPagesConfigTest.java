@@ -53,6 +53,7 @@ class JobPagesConfigTest {
             TencentCareersJobProvider.class,
             AmazonChinaJobProvider.class,
             MeituanJobProvider.class,
+            MeituanStoreJobProvider.class,
             NeteaseJobProvider.class,
             NvidiaJobProvider.class,
             CiscoJobProvider.class,

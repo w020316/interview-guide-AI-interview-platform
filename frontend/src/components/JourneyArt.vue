@@ -7,7 +7,7 @@
       <circle cx="151" cy="76" r="83" />
       <circle cx="151" cy="76" r="100" />
     </g>
-    <circle cx="151" cy="76" r="57" fill="var(--wb-lime)" stroke="none"/>
+    <circle cx="151" cy="76" r="57" fill="var(--sun)" stroke="none"/>
     <path d="M8 116C44 37 78 151 143 84S212 90 255 34" stroke-dasharray="3 6"/>
     <g class="subject">
       <g v-if="scene === 'voice'" transform="rotate(12 151 76)">
@@ -36,7 +36,7 @@
         <rect x="118" y="38" width="66" height="82" rx="7" transform="rotate(-12 151 79)" fill="var(--wb-peach)"/>
         <g transform="rotate(9 155 76)">
           <rect x="122" y="29" width="66" height="85" rx="7" fill="var(--wb-sheet)"/>
-          <circle cx="140" cy="48" r="7" fill="var(--wb-lime)"/>
+          <circle cx="140" cy="48" r="7" fill="var(--sun)"/>
           <path d="M155 46h20m-20 6h12m-33 16h40m-40 9h30m-30 9h40m-40 9h24"/>
         </g>
       </g>
@@ -51,7 +51,7 @@ defineProps<{ scene: 'paper' | 'voice' | 'plan' | 'growth' | 'compass' }>()
 </script>
 
 <style scoped>
-.journey-art { color: var(--wb-ink); pointer-events: none; }
+.journey-art { color: var(--peak); pointer-events: none; }
 .subject { transform-origin: 151px 76px; }
 @media (prefers-reduced-motion: no-preference) {
   .subject { animation: settle .38s cubic-bezier(.22, 1, .36, 1) both; }

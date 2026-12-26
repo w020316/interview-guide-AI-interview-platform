@@ -3,7 +3,7 @@
     <!-- 左侧品牌展示（桌面端） -->
     <aside class="auth-aside">
       <div class="aside-content">
-        <JourneyArt scene="compass" />
+
         <p class="aside-title">让每一次面试<br />都有备而来。</p>
         <p class="aside-desc">从梳理简历到练习表达，<br />每一步都留在你的工作台。</p>
       </div>
@@ -318,7 +318,7 @@
 </template>
 
 <script setup lang="ts">
-import JourneyArt from '../components/JourneyArt.vue'
+
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -758,7 +758,13 @@ async function handleRegister() {
   padding: clamp(16px, 3vw, 40px);
 }
 .aside-content { text-align: center; padding: 24px; }
-.aside-content .journey-art { width: min(100%, 340px); }
+.auth-aside {
+  align-self: stretch;
+  background: linear-gradient(var(--wb-hero) 36%, transparent 72%),
+              url(../assets/summit.webp) 85% bottom / auto 57% no-repeat;
+  border-radius: var(--radius-xl);
+}
+.aside-content { padding-top: 10%; }
 .aside-title { margin: 16px 0; font: 750 clamp(32px, 3vw, 44px)/1.25 var(--font-title); letter-spacing: -.04em; }
 .aside-desc { color: var(--c-text-secondary); line-height: 1.8; }
 .auth-main { min-width: 0; width: 100%; }

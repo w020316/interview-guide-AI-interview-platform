@@ -201,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -234,7 +235,10 @@ interface ApplicationOption {
   companyName: string
 }
 
-const now = new Date()
+// A date selected on the dashboard opens the exact local day, including adjacent months.
+const requested = useRoute().query.date
+const parsed = typeof requested === 'string' ? new Date(requested + 'T12:00:00') : null
+const now = parsed && Number.isFinite(parsed.getTime()) && toDateString(parsed) === requested ? parsed : new Date()
 const viewYear = ref(now.getFullYear())
 const viewMonth = ref(now.getMonth())
 const selectedDate = ref(toDateString(now))

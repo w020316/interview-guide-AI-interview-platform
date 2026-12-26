@@ -1,6 +1,6 @@
 <template>
   <el-config-provider :locale="zhCn">
-    <div class="app-wrapper">
+    <div class="app-wrapper" :class="{ compact: collapsed }">
       <a class="skip-main" href="#workspace-main">跳到正文</a>
       <!-- 离线横幅（第三批 D）：仅离线时出现，克制、不遮挡导航 -->
       <div v-if="!isOnline" class="offline-banner" role="status" aria-live="polite">
@@ -31,32 +31,27 @@
       </div>
 
       <!-- 顶部导航栏 -->
-      <header ref="navRef" class="navbar" :class="{ scrolled }">
+      <header ref="navRef" class="navbar" :class="{ scrolled }" @focusout="onFocusOut">
         <div class="nav-inner">
-          <div
+          <aside class="rail">
+          <router-link
             class="nav-brand"
+            to="/"
             role="link"
             tabindex="0"
             aria-label="返回首页"
-            @click="router.push('/')"
-            @keyup.enter="router.push('/')"
           >
-            <span class="brand-mark">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
+            <img class="peak-logo" src="/favicon.svg" alt="" width="38" height="38" />
             <div class="brand-text-wrap">
               <span class="brand-text">OfferGo</span>
             </div>
-          </div>
+          </router-link>
 
           <!-- 主菜单（桌面端）：主导航 + 分组下拉，替代此前 13 项平铺 -->
           <nav class="nav-menu" aria-label="主导航">
-            <span class="nav-caption" aria-hidden="true">WORKSPACE</span>
+            <span class="nav-caption" aria-hidden="true">工作空间</span>
             <router-link
-              v-for="item in primaryNav"
+              v-for="item in primaryNav" :title="item.label"
               :key="item.to"
               :to="item.to"
               class="nav-link"
@@ -66,7 +61,7 @@
                 <path :d="ICONS[item.icon]" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span>{{ item.label }}</span>
+              <span>{{ item.to === '/' ? '工作台' : item.label }}</span>
               <!-- M4 角标：未完成的 AI 任务数（口径见 utils/taskBadge.ts，只表达「还有事在跑」） -->
               <span
                 v-if="item.to === '/interview' && taskBadgeCount > 0"
@@ -76,15 +71,23 @@
             </router-link>
 
             <span class="nav-divider" aria-hidden="true" />
-            <span class="nav-caption" aria-hidden="true">YOUR TOOLKIT</span>
+            <span class="nav-caption" aria-hidden="true">求职助手</span>
 
+            <router-link v-for="item in pinnedTools" :key="item.to" :to="item.to"
+              class="nav-link" :class="{ active: isActive(item) }" :title="item.label">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path :d="ICONS[item.icon]" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>{{ item.to === '/agent' ? 'AI 助手' : item.label }}</span>
+            </router-link>
             <div
               class="nav-dropdown"
               @mouseenter="onEnter('tools')"
               @mouseleave="onLeave"
             >
               <button
-                class="nav-link nav-trigger"
+                class="nav-link nav-trigger" title="求职工具"
                 :class="{ active: toolsActive }"
                 type="button"
                 aria-haspopup="true"
@@ -105,7 +108,7 @@
               <transition name="drop">
                 <div v-if="openMenu === 'tools'" class="dropdown-panel tools-panel" role="menu">
                   <router-link
-                    v-for="t in toolNav"
+                    v-for="t in otherTools"
                     :key="t.to"
                     :to="t.to"
                     class="dd-item"
@@ -128,7 +131,29 @@
             </div>
           </nav>
 
+          <button class="nav-link help-entry" type="button" title="帮助中心" @click="openLegalDialog('faq')">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span>帮助中心</span>
+          </button>
+          </aside>
+
           <div class="nav-actions" :class="{ signed: authState.token }">
+            <router-link to="/" class="pocket-logo" aria-label="返回首页">
+              <img src="/favicon.svg" width="32" height="32" alt="">OfferGo
+            </router-link>
+            <button class="fold" type="button" :aria-label="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+                <path d="M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2M9 4v16" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+            </button>
+            <span class="place">{{ place }}</span>
+            <router-link to="/calendar" class="top-date">
+              <svg viewBox="0 0 24 24" fill="none" width="17" height="17" aria-hidden="true">
+                <path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+              </svg>{{ dateLabel }}
+            </router-link>
             <button
               class="theme-toggle"
               :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'"
@@ -373,12 +398,7 @@
       <footer v-if="chromeReady" class="app-footer">
         <div class="footer-inner">
           <div class="footer-brand">
-            <span class="brand-mark">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
+            <img class="peak-logo" src="/favicon.svg" alt="" width="38" height="38" />
             <span>OfferGo</span>
           </div>
           <p class="footer-desc">为下一场面试，认真准备。AI 生成内容仅供参考。</p>
@@ -474,7 +494,13 @@ const navRef = ref<HTMLElement | null>(null)
 const userInitial = computed(() => (authState.username || '?').charAt(0).toUpperCase())
 
 /** 下拉触发器激活态：其下任一子项命中当前路由 */
-const toolsActive = computed(() => toolNav.some((t) => isActive(t)))
+const collapsed = ref(false)
+const pinnedTools = toolNav.filter(item => ['/agent', '/learning', '/history', '/knowledge'].includes(item.to))
+const otherTools = toolNav.filter(item => !pinnedTools.includes(item))
+const place = computed(() => route.path === '/' ? '工作台' :
+  [...primaryNav, ...toolNav].find(isActive)?.label || ({ '/profile': '个人中心', '/admin': '管理后台' } as Record<string, string>)[route.path] || 'OfferGo')
+const dateLabel = new Intl.DateTimeFormat('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'}).format(new Date()).replace('星期','  星期')
+const toolsActive = computed(() => otherTools.some((t) => isActive(t)))
 
 function isActive(item: NavItem): boolean {
   const p = route.path
@@ -496,6 +522,7 @@ function hoverable(): boolean {
 function onEnter(name: 'tools' | 'user') {
   if (!hoverable()) return
   if (hoverTimer) clearTimeout(hoverTimer)
+  notifOpen.value = false
   openMenu.value = name
 }
 
@@ -527,8 +554,16 @@ function onDocClick(e: MouseEvent) {
   if (navRef.value && target && !navRef.value.contains(target)) closeMenu()
 }
 
+function onFocusOut(e: FocusEvent) {
+  const next = e.relatedTarget as Node | null
+  if (navRef.value && next && !navRef.value.contains(next)) {
+    closeMenu()
+    notifOpen.value = false
+  }
+}
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
+  notifOpen.value = false
   if (openMenu.value) closeMenu()
   if (mobileOpen.value) mobileOpen.value = false
 }
@@ -851,107 +886,6 @@ function logout() {
 /* 滚动后浮起：与页面内容分层（参考主流站点滚动抬升） */
 .navbar.scrolled {
   box-shadow: var(--shadow-sm);
-}
-
-/* ── OfferGo 工作台外壳 ── */
-@media (min-width: 1024px) {
-  .app-wrapper {
-    display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-items: stretch;
-  }
-
-  .navbar {
-    position: sticky;
-    grid-column: 1;
-    grid-row: 1 / 3;
-    top: 0;
-    width: 248px;
-    height: 100vh;
-    height: 100dvh;
-    overflow: visible;
-    isolation: isolate;
-    color: var(--wb-sidebar-text);
-    background: var(--wb-sidebar);
-    border: 0;
-    border-right: 1px solid rgba(255, 255, 255, .07);
-    box-shadow: none;
-  }
-
-  .nav-inner {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    height: 100dvh;
-    min-height: 100%;
-    padding: 28px 16px 20px;
-  }
-
-  .nav-brand {
-    flex: none;
-    padding: 0 10px;
-    margin: 0 0 36px;
-  }
-
-  .navbar .brand-mark {
-    width: 35px;
-    height: 35px;
-    color: var(--wb-sidebar);
-    background: var(--wb-lime);
-    border-radius: var(--radius-lg);
-  }
-
-  .navbar .nav-brand:hover .brand-mark { background: var(--wb-lime-hover); }
-  .brand-text { color: var(--wb-sidebar-text); font: 800 18px/1.1 var(--font-title); letter-spacing: -.6px; }
-  .brand-sub { color: var(--wb-sidebar-muted); font-size: 11px; }
-  .nav-menu { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; }
-  .nav-caption { padding: 10px 12px 5px; color: var(--wb-sidebar-muted); font-size: 10px; font-weight: 700; letter-spacing: .13em; }
-  .nav-link {
-    width: 100%;
-    min-height: 44px;
-    justify-content: flex-start;
-    gap: 12px;
-    padding: 0 12px;
-    color: var(--wb-sidebar-muted);
-    font-size: 13px;
-    border-radius: var(--radius-lg);
-  }
-  .nav-link svg { opacity: .82; }
-  .nav-link:hover, .nav-trigger:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
-  .nav-link.active {
-    color: var(--wb-sidebar);
-    background: var(--wb-lime);
-    font-weight: 700;
-  }
-  .nav-link.active svg { opacity: 1; }
-  .nav-divider { display:block; width: 100%; height: 1px; margin: 10px 0; background: var(--wb-sidebar-rule); }
-  .nav-dropdown { width: 100%; }
-  .nav-trigger { justify-content: flex-start; }
-  .nav-trigger .chev { margin-left: auto; }
-  .tools-panel, .user-panel, .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
-  .nav-actions {
-    position:relative;
-    z-index:1;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    width: 100%;
-    margin-top: auto;
-    padding-top: 20px;
-  }
-  .theme-toggle { color: var(--wb-sidebar-muted); border-color: var(--wb-sidebar-control); background: transparent; }
-  .theme-toggle:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
-  .user-chip { justify-content: flex-start; min-height: 48px; padding: 5px 8px; color: var(--wb-sidebar-text); }
-  .user-chip:hover { background: var(--wb-sidebar-hover); }
-  .user-name { color: var(--wb-sidebar-text); }
-  .menu-toggle { display: none !important; }
-  .scroll-progress { display: none; }
-  .main-content { grid-column: 2; grid-row: 1; min-width: 0; width: 100%; padding: 0; }
-  .app-footer { grid-column: 2; grid-row: 2; }
-  .mobile-tabbar { display: none !important; }
 }
 
 .mobile-tabbar { display: none; }
@@ -2082,42 +2016,9 @@ function logout() {
 }
 
 /* Keep workspace colors after the shared header rules above. */
-@media (min-width: 1024px) {
-  .navbar .brand-text { color: var(--wb-sidebar-text); }
-  .navbar .brand-sub { color: var(--wb-sidebar-muted); }
-  .navbar .nav-link { color: var(--wb-sidebar-muted); }
-  .navbar .nav-link:hover,
-  .navbar .nav-trigger:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
-  .navbar .nav-link.active,
-  .navbar .nav-link.active:hover { color: var(--wb-sidebar); background: var(--wb-lime); }
-  .navbar .nav-divider { width: 100%; height: 1px; margin: 10px 0; }
-  .navbar .nav-actions { flex-direction: column; align-items: stretch; margin-top: auto; }
-  .navbar .nav-actions > .btn-login,
-  .navbar .nav-actions > .btn-register { width: 100%; justify-content: center; }
-  .navbar .nav-actions > .btn-login {
-    color: var(--wb-sidebar-text);
-    border-color: var(--wb-sidebar-control);
-    background: transparent;
-  }
-  .navbar .nav-actions > .btn-login:hover {
-    color: var(--wb-sidebar-text);
-    border-color: var(--wb-sidebar-muted);
-    background: var(--wb-sidebar-hover);
-  }
-  .navbar .nav-actions > .theme-toggle {
-    color: var(--wb-sidebar-muted);
-    border-color: var(--wb-sidebar-control);
-    background: transparent;
-  }
-  .navbar .tools-panel,
-  .navbar .user-panel,
-  .navbar .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
-}
 </style>
 
-<!-- 全局（非 scoped）：第三方 ElMessage 的默认过渡作用在 top 上，
-     每弹一条提示都会触发布局重排。改为 transform/opacity 过渡，
-     视觉效果一致，但不再触发布局（阶段五·动效维度实测项）。 -->
+<style scoped src="./styles/shell.css"></style>
 <style>
 .el-message {
   transition: opacity 0.25s ease, transform 0.25s ease;

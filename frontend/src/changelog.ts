@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.111.0'
+export const CURRENT_VERSION = '1.112.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.112.0',
+    date: '2026-12-27',
+    time: '02:50',
+    title: '版本 1.112.0 · 求职工作台视觉升级',
+    items: [
+      { text: '首页新增原创山径主视觉与简历、岗位、JD 和 AI 快捷入口。', level: 'user' },
+      { text: '今日任务可以勾选记录，每周日历可直接打开选中日期。', level: 'user' },
+      { text: '调整侧栏导航、手机布局及深浅色主题，让常用功能更顺手。', level: 'user' },
+    ],
+  },
   {
     version: '1.111.0',
     date: '2026-12-27',
