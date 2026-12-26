@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.109.0'
+export const CURRENT_VERSION = '1.110.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.110.0',
+    date: '2026-12-26',
+    time: '23:45',
+    title: '版本 1.110.0 · 全站视觉细节打磨',
+    items: [
+      '重绘求职功能页的专题标题区，统一插画、章节信息与留白层级。',
+      '完善桌面侧栏、手机底部导航、输入焦点和卡片层次，覆盖全站路由。',
+      '首页强化主视觉与空状态节奏，支持减少动态效果的系统设置。',
+    ],
+  },
   {
     version: '1.109.0',
     date: '2026-12-26',
