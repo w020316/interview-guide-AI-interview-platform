@@ -8,7 +8,7 @@
     <section class="welcome-block">
       <div>
         <p class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p>
-        <h1>早上好，{{ username }}<i>。</i></h1>
+        <h1>{{ greeting }}，{{ username }}<i>。</i></h1>
         <p class="welcome-copy">每一次准备，都会让下一次机会更近一点。</p>
       </div>
       <div class="momentum-chip"><span>✦</span> 你的求职节奏，正在稳步向前</div>
@@ -92,6 +92,13 @@ import { buildTodoView, type TodoTodayResponse } from '../utils/todo'
 interface ApplicationItem { id: number; companyName?: string; title?: string; location?: string | null; status?: string }
 const username = computed(() => authState.username || '同学')
 const now = new Date()
+const greeting = computed(() => {
+  const hour = now.getHours()
+  if (hour < 11) return '早上好'
+  if (hour < 13) return '中午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
 const todayLabel = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)
 const todoLoading = ref(true)
 const todoError = ref('')
