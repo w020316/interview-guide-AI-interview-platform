@@ -2,54 +2,10 @@
   <div class="auth-page">
     <!-- 左侧品牌展示（桌面端） -->
     <aside class="auth-aside">
-      <div class="aside-bg">
-        <div class="aside-glow aside-glow-1"></div>
-        <div class="aside-glow aside-glow-2"></div>
-        <div class="aside-grid"></div>
-      </div>
       <div class="aside-content">
-        <div class="aside-brand">
-          <span class="brand-mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </span>
-          <span class="brand-text">OfferGo</span>
-        </div>
-        <h1 class="aside-title">
-          让每一次面试<br />
-          <span class="text-gradient-static">都有备而来</span>
-        </h1>
-        <p class="aside-desc">AI 驱动的简历分析与模拟面试平台，助你高效备战求职季</p>
-        <ul class="aside-features">
-          <li>
-            <span>简历多维度 AI 评分</span>
-          </li>
-          <li>
-            <span>个性化面试题生成</span>
-          </li>
-          <li>
-            <span>实时流式 AI 提示</span>
-          </li>
-          <li>
-            <span>答题质量自动评估</span>
-          </li>
-        </ul>
-
-        <!-- 产品事实（非装饰）：
-             v1.39.0 去掉 "100% 免费使用" —— 这是典型的「假精确数字」，
-             「100%」不承载任何信息量（要么全免费要么不免费），改成直白的「免费」。 -->
-        <div class="aside-stats">
-          <div class="aside-stat">
-            <div class="aside-stat-num">免费</div>
-            <div class="aside-stat-label">全部功能开放</div>
-          </div>
-          <div class="aside-stat">
-            <div class="aside-stat-num">∞</div>
-            <div class="aside-stat-label">不限次数</div>
-          </div>
-        </div>
+        <JourneyArt scene="compass" />
+        <p class="aside-title">让每一次面试<br />都有备而来。</p>
+        <p class="aside-desc">从梳理简历到练习表达，<br />每一步都留在你的工作台。</p>
       </div>
     </aside>
 
@@ -57,7 +13,7 @@
     <section class="auth-main" aria-label="账号认证">
       <div class="auth-card fade-in-up">
         <div class="card-header">
-          <h2>{{ pageTitle }}</h2>
+          <h1>{{ pageTitle }}</h1>
           <p>{{ pageSubtitle }}</p>
         </div>
 
@@ -108,24 +64,24 @@
 
         <form v-if="!isForgotPage && activeTab === 'login'" @submit.prevent="handleLogin" class="auth-form">
           <div class="field">
-            <label>用户名</label>
+            <label for="login-field-1">用户名</label>
             <div class="input-wrap">
               <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="loginForm.username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"
+              <input id="login-field-1" v-model="loginForm.username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"
                 @keyup.enter="handleLogin" />
             </div>
           </div>
           <div class="field">
-            <label>密码</label>
+            <label for="login-field-2">密码</label>
             <div class="input-wrap">
               <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <input v-model="loginForm.password" name="password" :type="showLoginPwd ? 'text' : 'password'"
+              <input id="login-field-2" v-model="loginForm.password" name="password" :type="showLoginPwd ? 'text' : 'password'"
                 placeholder="请输入密码" autocomplete="current-password" @keyup.enter="handleLogin" />
               <button type="button" class="pwd-toggle" @click="showLoginPwd = !showLoginPwd"
                 :aria-label="showLoginPwd ? '隐藏密码' : '显示密码'">
@@ -362,6 +318,7 @@
 </template>
 
 <script setup lang="ts">
+import JourneyArt from '../components/JourneyArt.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -792,175 +749,40 @@ async function handleRegister() {
 
 <style scoped>
 .auth-page {
-  display: flex;
-  min-height: calc(100vh - 64px);
-  min-height: calc(100dvh - 64px);
-  margin: -32px -24px;
-  /* 抵消父容器 padding，让 auth-page 占满 */
-}
-
-@media (max-width: 768px) {
-  .auth-page {
-    margin: -20px -16px;
-  }
-}
-
-/* ── 左侧品牌区：深墨绿实色背景 ── */
-.auth-aside {
-  position: relative;
-  flex: 0 0 44%;
-  max-width: 600px;
-  background: var(--brand-primary);
-  overflow: hidden;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 1fr);
+  margin: 0;
   align-items: center;
-  justify-content: center;
+  background: var(--wb-hero);
+  border-radius: var(--radius-2xl);
+  padding: clamp(16px, 3vw, 40px);
 }
-
-/* 装饰元素已移除视觉表现，保留类名以兼容模板 */
-.aside-bg,
-.aside-glow,
-.aside-glow-1,
-.aside-glow-2,
-.aside-grid {
-  display: none;
+.aside-content { text-align: center; padding: 24px; }
+.aside-content .journey-art { width: min(100%, 340px); }
+.aside-title { margin: 16px 0; font: 750 clamp(32px, 3vw, 44px)/1.25 var(--font-title); letter-spacing: -.04em; }
+.aside-desc { color: var(--c-text-secondary); line-height: 1.8; }
+.auth-main { min-width: 0; width: 100%; }
+@media (max-width: 1180px) {
+  .auth-page { display: block; padding: 0; background: transparent; }
+  .auth-page .auth-aside { display: none; }
 }
-
-.aside-content {
-  position: relative;
-  z-index: 2;
-  padding: 48px;
-  color: var(--c-on-primary);
-  max-width: 460px;
-}
-
-.aside-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 56px;
-}
-
-/* brand-mark：白色边框 + 白色图标，在深绿背景上 */
-.aside-brand .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: transparent;
-  /* R10-F09：透明按钮的描边是「标识该控件」的唯一视觉信息，须随主题翻转 */
-  border: 1px solid var(--c-on-primary);
-  color: var(--c-on-primary);
-}
-
-.aside-brand .brand-text {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
-  color: var(--c-on-primary);
-}
-
-/* aside-title：衬线字体，编辑风 */
-.aside-title {
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.5px;
-  margin: 0 0 20px;
-  color: var(--c-on-primary);
-}
-
-/* text-gradient-static 在深绿背景上改为浅白色 */
-.aside-title .text-gradient-static {
-  color: var(--c-on-primary);
-  font-family: var(--font-display);
-  font-weight: 600;
-  background: none;
-  -webkit-text-fill-color: var(--c-on-primary);
-}
-
-.aside-desc {
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--c-on-primary);
-  margin: 0 0 36px;
-}
-
-/* aside-features：简洁列表（用原生列表符号，去掉装饰性圆点 span） */
-.aside-features {
-  list-style: disc;
-  padding-left: 20px;
-  margin: 0 0 48px;
-  color: var(--c-on-primary);
-}
-
-.aside-features li {
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--c-on-primary);
-}
-
-/* aside-stats：白色文字 + 半透明背景 */
-.aside-stats {
-  display: flex;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.aside-stat {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.aside-stat-num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--c-on-primary);
-  line-height: 1;
-  margin-bottom: 4px;
-}
-
-.aside-stat-label {
-  font-size: 12px;
-  color: var(--c-on-primary);
-}
-
-/* ── 右侧表单区：暖米白背景 ── */
-.auth-main {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 24px;
-  background: var(--c-bg);
-}
-
-/* auth-card：白底 + 边框 + 阴影 + 大圆角 */
 .auth-card {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-xl);
   padding: 40px;
   width: 100%;
-  max-width: 400px;
-  box-shadow: var(--shadow-lg);
+  margin: auto;
+  max-width: 460px;
+  box-shadow: var(--shadow-sm);
 }
 
 .card-header {
   margin-bottom: 24px;
 }
 
-.card-header h2 {
-  font-family: var(--font-display);
+.card-header h1 {
+  font-family: var(--font-title);
   font-size: 24px;
   font-weight: 700;
   color: var(--c-text);
@@ -1464,7 +1286,7 @@ async function handleRegister() {
 }
 
 /* ── 响应式 ── */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .auth-aside {
     flex: 0 0 38%;
   }
@@ -1489,7 +1311,7 @@ async function handleRegister() {
   }
   .auth-card {
     padding: 28px 24px;
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sm);
     border: 1px solid var(--c-border);
   }
 }

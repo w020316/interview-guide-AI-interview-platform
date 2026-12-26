@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.107.2'
+export const CURRENT_VERSION = '1.108.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.108.0',
+    date: '2026-12-26',
+    time: '22:06',
+    title: '版本 1.108.0 · 求职工作台全站焕新',
+    items: [
+      '求职、面试、学习与账户页面统一更新视觉和导航，手机端同步优化。',
+      '工作台新增岗位、简历、面试和成长专题插画，使用统一的墨绿与暖纸色彩。',
+      '重整登录注册页面与日历触控布局，补全键盘和屏幕阅读器导航提示。',
+    ],
+  },
   {
     version: '1.107.2',
     date: '2026-12-18',

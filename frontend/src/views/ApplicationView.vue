@@ -1,15 +1,14 @@
 <template>
   <div class="app-page">
-    <header class="page-header">
-      <h1>投递看板</h1>
-      <p>本地投递台账：人工确认投递、跟踪回复、针对岗位定制简历。平台不代替你投递，只帮你把「投了什么、谁回了、该催谁」管清楚。</p>
+    <WorkspaceLead chapter="岗位探索" title="投递看板" scene="plan"
+      summary="记录投递和回复，安排下一次跟进。实际投递请前往招聘方官网。">
       <div class="page-actions">
         <BaseButton variant="primary" @click="openManual()">新增投递</BaseButton>
         <BaseButton variant="ghost" @click="openNotice">粘贴通知识别</BaseButton>
         <BaseButton variant="ghost" @click="exportCsv">导出 CSV</BaseButton>
         <BaseButton variant="ghost" @click="openImport">从表格导入</BaseButton>
       </div>
-    </header>
+    </WorkspaceLead>
 
     <!-- 加载骨架 -->
     <div v-if="loading" class="card skeleton-card">
@@ -581,6 +580,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
@@ -1441,10 +1441,6 @@ function actionVariant(action: string) {
 
 <style scoped>
 .app-page { max-width: 1080px; margin: 0 auto; }
-.page-header { margin-bottom: 24px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; line-height: 1.7; }
-
 .card { background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 18px 20px; margin-bottom: 16px; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; margin-bottom: 16px; }

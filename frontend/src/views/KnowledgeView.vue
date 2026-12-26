@@ -1,9 +1,7 @@
 <template>
   <div class="knowledge-page">
-    <header class="page-header">
-      <h1>知识库</h1>
-      <p>导入面试知识点 / 八股文，AI 将基于知识库增强问答；并关联每次模拟面试的错题与题目汇总</p>
-    </header>
+    <WorkspaceLead chapter="面试训练" title="面试知识库" scene="paper"
+      summary="搜索笔记或直接提问，也可以把面试资料导入自己的知识库。" />
 
     <!-- 知识库状态提示（v1.34.1 UX P3-5）：
          知识库依赖外部 Embedding 服务，故障时此前完全静默——用户只会觉得"怎么搜都搜不到"。
@@ -307,6 +305,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import renderMarkdown from '../utils/markdown'
@@ -622,26 +621,6 @@ function formatTime(t?: string) {
 .knowledge-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 24px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-  font-family: var(--font-display);
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
-  line-height: 1.6;
 }
 
 /* ── Tab ── */

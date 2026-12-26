@@ -1,10 +1,7 @@
 <template>
   <div class="book-page">
-    <header class="page-header head-row">
-      <div>
-        <h1>错题本</h1>
-        <p>评分低于阈值的题目，重点回顾薄弱题型</p>
-      </div>
+    <WorkspaceLead chapter="学习中心" title="错题本" scene="paper"
+      summary="选择分数线，集中练习还不熟悉的题目。">
       <div class="head-actions">
         <BaseButton v-if="items.length" variant="ghost" :disabled="exporting" @click="exportMd">
           {{ exporting ? '导出中…' : '导出 Markdown' }}
@@ -19,7 +16,7 @@
           针对错题重新练习
         </BaseButton>
       </div>
-    </header>
+    </WorkspaceLead>
 
     <!-- 阈值筛选 -->
     <section class="filter-bar fade-in-up">
@@ -112,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -239,10 +237,6 @@ function exportCsv() { return exportBook('csv') }
 
 <style scoped>
 .book-page { max-width: 900px; margin: 0 auto; }
-.page-header { margin-bottom: 24px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; }
-
 /* margin-bottom 18 → 16：全站纵向节奏走 4/8 栅格，18 会让筛选条与列表差半格 */
 .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 14px 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 .filter-label { font-size: 13px; color: var(--c-text-secondary); }

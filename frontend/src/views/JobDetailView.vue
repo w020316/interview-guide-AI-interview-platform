@@ -24,6 +24,7 @@
     <!-- 详情 -->
     <template v-else>
       <header class="detail-header">
+        <JourneyArt scene="compass" />
         <div class="detail-top">
           <BaseTag size="sm">{{ job.platform || '岗位来源' }}</BaseTag>
           <span v-if="job.recruitType" class="detail-type">{{ recruitTypeLabel(job.recruitType) }}</span>
@@ -87,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import JourneyArt from '../components/JourneyArt.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

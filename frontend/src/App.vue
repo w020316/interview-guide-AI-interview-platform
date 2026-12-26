@@ -1,6 +1,7 @@
 <template>
   <el-config-provider :locale="zhCn">
     <div class="app-wrapper">
+      <a class="skip-main" href="#workspace-main">跳到正文</a>
       <!-- 离线横幅（第三批 D）：仅离线时出现，克制、不遮挡导航 -->
       <div v-if="!isOnline" class="offline-banner" role="status" aria-live="polite">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -48,12 +49,12 @@
             </span>
             <div class="brand-text-wrap">
               <span class="brand-text">OfferGo</span>
-              <span class="brand-sub">AI 智能面试辅助平台</span>
             </div>
           </div>
 
           <!-- 主菜单（桌面端）：主导航 + 分组下拉，替代此前 13 项平铺 -->
           <nav class="nav-menu" aria-label="主导航">
+            <span class="nav-caption" aria-hidden="true">WORKSPACE</span>
             <router-link
               v-for="item in primaryNav"
               :key="item.to"
@@ -75,6 +76,7 @@
             </router-link>
 
             <span class="nav-divider" aria-hidden="true" />
+            <span class="nav-caption" aria-hidden="true">YOUR TOOLKIT</span>
 
             <div
               class="nav-dropdown"
@@ -126,7 +128,7 @@
             </div>
           </nav>
 
-          <div class="nav-actions">
+          <div class="nav-actions" :class="{ signed: authState.token }">
             <button
               class="theme-toggle"
               :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'"
@@ -249,7 +251,7 @@
               <button class="btn-register" @click="router.push('/register')">免费注册</button>
             </template>
 
-            <!-- 移动端菜单开关（≤960px 时替代横向滚动菜单）
+            <!-- 移动端菜单开关（≤1023px 时替代横向滚动菜单）
                  ⚠️ 图标必须走 SVG，不能再用三个空 <span> 画横杠：
                  空 span 没有内容宽度，只能靠父级 flex 的 align-items:stretch
                  隐式拉伸成 26px 长的横杠。一旦引擎/UA 把它解析成 center/start
@@ -357,7 +359,7 @@
       <!-- 主内容区
            RouteErrorBoundary：页面级渲染异常在这里被接住并给出可操作的兜底页，
            而不是把 <main> 留成空白（v1.76.1，起因见组件内注释） -->
-      <main class="main-content">
+      <main id="workspace-main" class="main-content" tabindex="-1">
         <RouteErrorBoundary>
           <router-view v-slot="{ Component }">
             <component :is="Component" />
@@ -379,13 +381,13 @@
             </span>
             <span>OfferGo</span>
           </div>
-          <p class="footer-desc">OfferGo · AI 智能面试辅助平台 —— 基于 Spring Boot 4.1 + Spring AI 2.0 + Vue 3 构建的智能面试准备平台 · AI 生成内容仅供参考</p>
+          <p class="footer-desc">为下一场面试，认真准备。AI 生成内容仅供参考。</p>
           <!-- v1.93.0 移动端修复：版权与链接拆成两层 flex 容器。
                此前是一段行内文字后面跟 6 个 48px 高的胶囊按钮，靠 margin-left 挤在一起，
                窄屏换行后行与行之间没有 gap（还带着 -4px 负边距），实测 390 宽下
                两行按钮直接叠在一起，看起来像一堆错位的标签。 -->
           <div class="footer-copy">
-            <span class="footer-copyright">© 2026 OfferGo（AI 智能面试辅助平台） · MIT License</span>
+            <span class="footer-copyright">© 2026 OfferGo · MIT License</span>
             <div class="footer-links">
               <button type="button" class="version-link" @click="openLegalDialog('terms')">用户协议</button>
               <button type="button" class="version-link" @click="openLegalDialog('privacy')">隐私政策</button>
@@ -476,6 +478,7 @@ const toolsActive = computed(() => toolNav.some((t) => isActive(t)))
 
 function isActive(item: NavItem): boolean {
   const p = route.path
+  if (item.to === '/resume') return p === '/resume' || p === '/resume/history'
   if (item.match) return item.match.includes(p)
   if (item.exact) return p === item.to
   return p === item.to || p.startsWith(item.to + '/')
@@ -867,7 +870,8 @@ function logout() {
     width: 248px;
     height: 100vh;
     height: 100dvh;
-    overflow-y: auto;
+    overflow: visible;
+    isolation: isolate;
     color: var(--wb-sidebar-text);
     background: var(--wb-sidebar);
     border: 0;
@@ -880,12 +884,13 @@ function logout() {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    height: 100%;
+    height: 100dvh;
     min-height: 100%;
     padding: 28px 16px 20px;
   }
 
   .nav-brand {
+    flex: none;
     padding: 0 10px;
     margin: 0 0 36px;
   }
@@ -901,7 +906,8 @@ function logout() {
   .navbar .nav-brand:hover .brand-mark { background: var(--wb-lime-hover); }
   .brand-text { color: var(--wb-sidebar-text); font: 800 18px/1.1 var(--font-title); letter-spacing: -.6px; }
   .brand-sub { color: var(--wb-sidebar-muted); font-size: 11px; }
-  .nav-menu { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; }
+  .nav-menu { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; }
+  .nav-caption { padding: 10px 12px 5px; color: var(--wb-sidebar-muted); font-size: 10px; font-weight: 700; letter-spacing: .13em; }
   .nav-link {
     width: 100%;
     min-height: 44px;
@@ -920,12 +926,14 @@ function logout() {
     font-weight: 700;
   }
   .nav-link.active svg { opacity: 1; }
-  .nav-divider { width: 100%; height: 1px; margin: 10px 0; background: var(--wb-sidebar-rule); }
+  .nav-divider { display:block; width: 100%; height: 1px; margin: 10px 0; background: var(--wb-sidebar-rule); }
   .nav-dropdown { width: 100%; }
   .nav-trigger { justify-content: flex-start; }
   .nav-trigger .chev { margin-left: auto; }
   .tools-panel, .user-panel, .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
   .nav-actions {
+    position:relative;
+    z-index:1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -948,7 +956,7 @@ function logout() {
 
 .mobile-tabbar { display: none; }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .mobile-tabbar {
     position: fixed;
     z-index: calc(var(--z-sticky) + 1);
@@ -1936,8 +1944,8 @@ function logout() {
   }
 }
 
-/* ≤960px：主导航收进汉堡抽屉（v1.37.0：替代此前的横向滚动菜单） */
-@media (max-width: 960px) {
+/* ≤1023px：主导航收进汉堡抽屉（v1.37.0：替代此前的横向滚动菜单） */
+@media (max-width: 1023px) {
   .nav-inner {
     height: 56px;
     padding: 0 16px;
@@ -2029,7 +2037,7 @@ function logout() {
  * 放在文件末尾，故意压过上面的 44px 基础档（同优先级、后写者胜）。
  * 桌面保留 44px：64px 高的导航栏里塞 48px 图标按钮会挤压品牌区，
  * 而鼠标的指向精度远高于手指，44px 已满足桌面可达性。 */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .theme-toggle,
   .menu-toggle,
   .user-chip {
@@ -2147,56 +2155,4 @@ function logout() {
   color: var(--c-text);
 }
 
-/* ── Shared product framing for every feature route ── */
-.main-content > :is(
-  .home, .admin-page, .agent-page, .app-page, .calendar-page, .career-page,
-  .favorites-page, .history-page, .interview-page, .job-page, .job-detail-page,
-  .jobs-page, .knowledge-page, .learning-page, .not-found, .oauth-page,
-  .profile-page, .progress-page, .resume-history-page, .studio-page,
-  .resume-page, .salary-page, .book-page
-) {
-  box-sizing: border-box;
-  width: min(1280px, 100%);
-  min-width: 0;
-  margin-inline: auto;
-  padding-inline: clamp(16px, 3vw, 32px);
-}
-
-.main-content :is(.card, .panel, .stat-card, .module-card, .fav-card, .cal-card,
-  .setup-card, .answer-card, .book-card, .history-card, .result-card, .salary-card,
-  .career-card, .resume-card, .job-card, .progress-card, .chart-card) {
-  border-color: var(--c-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xs);
-}
-
-.main-content :is(.page-header, .admin-header, .page-head) {
-  min-width: 0;
-}
-
-@media (max-width: 768px) {
-  .main-content > :is(
-    .home, .admin-page, .agent-page, .app-page, .calendar-page, .career-page,
-    .favorites-page, .history-page, .interview-page, .job-page, .job-detail-page,
-    .jobs-page, .knowledge-page, .learning-page, .not-found, .oauth-page,
-    .profile-page, .progress-page, .resume-history-page, .studio-page,
-    .resume-page, .salary-page, .book-page
-  ) {
-    padding-inline: 16px;
-  }
-
-  .main-content :is(.page-header, .admin-header, .page-head) {
-    gap: 12px;
-  }
-
-  .main-content :is(.stats-grid, .stat-grid, .stats, .cards, .module-grid) {
-    min-width: 0;
-  }
-
-  .main-content :is(.card, .panel, .stat-card, .module-card, .fav-card, .cal-card,
-    .setup-card, .answer-card, .book-card, .history-card, .result-card, .salary-card,
-    .career-card, .resume-card, .job-card, .progress-card, .chart-card) {
-    border-radius: var(--radius-lg);
-  }
-}
 </style>

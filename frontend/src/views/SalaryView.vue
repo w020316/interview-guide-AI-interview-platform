@@ -1,12 +1,7 @@
 <template>
   <div class="salary-page">
-    <header class="page-header">
-      <h1>谈薪助手</h1>
-      <p>
-        把「该报多少、offer 值不值、被压价怎么回」拆成能照着做的下一步。金额只按你自己填的数字换算，
-        没填就留空 —— 不编造任何市场行情。
-      </p>
-    </header>
+    <WorkspaceLead chapter="求职工具" title="谈薪助手" scene="growth"
+      summary="把该报多少、offer 值不值、被压价怎么回拆成下一步。金额只按你填的数字换算，没填就留空，不编造任何市场行情。" />
 
     <!-- ── 输入 ── -->
     <section class="card">
@@ -189,6 +184,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 /**
  * 谈薪助手（v1.85.0）
  *
@@ -266,25 +262,6 @@ async function doCoach(): Promise<void> {
 .salary-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 24px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
-  line-height: 1.7;
 }
 
 .card {

@@ -14,15 +14,15 @@
 
 :root {
   /* ── 品牌色：深墨绿（专业、沉稳、有辨识度） ── */
-  --brand-primary: #0f766e;           /* 深墨绿 teal-700 */
-  --brand-primary-hover: #115e59;     /* teal-800 */
-  --brand-primary-active: #134e4a;    /* teal-900 */
-  --brand-primary-light: #f0fdfa;     /* teal-50 */
-  --brand-primary-50: #f0fdfa;
-  --brand-primary-100: #ccfbf1;
-  --brand-primary-200: #99f6e4;
+  --brand-primary: #215c46;           /* 深墨绿 teal-700 */
+  --brand-primary-hover: #194a38;     /* teal-800 */
+  --brand-primary-active: #173d32;    /* teal-900 */
+  --brand-primary-light: #eef5ec;     /* teal-50 */
+  --brand-primary-50: #eef5ec;
+  --brand-primary-100: #deeddc;
+  --brand-primary-200: #b8d7ba;
   /* 压在「实色品牌底」上的内容色。
-   * ⚠️ 必须随主题翻转：浅色主题品牌底是深墨绿 #0f766e（白字 5.39:1），
+   * ⚠️ 必须随主题翻转：浅色主题品牌底是深墨绿 #215c46（白字 5.39:1），
    * 而暗色主题把品牌色提亮成 #14b8a6 —— 白字压在上面只有 2.49:1，
    * 既不过 WCAG AA 正文 4.5 也不过大字 3.0。暗色下必须改用深色字。
    * 凡 background 为 var(--brand-primary[-hover|-active]) 的规则，文字一律用它。 */
@@ -34,7 +34,7 @@
   /* 与主题无关的「品牌墨绿墨迹」：只用于**背景固定为浅色**的场景
    * （如白底反色 CTA 按钮）。暗色下品牌色会提亮，若用 --brand-primary
    * 就会在固定白底上退化成 2.49:1，故此处刻意不翻转。 */
-  --c-brand-ink: #0f766e;
+  --c-brand-ink: #215c46;
   /* ── 纸面（v1.67.0 · 简历模板预览与导出）────────────────────────────
    * 简历预览是「一张纸」：纸面恒为亮底，正文恒为深墨。
    * 若复用 --c-surface / --c-text，暗色主题下纸面会翻成深色、正文翻成近白，
@@ -43,14 +43,14 @@
    * 只把暗色环境下的纸面从纯白降到 #f7f6f4 以减少眩光。
    * 强调色不新增：纸面用已定义的 --c-brand-ink（同为不翻转的墨绿）。 */
   --c-paper: #ffffff;
-  --c-paper-ink: #1c1917;
+  --c-paper-ink: #162f25;
   --c-paper-ink-soft: #57534e;
   --c-paper-rule: #e0ddd9;
   --brand-accent: #c2410c;            /* 赭石橙，用于强调点缀 */
   --brand-accent-hover: #9a3412;
   --brand-accent-light: #fff7ed;
-  --brand-gradient: linear-gradient(135deg, #0f766e 0%, #134e4a 100%);
-  --brand-gradient-soft: linear-gradient(135deg, #f0fdfa 0%, #f5f5f4 100%);
+  --brand-gradient: linear-gradient(135deg, #215c46 0%, #173d32 100%);
+  --brand-gradient-soft: linear-gradient(135deg, #eef5ec 0%, #f0f3ed 100%);
   --brand-glow: 0 4px 14px rgba(15, 118, 110, 0.15);
   --brand-glow-strong: 0 8px 24px rgba(15, 118, 110, 0.2);
 
@@ -82,11 +82,11 @@
   --score-fail: var(--c-danger);
 
   /* ── 图表色（v1.48.0）：单色系墨绿明度梯度，替代蓝/紫并置（紫色尤其 AI 味） ── */
-  --chart-1: #134e4a;
-  --chart-2: #0f766e;
+  --chart-1: #173d32;
+  --chart-2: #215c46;
   --chart-3: #14b8a6;
   --chart-4: #5eead4;
-  --chart-5: #99f6e4;
+  --chart-5: #b8d7ba;
 
   /* ── v4 点缀色：琥珀金（gold-standard 斩获感，仅关键结果/正向反馈/主 CTA 亮点使用） ── */
   --c-accent: #b45309;
@@ -95,24 +95,28 @@
   --c-accent-line: #fde68a;
 
   /* ── 中性色：暖色调，避免冷冰冰 ── */
-  --c-bg: #fafaf9;                    /* stone-50 暖米白 */
-  --c-bg-alt: #f5f5f4;                /* stone-100 */
-  --c-bg-soft: #fafaf9;
+  --c-bg: #f7f8f3;                    /* stone-50 暖米白 */
+  --c-bg-alt: #f0f3ed;                /* stone-100 */
+  --c-bg-soft: #f7f8f3;
   --c-surface: #ffffff;
   --c-surface-elevated: #ffffff;
-  --c-border: #e7e5e4;                /* stone-200 */
+  --c-border: #dfe5dc;                /* stone-200 */
   --c-navbar: rgba(255, 255, 255, 0.95); /* 导航栏背景（v1.33 P2-I1 暗色适配） */
-  --c-border-light: #f5f5f4;
+  --c-border-light: #f0f3ed;
   --c-border-strong: #d6d3d1;         /* stone-300 */
-  --c-text: #1c1917;                  /* stone-900 */
-  --c-text-secondary: #44403c;        /* stone-700 */
-  --c-text-tertiary: #635e59;         /* 阶段五：加深至 ≥5.8:1，确保浅灰底也达标 */
-  /* v1.48.0：原 #a8a29e 在 #fff 上仅 2.51:1；阶段五再加深至 #6e6863，在 #fafaf9/#f5f5f4 底上均 ≥4.75:1 */
-  --c-text-quaternary: #6e6863;
+  --c-text: #162f25;                  /* stone-900 */
+  --c-text-secondary: #394e44;        /* stone-700 */
+  --c-text-tertiary: #506258;         /* 阶段五：加深至 ≥5.8:1，确保浅灰底也达标 */
+  /* v1.48.0：原 #a8a29e 在 #fff 上仅 2.51:1；阶段五再加深至 #58685d，在 #f7f8f3/#f0f3ed 底上均 ≥4.75:1 */
+  --c-text-quaternary: #58685d;
 
   /* OfferGo 工作台视觉令牌 */
+  --wb-ink: #173d32;
+  --wb-sheet: #fffef6;
+  --wb-peach: #f2ae77;
   --wb-sidebar: #173d32;
   --wb-sidebar-text: #f2f5ed;
+  --wb-sidebar-ink: #173d32;
   --wb-sidebar-muted: #c0d1c6;
   --wb-sidebar-hover: rgba(255, 255, 255, .08);
   --wb-sidebar-rule: rgba(255, 255, 255, .13);
@@ -121,7 +125,7 @@
   --wb-lime-hover: #e1f58c;
   --wb-hero: #e8f0e7;
   --wb-hero-border: #dfe8dc;
-  --wb-hero-ink: #537c60;
+  --wb-hero-ink: #3e634b;
   --wb-hero-mark: #c1d99e;
   --wb-glass: rgba(255, 255, 252, .91);
   --wb-glass-border: rgba(255, 255, 255, .78);
@@ -567,6 +571,7 @@ p {
 [data-theme='dark'] {
   --wb-sidebar: #102c25;
   --wb-sidebar-text: #e6eee7;
+  --wb-sidebar-ink: #102c25;
   --wb-sidebar-muted: #b4c9ba;
   --wb-sidebar-hover: rgba(255, 255, 255, .07);
   --wb-sidebar-rule: rgba(255, 255, 255, .12);
@@ -596,7 +601,7 @@ p {
   --c-on-primary: #062e29;
   /* #341210 on #f87171 = 5.9:1（白字仅 2.77:1） */
   --c-on-danger: #341210;
-  --brand-gradient: linear-gradient(135deg, #0f766e 0%, #0b2321 100%);
+  --brand-gradient: linear-gradient(135deg, #215c46 0%, #0b2321 100%);
   --brand-gradient-soft: linear-gradient(135deg, #12322e 0%, #211d1a 100%);
   --brand-glow: 0 4px 14px rgba(20, 184, 166, 0.18);
   --brand-glow-strong: 0 8px 24px rgba(20, 184, 166, 0.28);
@@ -628,7 +633,7 @@ p {
   --score-fail: var(--c-danger);
 
   /* 图表色（暗色）：提亮墨绿梯度，保证深底可辨 */
-  --chart-1: #99f6e4;
+  --chart-1: #b8d7ba;
   --chart-2: #5eead4;
   --chart-3: #2dd4bf;
   --chart-4: #14b8a6;
@@ -650,7 +655,7 @@ p {
   --c-navbar: rgba(23, 20, 18, 0.95);
   --c-border-light: #28231f;
   --c-border-strong: #3f3832;
-  --c-text: #f5f5f4;
+  --c-text: #f0f3ed;
   --c-text-secondary: #d6d3d1;
   --c-text-tertiary: #a8a29e;
   /* v1.48.0：原 #78716c 在 #211d1a 上仅 3.49:1，提到 #8a847e → 4.56:1 */

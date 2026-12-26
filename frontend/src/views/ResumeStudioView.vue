@@ -2,17 +2,12 @@
   <div class="studio-page">
     <!-- ══════════════ 浏览态：我的简历 + 模板库 ══════════════ -->
     <template v-if="mode === 'browse'">
-      <header class="page-head">
-        <div>
-          <h1 class="page-title">简历模板</h1>
-          <p class="page-desc">
-            选一套版式，把内容填进去，导出成可直接上传的 PDF。所有内容都存在你自己的账号里。
-          </p>
-        </div>
-        <BaseButton v-if="documents.length" variant="primary" @click="showPicker = true">
+      <WorkspaceLead chapter="简历工坊" title="简历模板" scene="paper"
+      summary="选一套版式，填写经历后即可导出 PDF。草稿保存在你的账号里。">
+      <BaseButton v-if="documents.length" variant="primary" @click="showPicker = true">
           新建简历
         </BaseButton>
-      </header>
+    </WorkspaceLead>
 
       <!-- 我的简历 -->
       <section v-if="documents.length" class="section">
@@ -206,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 /**
  * 简历工作台（v1.67.0）
  *
@@ -635,14 +631,6 @@ watch(mode, async () => {
 }
 
 /* ── 页头 ── */
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 32px;
-}
-
 .page-title {
   margin: 0 0 8px;
   font-family: var(--font-display);
@@ -1200,11 +1188,6 @@ watch(mode, async () => {
 @media (max-width: 768px) {
   .studio-page {
     padding: 20px 16px 48px;
-  }
-
-  .page-head {
-    flex-direction: column;
-    gap: 16px;
   }
 
   .tpl-grid {

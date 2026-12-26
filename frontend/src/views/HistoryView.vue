@@ -1,9 +1,7 @@
 <template>
   <div class="history-page">
-    <header class="page-header">
-      <h1>历史面试记录</h1>
-      <p>回顾历次模拟面试的题目、回答与评分</p>
-    </header>
+    <WorkspaceLead chapter="面试训练" title="面试记录" scene="voice"
+      summary="回看每轮面试的题目、回答和评分，挑一道题再练一次。" />
 
     <!-- 加载骨架 -->
     <div v-if="loading" class="session-list">
@@ -170,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -489,24 +488,6 @@ function statusText(status: string) {
 .history-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
 }
 
 /* ── 空状态 ── */

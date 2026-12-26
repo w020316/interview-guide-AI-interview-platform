@@ -1,9 +1,7 @@
 <template>
   <div class="favorites-page">
-    <header class="page-header">
-      <h1>收藏夹</h1>
-      <p>集中回看收藏的重点题目与薄弱点</p>
-    </header>
+    <WorkspaceLead chapter="学习中心" title="收藏夹" scene="paper"
+      summary="比较心仪的岗位，重温收藏的面试题。" />
 
     <!-- 岗位收藏 · 偏好四档（第三批 H）：分段标记 + 按档筛选 + 纯前端批量对比 -->
     <section class="jobpref-section fade-in-up">
@@ -235,6 +233,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -466,10 +465,6 @@ function fmtDate(dt?: string) {
 
 <style scoped>
 .favorites-page { max-width: 900px; margin: 0 auto; }
-.page-header { margin-bottom: 24px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; }
-
 .list { display: flex; flex-direction: column; gap: 12px; }
 .list-meta { font-size: 13px; color: var(--c-text-tertiary); }
 

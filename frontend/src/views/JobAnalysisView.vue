@@ -1,15 +1,13 @@
 <template>
   <div class="job-page">
-    <header class="page-header">
-      <h1>岗位分析</h1>
-      <p>深度拆解 JD、诊断简历匹配度、一键生成求职信</p>
-    </header>
+    <WorkspaceLead chapter="岗位探索" title="JD 拆解" scene="compass"
+      summary="读懂岗位要求，对照简历找出差距，再起草求职信。" />
 
     <!-- Tab 切换 -->
     <div class="tab-switch">
-      <button :class="{ active: tab === 'analyze' }" @click="tab = 'analyze'">JD 岗位分析</button>
-      <button :class="{ active: tab === 'gap' }" @click="tab = 'gap'">差距诊断</button>
-      <button :class="{ active: tab === 'letter' }" @click="tab = 'letter'">求职信生成</button>
+      <button :aria-pressed="tab === 'analyze'" :class="{ active: tab === 'analyze' }" @click="tab = 'analyze'">JD 岗位分析</button>
+      <button :aria-pressed="tab === 'gap'" :class="{ active: tab === 'gap' }" @click="tab = 'gap'">差距诊断</button>
+      <button :aria-pressed="tab === 'letter'" :class="{ active: tab === 'letter' }" @click="tab = 'letter'">求职信生成</button>
     </div>
 
     <!-- Tab 1: JD 岗位分析 -->
@@ -313,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -722,25 +721,6 @@ function gapStatusClass(status: string): string {
 .job-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 28px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-  font-family: var(--font-display);
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
 }
 
 /* ── Tab 切换 ── */

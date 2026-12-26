@@ -1,21 +1,16 @@
 <template>
   <div class="resume-page">
-    <header class="page-header">
-      <div class="header-row">
-        <div>
-          <h1>简历分析</h1>
-          <p>AI 从多维度评估你的简历，给出可执行的改进建议</p>
-        </div>
-        <router-link to="/resume/history" class="history-link-btn">历史记录 / 多版本对比 →</router-link>
-      </div>
-    </header>
+    <WorkspaceLead chapter="简历工坊" title="简历分析" scene="paper"
+      summary="上传简历或粘贴内容，看看哪些经历值得写得更具体。">
+      <router-link to="/resume/history" class="history-link-btn">简历历史与对比</router-link>
+    </WorkspaceLead>
 
     <!-- 输入区 -->
     <div class="input-section">
       <div class="tab-switch">
-        <button :class="{ active: tab === 'upload' }" @click="tab = 'upload'">上传文件</button>
-        <button :class="{ active: tab === 'import' }" @click="tab = 'import'">从其他平台导入</button>
-        <button :class="{ active: tab === 'text' }" @click="tab = 'text'">粘贴文本</button>
+        <button :aria-pressed="tab === 'upload'" :class="{ active: tab === 'upload' }" @click="tab = 'upload'">上传文件</button>
+        <button :aria-pressed="tab === 'import'" :class="{ active: tab === 'import' }" @click="tab = 'import'">从其他平台导入</button>
+        <button :aria-pressed="tab === 'text'" :class="{ active: tab === 'text' }" @click="tab = 'text'">粘贴文本</button>
       </div>
 
       <div v-if="tab === 'upload'" class="upload-area">
@@ -429,6 +424,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1137,25 +1133,6 @@ function formatDate() {
 .resume-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  font-family: var(--font-display);
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
 }
 
 /* ── Tab 切换（模式切换型）──
@@ -2355,9 +2332,6 @@ function formatDate() {
   }
   .analysis-grid {
     grid-template-columns: 1fr;
-  }
-  .page-header h1 {
-    font-size: 24px;
   }
 }
 

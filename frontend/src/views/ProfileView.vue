@@ -1,9 +1,7 @@
 <template>
   <div class="profile-page">
-    <header class="page-header">
-      <h1>个人中心</h1>
-      <p>查看你的面试准备进度与历史数据统计</p>
-    </header>
+    <WorkspaceLead chapter="账户设置" title="个人中心" scene="growth"
+      summary="查看练习统计，管理个人数据和账户安全。" />
 
     <!-- 加载骨架 -->
     <div v-if="loading" class="stats-grid">
@@ -333,6 +331,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, reactive, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -867,24 +866,6 @@ function fmtRelative(iso: string): string {
 .profile-page {
   max-width: 1080px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
 }
 
 /* ── 数据卡片 ── */

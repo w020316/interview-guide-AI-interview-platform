@@ -1,9 +1,7 @@
 <template>
   <div class="calendar-page">
-    <header class="page-header">
-      <h1>面试日历</h1>
-      <p>规划每一场面试与准备节点，掌控求职节奏</p>
-    </header>
+    <WorkspaceLead chapter="学习中心" title="面试日历" scene="plan"
+      summary="选中日期，查看当天安排或添加准备事项。" />
 
     <!-- 顶部统计 + 新增 -->
     <section class="cal-toolbar fade-in-up">
@@ -61,6 +59,8 @@
           v-for="cell in days"
           :key="cell.date"
           class="day-cell"
+          :aria-label="cell.date + '，' + dayEvents(cell.date).length + ' 项日程'"
+          :aria-pressed="selectedDate === cell.date"
           :class="{
             'is-out': !cell.inMonth,
             'is-today': cell.isToday,
@@ -201,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
@@ -448,10 +449,6 @@ onMounted(load)
 
 <style scoped>
 .calendar-page { max-width: 1080px; margin: 0 auto; }
-.page-header { margin-bottom: 24px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; }
-
 /* 工具行 */
 .cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 .toolbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -538,7 +535,13 @@ onMounted(load)
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
 @media (max-width: 640px) {
-  .day-cell { min-height: 64px; }
+  .day-cell { min-height: 64px; padding: 0; display:grid; place-items:center; }
+  .day-grid,.week-row { gap: clamp(2px, 1vw, 6px); }
+  .day-events { display:none; }
+  .day-cell.has-event::after { bottom: 5px; }
+  .cal-card { padding: 14px 10px; }
+  .cal-nav { width:48px; min-width:48px; height:48px; }
+  .cal-today { min-width:48px; min-height:48px; }
   .mini-event { display: none; }
   .day-cell.has-event .day-num { font-weight: 700; }
   .day-cell.has-event::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--brand-primary); position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); }

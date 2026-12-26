@@ -1,6 +1,7 @@
 <template>
   <div class="oauth-page">
     <div class="oauth-card">
+        <JourneyArt scene="plan" />
       <div class="oauth-icon" :class="state" aria-hidden="true">
         <!-- GitHub octicon mark -->
         <svg v-if="state !== 'error'" width="30" height="30" viewBox="0 0 16 16" fill="currentColor">
@@ -24,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import JourneyArt from '../components/JourneyArt.vue'
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

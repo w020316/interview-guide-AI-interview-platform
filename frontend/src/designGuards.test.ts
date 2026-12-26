@@ -656,8 +656,8 @@ describe('可点非按钮元素必须键盘可达（v1.66.3 · DESIGN.md §5）'
   })
 })
 
-describe('页面级标题字号统一 28px（v1.66.3 · DESIGN.md §5）', () => {
-  it('媒体查询外的 .page-header h1 / .admin-header h1 必须是 28px', () => {
+describe('新版页面标题由共享工作台标题组件控制', () => {
+  it('桌面标题从 28px 起步，移动端收至 26px', () => {
     const bad: string[] = []
     let scanned = 0
 
@@ -681,21 +681,21 @@ describe('页面级标题字号统一 28px（v1.66.3 · DESIGN.md §5）', () =>
             j++
           }
           const body = css.slice(b + 1, j - 1)
-          if (!/^@(media|supports|layer)/.test(sel) && /\.(page-header|admin-header)\s+h1\s*$/.test(sel)) {
+          if (!/^@(media|supports|layer)/.test(sel) && /\.workspace-lead\s+h1\s*$/.test(sel)) {
             scanned++
             const fm = body.match(/font-size:\s*([^;]+)/)
             const v = fm ? fm[1].trim() : '(未声明)'
-            if (v !== '28px') bad.push(`${r}  ${sel} -> ${v}`)
+            if (v !== 'clamp(28px, 2.4vw, 36px)') bad.push(`${r}  ${sel} -> ${v}`)
           }
           i = j
         }
       }
     }
 
-    expect(scanned, '扫描范围异常：页面级 h1 规则过少，守卫可能已静默失效').toBeGreaterThan(10)
+    expect(scanned, '共享页面标题规则缺失，守卫可能已失效').toBe(1)
     expect(
       bad,
-      '页面级标题统一 font-size: 28px（DESIGN.md §5；移动端媒体查询内允许降级）：\n' + bad.join('\n'),
+      '工作台标题必须在桌面使用 28px 起步的响应式字体：\n' + bad.join('\n'),
     ).toEqual([])
   })
 })

@@ -1,9 +1,7 @@
 <template>
   <div class="interview-page">
-    <header class="page-header">
-      <h1>AI 模拟面试</h1>
-      <p>基于岗位与简历生成题目，AI 实时提示，自动评估打分</p>
-    </header>
+    <WorkspaceLead chapter="面试训练" title="模拟面试" scene="voice"
+      summary="选择目标岗位和难度，完成练习后查看逐题反馈。" />
 
     <!-- Step 1: 创建会话 -->
     <div v-if="!sessionId" class="setup-card fade-in-up">
@@ -20,23 +18,23 @@
       </div>
       <div class="form-grid">
         <div class="field-row">
-          <label>目标岗位</label>
-          <BaseInput v-model="jobDesc" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
+          <label for="practice-role">目标岗位</label>
+          <BaseInput id="practice-role" v-model="jobDesc" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
           <datalist id="job-suggestions">
             <option v-for="job in JOB_SUGGESTIONS" :key="job" :value="job" />
           </datalist>
         </div>
         <div class="field-row">
-          <label>简历摘要 <span class="optional">（可选）</span></label>
-          <BaseTextarea v-model="resumeText" :rows="4" placeholder="粘贴简历核心内容，AI 将据此定制题目" />
+          <label for="practice-resume">简历摘要 <span class="optional">（可选）</span></label>
+          <BaseTextarea id="practice-resume" v-model="resumeText" :rows="4" placeholder="粘贴简历核心内容，AI 将据此定制题目" />
         </div>
         <div class="field-row">
-          <label>题目数量</label>
+          <label for="practice-count">题目数量</label>
           <div class="count-stepper">
-            <button @click="count = Math.max(3, count - 1)" :disabled="count <= 3">−</button>
-            <input class="count-input" type="number" v-model.number="count"
+            <button aria-label="减少题目数量" @click="count = Math.max(3, count - 1)" :disabled="count <= 3">−</button>
+            <input id="practice-count" class="count-input" type="number" v-model.number="count"
               min="3" max="10" @blur="count = Math.min(10, Math.max(3, count || 5))" />
-            <button @click="count = Math.min(10, count + 1)" :disabled="count >= 10">+</button>
+            <button aria-label="增加题目数量" @click="count = Math.min(10, count + 1)" :disabled="count >= 10">+</button>
           </div>
           <div class="count-hint">建议 5 题，约 20-30 分钟（3-10 题）</div>
         </div>
@@ -44,7 +42,7 @@
           <label>难度偏好 <span class="optional">（自适应按历史成绩）</span></label>
           <div class="difficulty-pref">
             <button v-for="o in DIFF_OPTIONS" :key="o.value" type="button"
-              class="pref-btn" :class="{ active: difficultyPref === o.value }"
+              class="pref-btn" :aria-pressed="difficultyPref === o.value" :class="{ active: difficultyPref === o.value }"
               @click="difficultyPref = o.value">
               {{ o.label }}
             </button>
@@ -299,6 +297,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1620,24 +1619,6 @@ onUnmounted(() => {
 .interview-page {
   max-width: 900px;
   margin: 0 auto;
-}
-
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
 }
 
 /* ── Step 1: 创建会话 ── */

@@ -1,9 +1,7 @@
 <template>
   <div class="jobs-page">
-    <header class="page-header">
-      <h1>招聘信息广场</h1>
-      <p>聚合主流招聘平台与公开招聘数据源，全时段全行业，智能分类、多条件筛选，直通官方申请入口</p>
-    </header>
+    <WorkspaceLead chapter="岗位探索" title="招聘广场" scene="compass"
+      summary="按企业、岗位或技能搜索，收藏感兴趣的机会。" />
 
     <!-- 招聘类型筛选行（v1.64.1 由 .tab-switch 改名为 .filter-chips）
          ⚠️ 它与 ResumeView 的 `.tab-switch` 是**两种不同语义的组件**，不该长得一样：
@@ -15,6 +13,7 @@
       <button
         v-for="t in recruitTabs"
         :key="t.value"
+        :aria-pressed="recruitType === t.value"
         :class="{ active: recruitType === t.value }"
         @click="switchTab(t.value)"
       >
@@ -45,6 +44,7 @@
         <input
           v-model="keyword"
           name="keyword"
+          aria-label="搜索岗位、企业或标签"
           class="filter-input search"
           placeholder="搜索岗位 / 企业 / 标签..."
           @keyup.enter="applyFilters"
@@ -505,6 +505,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -1268,17 +1269,6 @@ onMounted(() => {
   max-width: 1080px;
   margin: 0 auto;
   padding: 32px 20px 60px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.page-header p {
-  color: var(--c-text-secondary);
-  margin-bottom: 24px;
 }
 
 .filter-chips {

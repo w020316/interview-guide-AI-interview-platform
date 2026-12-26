@@ -1,9 +1,7 @@
 <template>
   <div class="agent-page">
-    <header class="page-header">
-      <h1>Career Copilot 求职智能体</h1>
-      <p>对话式求职助手：找岗位 · 查知识 · 析薄弱 · 排日程，自动调用平台能力为你服务</p>
-    </header>
+    <WorkspaceLead chapter="求职工具" title="求职智能体" scene="voice"
+      summary="从一个具体问题开始，查岗位、找资料，或安排下一场面试。" />
 
     <div class="agent-layout">
       <!-- 会话侧栏 -->
@@ -107,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { apiBaseUrl } from '../api'
@@ -498,17 +497,6 @@ onMounted(() => {
   max-width: 1080px;
   margin: 0 auto;
   padding: 32px 20px 40px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-
-.page-header p {
-  color: var(--c-text-secondary);
-  margin-bottom: 24px;
 }
 
 .agent-layout {

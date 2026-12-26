@@ -1,15 +1,12 @@
 <template>
   <div class="admin-page">
-    <header class="admin-header">
-      <div>
-        <h1>管理后台</h1>
-        <p class="admin-sub">数据总览 · 数据源健康 · 岗位管理 · 用户管理 · 系统指标 · AI 用量</p>
-      </div>
+    <WorkspaceLead chapter="运营工具" title="管理后台" scene="plan"
+      summary="查看数据源状态、岗位与用户信息，跟踪系统用量。">
       <button class="btn-refresh-all" :disabled="refreshing || overview?.refreshing" @click="doRefresh">
         <span v-if="refreshing" class="spinner" />
         {{ refreshing ? '刷新中…' : '手动刷新岗位数据' }}
       </button>
-    </header>
+    </WorkspaceLead>
 
     <nav class="admin-tabs">
       <button
@@ -466,6 +463,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
@@ -1206,30 +1204,6 @@ onMounted(() => {
 }
 
 /* ── 头部 ── */
-.admin-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.admin-header h1 {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--c-text);
-  letter-spacing: -0.5px;
-}
-
-.admin-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--c-text-tertiary);
-}
-
 .btn-refresh-all {
   display: inline-flex;
   align-items: center;
@@ -2070,10 +2044,6 @@ onMounted(() => {
   }
   .bar-row {
     grid-template-columns: 96px minmax(0, 1fr) 78px;
-  }
-  .admin-header {
-    flex-direction: column;
-    align-items: stretch;
   }
   .btn-refresh-all {
     justify-content: center;

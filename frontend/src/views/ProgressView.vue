@@ -1,9 +1,7 @@
 <template>
   <div class="progress-page">
-    <header class="page-header">
-      <h1>成长趋势</h1>
-      <p>用数据看见每一次面试的进步，定位薄弱维度</p>
-    </header>
+    <WorkspaceLead chapter="学习中心" title="成长趋势" scene="growth"
+      summary="查看近期表现，找到下一轮练习的重点。" />
 
     <!-- P2-19：加载失败必须显式说明，不能把「未知」渲染成「0 次练习 / 暂无记录」 -->
     <LoadErrorState
@@ -223,6 +221,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -500,10 +499,6 @@ onMounted(loadMain)
 
 <style scoped>
 .progress-page { max-width: 1080px; margin: 0 auto; }
-.page-header { margin-bottom: 28px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; }
-
 .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
 .stat-card { background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 20px 22px; box-shadow: var(--shadow-sm); }
 .stat-label { font-family: var(--font-sans); font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 8px; }

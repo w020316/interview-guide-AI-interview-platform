@@ -1,9 +1,7 @@
 <template>
   <div class="career-page">
-    <header class="page-header">
-      <h1>求职诊断</h1>
-      <p>求职的第一步不是写简历，而是挖出自己的长处与特质 —— 用「证据 → 行为 → 能力 → 可投岗位信号」四层结构，把说不清的经历变成可投递的能力</p>
-    </header>
+    <WorkspaceLead chapter="求职工具" title="求职诊断" scene="compass"
+      summary="从一段真实经历出发，梳理你的优势和适合的岗位。" />
 
     <!-- ── 第一步：经历挖掘 ── -->
     <section class="card">
@@ -320,6 +318,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
@@ -664,10 +663,6 @@ async function doFollowUp(s: StoryItem) {
 
 <style scoped>
 .career-page { max-width: 900px; margin: 0 auto; }
-.page-header { margin-bottom: 24px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; line-height: 1.7; }
-
 .card { background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 20px 22px; margin-bottom: 16px; }
 .card h2 { font-family: var(--font-title); font-size: 19px; font-weight: 700; color: var(--c-text); margin: 0 0 16px; }
 

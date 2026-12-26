@@ -1,14 +1,11 @@
 <template>
   <div class="resume-history-page">
-    <header class="page-header page-head-row">
-      <div>
-        <h1>简历历史</h1>
-        <p>查看历次简历分析的结果与各维度问题清单，改完重新分析，对比清单少了哪些</p>
-      </div>
+    <WorkspaceLead chapter="简历工坊" title="简历历史" scene="paper"
+      summary="对比不同版本的评分和建议，找到还需要修改的地方。">
       <button v-if="resumes.length >= 2 && !compareMode" class="compare-toggle" @click="toggleCompareMode">
         多版本对比
       </button>
-    </header>
+    </WorkspaceLead>
 
     <!-- 对比模式工具条 -->
     <div v-if="compareMode" class="compare-bar" role="status">
@@ -254,6 +251,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -601,33 +599,7 @@ const summaryText = computed(() => {
   margin: 0 auto;
 }
 
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-header h1 {
-  font-size: 28px;
-  font-weight: 700;
-  font-family: var(--font-display);
-  color: var(--c-text);
-  margin: 0 0 6px;
-  letter-spacing: -0.5px;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: var(--c-text-secondary);
-  margin: 0;
-}
-
 /* ── 多版本对比（v1.25.0）── */
-.page-head-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 .compare-toggle {
   padding: 9px 18px;
   font-size: 13px;

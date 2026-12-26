@@ -1,9 +1,7 @@
 <template>
   <div class="learning-page">
-    <header class="page-header">
-      <h1>学习中心</h1>
-      <p>从错题中定位薄弱点，用趋势见证成长，让每一场面试都有规划</p>
-    </header>
+    <WorkspaceLead chapter="面试训练" title="学习中心" scene="growth"
+      summary="安排练习，回顾错题和收藏，跟踪自己的进步。" />
 
     <section class="module-grid fade-in-up">
       <!-- 面试日历 -->
@@ -107,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { onMounted, ref } from 'vue'
 import api from '../api'
 import { BaseButton } from '../components'
@@ -153,10 +152,6 @@ onMounted(async () => {
 
 <style scoped>
 .learning-page { max-width: 1080px; margin: 0 auto; }
-.page-header { margin-bottom: 28px; }
-.page-header h1 { font-size: 28px; font-weight: 700; color: var(--c-text); margin: 0 0 6px; letter-spacing: -0.5px; }
-.page-header p { font-size: 14px; color: var(--c-text-secondary); margin: 0; }
-
 .module-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .module-card { position: relative; display: flex; align-items: center; gap: 14px; padding: 22px; background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); text-decoration: none; transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-fast); overflow: hidden; }
 .module-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
