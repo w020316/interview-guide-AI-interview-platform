@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.108.0'
+export const CURRENT_VERSION = '1.109.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.109.0',
+    date: '2026-12-26',
+    time: '23:07',
+    title: '版本 1.109.0 · 登录选项对齐修复',
+    items: [
+      '修复登录页“记住用户名”和“忘记密码”上下错位的问题，桌面与手机端保持整行居中对齐。',
+    ],
+  },
   {
     version: '1.108.0',
     date: '2026-12-26',

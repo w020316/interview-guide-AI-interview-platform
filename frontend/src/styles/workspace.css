@@ -69,7 +69,7 @@
 .main-content :is(.page-header button,.page-header a,.filter-chips button,.tab-switch button,.pref-btn,.filter-chip,.jp-chip) { min-height:48px; }
 .main-content :is(.page-actions,.head-actions,.action-row,.admin-tabs,.filter-row) { display:flex; flex-wrap:wrap; gap:8px; }
 .main-content .admin-tabs .tab-btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding-inline:12px; }
-.main-content .field-row > label,.main-content .field > label { display:block; margin-bottom:8px; color:var(--c-text-secondary); font-weight:600; }
+.main-content .field-row > label:not(.remember-me):not(.agree-terms),.main-content .field > label { display:block; margin-bottom:8px; color:var(--c-text-secondary); font-weight:600; }
 .main-content :is(.field-row,.field,.filter-card,.filter-row,.card,.panel,.section,.grid,.form-grid,.field-grid,.chart-grid,.module-grid) > * { min-width:0; }
 .main-content :is(.tab-switch,.filter-chips) { display:flex; flex-wrap:wrap; gap:6px; max-width:100%; }
 .main-content :is(.tab-switch,.filter-chips) button { flex:1 1 92px; min-width:0; white-space:normal; }
