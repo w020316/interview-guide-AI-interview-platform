@@ -324,6 +324,36 @@
         <div class="scroll-progress" :style="{ transform: `scaleX(${readProgress})` }" aria-hidden="true" />
       </header>
 
+      <!-- 移动端高频入口：独立底部导航，抽屉继续承载其余工具与账户功能 -->
+      <nav class="mobile-tabbar" aria-label="常用功能">
+        <router-link
+          v-for="item in primaryNav.slice(0, 4)"
+          :key="item.to + item.label"
+          :to="item.to"
+          class="mobile-tab"
+          :class="{ active: isActive(item) }"
+          :aria-current="isActive(item) ? 'page' : undefined"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path :d="ICONS[item.icon]" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>{{ item.label === '首页' ? '总览' : item.label === '简历分析' ? '简历' : item.label === '招聘广场' ? '机会' : '投递' }}</span>
+        </router-link>
+        <router-link
+          to="/interview"
+          class="mobile-tab"
+          :class="{ active: isActive(primaryNav[5]) }"
+          :aria-current="isActive(primaryNav[5]) ? 'page' : undefined"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path :d="ICONS[primaryNav[5].icon]" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>练习</span>
+        </router-link>
+      </nav>
+
       <!-- 主内容区
            RouteErrorBoundary：页面级渲染异常在这里被接住并给出可操作的兜底页，
            而不是把 <main> 留成空白（v1.76.1，起因见组件内注释） -->
@@ -818,6 +848,145 @@ function logout() {
 /* 滚动后浮起：与页面内容分层（参考主流站点滚动抬升） */
 .navbar.scrolled {
   box-shadow: var(--shadow-sm);
+}
+
+/* ── OfferGo 工作台外壳 ── */
+@media (min-width: 1024px) {
+  .app-wrapper {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .navbar {
+    position: sticky;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    top: 0;
+    width: 248px;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    color: var(--wb-sidebar-text);
+    background: var(--wb-sidebar);
+    border: 0;
+    border-right: 1px solid rgba(255, 255, 255, .07);
+    box-shadow: none;
+  }
+
+  .nav-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    height: 100%;
+    min-height: 100%;
+    padding: 28px 16px 20px;
+  }
+
+  .nav-brand {
+    padding: 0 10px;
+    margin: 0 0 36px;
+  }
+
+  .navbar .brand-mark {
+    width: 35px;
+    height: 35px;
+    color: var(--wb-sidebar);
+    background: var(--wb-lime);
+    border-radius: var(--radius-lg);
+  }
+
+  .navbar .nav-brand:hover .brand-mark { background: var(--wb-lime-hover); }
+  .brand-text { color: var(--wb-sidebar-text); font: 800 18px/1.1 var(--font-title); letter-spacing: -.6px; }
+  .brand-sub { color: var(--wb-sidebar-muted); font-size: 11px; }
+  .nav-menu { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; }
+  .nav-link {
+    width: 100%;
+    min-height: 44px;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    color: var(--wb-sidebar-muted);
+    font-size: 13px;
+    border-radius: var(--radius-lg);
+  }
+  .nav-link svg { opacity: .82; }
+  .nav-link:hover, .nav-trigger:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
+  .nav-link.active {
+    color: var(--wb-sidebar);
+    background: var(--wb-lime);
+    font-weight: 700;
+  }
+  .nav-link.active svg { opacity: 1; }
+  .nav-divider { width: 100%; height: 1px; margin: 10px 0; background: var(--wb-sidebar-rule); }
+  .nav-dropdown { width: 100%; }
+  .nav-trigger { justify-content: flex-start; }
+  .nav-trigger .chev { margin-left: auto; }
+  .tools-panel, .user-panel, .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
+  .nav-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  .theme-toggle { color: var(--wb-sidebar-muted); border-color: var(--wb-sidebar-control); background: transparent; }
+  .theme-toggle:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
+  .user-chip { justify-content: flex-start; min-height: 48px; padding: 5px 8px; color: var(--wb-sidebar-text); }
+  .user-chip:hover { background: var(--wb-sidebar-hover); }
+  .user-name { color: var(--wb-sidebar-text); }
+  .menu-toggle { display: none !important; }
+  .scroll-progress { display: none; }
+  .main-content { grid-column: 2; grid-row: 1; min-width: 0; width: 100%; padding: 0; }
+  .app-footer { grid-column: 2; grid-row: 2; }
+  .mobile-tabbar { display: none !important; }
+}
+
+.mobile-tabbar { display: none; }
+
+@media (max-width: 960px) {
+  .mobile-tabbar {
+    position: fixed;
+    z-index: calc(var(--z-sticky) + 1);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: calc(64px + env(safe-area-inset-bottom));
+    padding: 5px 8px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--c-border);
+    background: var(--wb-tabbar);
+    box-shadow: 0 -6px 22px var(--wb-tabbar-shadow);
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-tab {
+    display: flex;
+    min-width: 0;
+    min-height: 48px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: var(--radius-lg);
+    color: var(--c-text-tertiary);
+    font-size: 10px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .mobile-tab.active {
+    color: var(--wb-sidebar);
+    font-weight: 700;
+  }
+
+  .main-content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .app-footer { padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
 }
 
 /* 阅读进度条：贴在导航下沿，1px 边框之上。
@@ -1903,6 +2072,24 @@ function logout() {
     padding: 2px 8px;
   }
 }
+
+/* Keep workspace colors after the shared header rules above. */
+@media (min-width: 1024px) {
+  .navbar .brand-text { color: var(--wb-sidebar-text); }
+  .navbar .brand-sub { color: var(--wb-sidebar-muted); }
+  .navbar .nav-link { color: var(--wb-sidebar-muted); }
+  .navbar .nav-link:hover,
+  .navbar .nav-trigger:hover { color: var(--wb-sidebar-text); background: var(--wb-sidebar-hover); }
+  .navbar .nav-link.active,
+  .navbar .nav-link.active:hover { color: var(--wb-sidebar); background: var(--wb-lime); }
+  .navbar .nav-divider { width: 100%; height: 1px; margin: 10px 0; }
+  .navbar .nav-actions { flex-direction: column; align-items: stretch; margin-top: auto; }
+  .navbar .nav-actions > .btn-login,
+  .navbar .nav-actions > .btn-register { width: 100%; justify-content: center; }
+  .navbar .tools-panel,
+  .navbar .user-panel,
+  .navbar .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
+}
 </style>
 
 <!-- 全局（非 scoped）：第三方 ElMessage 的默认过渡作用在 top 上，
@@ -1943,5 +2130,58 @@ function logout() {
   font-size: 14px;
   font-weight: 600;
   color: var(--c-text);
+}
+
+/* ── Shared product framing for every feature route ── */
+.main-content > :is(
+  .home, .admin-page, .agent-page, .app-page, .calendar-page, .career-page,
+  .favorites-page, .history-page, .interview-page, .job-page, .job-detail-page,
+  .jobs-page, .knowledge-page, .learning-page, .not-found, .oauth-page,
+  .profile-page, .progress-page, .resume-history-page, .studio-page,
+  .resume-page, .salary-page, .book-page
+) {
+  box-sizing: border-box;
+  width: min(1280px, 100%);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3vw, 32px);
+}
+
+.main-content :is(.card, .panel, .stat-card, .module-card, .fav-card, .cal-card,
+  .setup-card, .answer-card, .book-card, .history-card, .result-card, .salary-card,
+  .career-card, .resume-card, .job-card, .progress-card, .chart-card) {
+  border-color: var(--c-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xs);
+}
+
+.main-content :is(.page-header, .admin-header, .page-head) {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .main-content > :is(
+    .home, .admin-page, .agent-page, .app-page, .calendar-page, .career-page,
+    .favorites-page, .history-page, .interview-page, .job-page, .job-detail-page,
+    .jobs-page, .knowledge-page, .learning-page, .not-found, .oauth-page,
+    .profile-page, .progress-page, .resume-history-page, .studio-page,
+    .resume-page, .salary-page, .book-page
+  ) {
+    padding-inline: 16px;
+  }
+
+  .main-content :is(.page-header, .admin-header, .page-head) {
+    gap: 12px;
+  }
+
+  .main-content :is(.stats-grid, .stat-grid, .stats, .cards, .module-grid) {
+    min-width: 0;
+  }
+
+  .main-content :is(.card, .panel, .stat-card, .module-card, .fav-card, .cal-card,
+    .setup-card, .answer-card, .book-card, .history-card, .result-card, .salary-card,
+    .career-card, .resume-card, .job-card, .progress-card, .chart-card) {
+    border-radius: var(--radius-lg);
+  }
 }
 </style>

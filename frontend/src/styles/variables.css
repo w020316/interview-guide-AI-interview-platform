@@ -110,6 +110,26 @@
   /* v1.48.0：原 #a8a29e 在 #fff 上仅 2.51:1；阶段五再加深至 #6e6863，在 #fafaf9/#f5f5f4 底上均 ≥4.75:1 */
   --c-text-quaternary: #6e6863;
 
+  /* OfferGo 工作台视觉令牌 */
+  --wb-sidebar: #173d32;
+  --wb-sidebar-text: #f2f5ed;
+  --wb-sidebar-muted: #c0d1c6;
+  --wb-sidebar-hover: rgba(255, 255, 255, .08);
+  --wb-sidebar-rule: rgba(255, 255, 255, .13);
+  --wb-sidebar-control: rgba(255, 255, 255, .16);
+  --wb-lime: #d7f072;
+  --wb-lime-hover: #e1f58c;
+  --wb-hero: #e8f0e7;
+  --wb-hero-border: #dfe8dc;
+  --wb-hero-ink: #537c60;
+  --wb-hero-mark: #c1d99e;
+  --wb-glass: rgba(255, 255, 252, .91);
+  --wb-glass-border: rgba(255, 255, 255, .78);
+  --wb-glass-soft: rgba(255, 255, 255, .62);
+  --wb-shadow: rgba(38, 68, 45, .10);
+  --wb-tabbar: rgba(255, 255, 255, .92);
+  --wb-tabbar-shadow: rgba(23, 61, 50, .08);
+
   /* ── 阴影系统：更克制，避免浮夸 ── */
   --shadow-xs: 0 1px 2px 0 rgba(28, 25, 23, 0.04);
   --shadow-sm: 0 1px 3px 0 rgba(28, 25, 23, 0.06), 0 1px 2px 0 rgba(28, 25, 23, 0.04);
@@ -545,6 +565,24 @@ p {
    保持编辑风对比与清晰度。仅覆盖色板与阴影，字体/间距/圆角沿用亮色。
    ══════════════════════════════════════════════════════════ */
 [data-theme='dark'] {
+  --wb-sidebar: #102c25;
+  --wb-sidebar-text: #e6eee7;
+  --wb-sidebar-muted: #b4c9ba;
+  --wb-sidebar-hover: rgba(255, 255, 255, .07);
+  --wb-sidebar-rule: rgba(255, 255, 255, .12);
+  --wb-sidebar-control: rgba(255, 255, 255, .14);
+  --wb-lime: #c7e86a;
+  --wb-lime-hover: #d6ef8a;
+  --wb-hero: #1d2c25;
+  --wb-hero-border: #304137;
+  --wb-hero-ink: #a4c8a7;
+  --wb-hero-mark: #46664b;
+  --wb-glass: rgba(35, 43, 37, .96);
+  --wb-glass-border: rgba(255, 255, 255, .09);
+  --wb-glass-soft: rgba(255, 255, 255, .04);
+  --wb-shadow: rgba(0, 0, 0, .22);
+  --wb-tabbar: rgba(29, 32, 29, .94);
+  --wb-tabbar-shadow: rgba(0, 0, 0, .22);
   /* 品牌色：提亮以便在深底上保持可读 */
   --brand-primary: #14b8a6;
   --brand-primary-hover: #2dd4bf;

@@ -132,8 +132,8 @@
 
       <!-- 分栏口径说明（v1.106.1）：此前「海外远程」大量条目的来源不可知，
            用户看到英文岗位与国内岗位混排时无法判断是不是分类错了 -->
-      <p v-if="recruitType === 'OVERSEAS' && meta.overseasSources.length" class="overseas-note">
-        「海外远程」只收录海外 / 远程数据源（{{ meta.overseasSources.join('、') }}），国内岗位不会出现在这里；
+      <p v-if="recruitType === 'OVERSEAS' && meta.overseasSources?.length" class="overseas-note">
+        「海外远程」只收录海外 / 远程数据源（{{ meta.overseasSources?.join('、') }}），国内岗位不会出现在这里；
         来源清单由后端数据源适配器声明，失效源会在刷新时被下架清理。
       </p>
 
@@ -1412,10 +1412,10 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border-radius: var(--radius-md, 10px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--c-border);
   background: transparent;
-  color: var(--c-text-1, inherit);
+  color: var(--c-text);
   font-size: 13px;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
@@ -1423,8 +1423,8 @@ onMounted(() => {
 .adv-filter-toggle:hover,
 .adv-filter-toggle.open,
 .adv-filter-toggle.active {
-  border-color: var(--c-primary, #6366f1);
-  color: var(--c-primary, #6366f1);
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
 }
 .adv-count {
   display: inline-flex;
@@ -1433,9 +1433,9 @@ onMounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
-  background: var(--c-primary, #6366f1);
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary);
+  color: var(--c-on-primary);
   font-size: 11px;
   font-weight: 600;
 }

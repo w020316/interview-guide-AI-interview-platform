@@ -1,5 +1,6 @@
 <template>
-  <div class="home">
+  <WorkspaceHome v-if="loggedIn" />
+  <div v-else class="home">
     <!-- 今日待办（第三批 B）：已登录时置顶；Hero 区整体下移但**不删**
          （未登录用户仍以 Hero 为主，不请求 /api/todo/today） -->
     <TodoPanel
@@ -204,6 +205,7 @@ import api, { getErrMessage } from '../api'
 import { BaseButton, BaseCard, BaseTag } from '../components'
 import { vCountUp, vReveal } from '../utils/reveal'
 import TodoPanel from '../components/TodoPanel.vue'
+import WorkspaceHome from './WorkspaceHome.vue'
 import type { TodoTodayResponse } from '../utils/todo'
 
 const router = useRouter()
@@ -423,14 +425,19 @@ const steps = [
 /* ── Hero：左文右卡不对称网格 ── */
 .hero {
   position: relative;
-  padding: 64px 0 48px;
+  padding: 34px 28px;
+  margin-top: 22px;
+  margin-bottom: 18px;
+  border: 1px solid var(--wb-hero-border);
+  border-radius: var(--radius-2xl);
+  background: var(--wb-hero);
   overflow: hidden;
 }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.06fr 0.94fr;
-  gap: 48px;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 30px;
   align-items: center;
 }
 
@@ -443,8 +450,8 @@ const steps = [
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  font-size: 13px;
+  padding: 6px 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--brand-primary);
   background: var(--brand-primary-50);
@@ -458,17 +465,17 @@ const steps = [
    徽标本身已足够传达信息。 */
 
 .hero-title {
-  font-size: clamp(34px, 5vw, 52px);
-  font-weight: 800;
-  line-height: 1.14;
-  letter-spacing: -1.5px;
+  font-size: clamp(30px, 3.5vw, 42px);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -1.2px;
   color: var(--c-text);
   margin: 0 0 18px;
 }
 
 /* 强调短语：琥珀金 + 衬线，斩获感 */
 .hero-em {
-  color: var(--c-accent);
+  color: var(--wb-hero-ink);
   position: relative;
   white-space: nowrap;
 }
@@ -479,26 +486,26 @@ const steps = [
   left: 0;
   right: 0;
   bottom: 4px;
-  height: 8px;
-  background: var(--c-accent-line);
-  opacity: 0.5;
+  height: 6px;
+  background: var(--wb-hero-mark);
+  opacity: 0.75;
   z-index: -1;
   border-radius: var(--radius-xs);
 }
 
 .hero-subtitle {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--c-text-secondary);
   max-width: 520px;
-  margin: 0 0 28px;
+  margin: 0 0 20px;
 }
 
 .hero-actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 36px;
+  margin-bottom: 20px;
 }
 
 .arrow-icon {
@@ -514,12 +521,12 @@ const steps = [
 .hero-stats {
   display: inline-flex;
   align-items: center;
-  gap: 26px;
-  padding: 16px 28px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border-light);
+  gap: 23px;
+  padding: 12px 18px;
+  background: var(--wb-glass-soft);
+  border: 1px solid var(--wb-glass-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .stat {
@@ -555,7 +562,7 @@ const steps = [
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 10px;
-  margin: 0 0 26px;
+  margin: 0 0 16px;
 }
 
 .hero-tools-label {
@@ -579,7 +586,7 @@ const steps = [
   display: inline-flex;
   align-items: center;
   /* 44px：WCAG 2.5.5（AAA）的命中区下限；28px 时鼠标都要瞄一下 */
-  min-height: 44px;
+  min-height: 36px;
   padding: 4px 12px;
   font-family: var(--font-sans);
   font-size: 13px;
@@ -604,16 +611,16 @@ const steps = [
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 360px;
+  min-height: 320px;
 }
 
 .ring {
   position: absolute;
-  width: 320px;
-  height: 320px;
-  border: 1px dashed var(--brand-primary-200);
+  width: 300px;
+  height: 300px;
+  border: 1px solid var(--wb-hero-border);
   border-radius: 50%;
-  animation: spin 26s linear infinite;
+  animation: none;
 }
 
 .ring::before {
@@ -638,11 +645,11 @@ const steps = [
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 22px 22px 18px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  padding: 19px 20px 16px;
+  background: var(--wb-glass);
+  border: 1px solid var(--wb-glass-border);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl);
+  box-shadow: 0 13px 35px var(--wb-shadow);
 }
 
 .visual-head {
@@ -763,8 +770,8 @@ const steps = [
   color: var(--c-text);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-md);
+  box-shadow: 0 5px 16px var(--wb-shadow);
 }
 
 .visual-chip b {
@@ -792,7 +799,7 @@ const steps = [
 .section {
   /* 68/76 → 72/72：纵向节奏统一到 8px 栅格（此前两段落差 4px，页面扫视时
      区块「呼吸」不均匀，是留白维度最常见的不达标项）。 */
-  padding: 72px 0;
+  padding: 48px 0;
 }
 
 /* 区块头**左对齐**（v1.63.0）：与 Hero 的左对齐编辑式构图连成一条阅读轴线。
@@ -824,8 +831,8 @@ const steps = [
  * 这是刻意的**非对称**：打破「三等分卡片行」这种 AI 版式指纹。 */
 .features {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .feature-slot {
@@ -868,12 +875,12 @@ const steps = [
 
 /* 主卡跨两行 —— 右列两张自然上下堆叠，形成左重右轻的编辑式平衡 */
 .feature-slot.is-lead {
-  grid-row: span 2;
+  grid-row: auto;
 }
 
 /* 主卡给更宽的留白与更大的字号，让「主次」一眼可辨 */
 .feature-slot.is-lead :deep(.base-card--feature .base-card__body) {
-  padding: 40px 36px;
+  padding: 28px 24px;
 }
 
 .feature-icon-wrap {
@@ -987,7 +994,7 @@ const steps = [
 
 .cta-card {
   position: relative;
-  background: var(--brand-gradient);
+  background: var(--wb-sidebar);
   border-radius: var(--radius-xl);
   padding: 56px 40px;
   text-align: center;
@@ -1020,7 +1027,7 @@ const steps = [
   }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1180px) {
   .hero-grid {
     grid-template-columns: 1fr;
     gap: 28px;
