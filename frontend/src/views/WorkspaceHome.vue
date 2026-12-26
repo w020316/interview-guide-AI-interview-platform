@@ -126,6 +126,11 @@ async function loadTodo() {
   finally { todoLoading.value = false }
 }
 onMounted(async () => {
+  if (!authState.token) {
+    todoLoading.value = false
+    applicationsLoading.value = false
+    return
+  }
   void loadTodo()
   const jobs = api.get('/api/application/list').then((raw) => {
     const data = raw as unknown as { items?: ApplicationItem[] }
