@@ -2096,6 +2096,11 @@ function logout() {
     border-color: var(--wb-sidebar-muted);
     background: var(--wb-sidebar-hover);
   }
+  .navbar .nav-actions > .theme-toggle {
+    color: var(--wb-sidebar-muted);
+    border-color: var(--wb-sidebar-control);
+    background: transparent;
+  }
   .navbar .tools-panel,
   .navbar .user-panel,
   .navbar .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
