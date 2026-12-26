@@ -109,9 +109,20 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.110.0'
+export const CURRENT_VERSION = '1.111.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.111.0',
+    date: '2026-12-27',
+    time: '00:26',
+    title: '版本 1.111.0 · 岗位选择体验升级',
+    items: [
+      '简历分析与模拟面试现在共用清晰、可搜索的岗位选择面板。',
+      '岗位面板会根据屏幕空间调整展开方向，支持键盘选择与自由输入。',
+      '优化短屏桌面侧栏的垂直排布，避免账号区域被挤出首屏。',
+    ],
+  },
   {
     version: '1.110.0',
     date: '2026-12-26',

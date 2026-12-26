@@ -18,11 +18,7 @@
       </div>
       <div class="form-grid">
         <div class="field-row">
-          <label for="practice-role">目标岗位</label>
-          <BaseInput id="practice-role" v-model="jobDesc" block list="job-suggestions" placeholder="如：Java 后端、产品经理、教师、医生、销售经理…" />
-          <datalist id="job-suggestions">
-            <option v-for="job in JOB_SUGGESTIONS" :key="job" :value="job" />
-          </datalist>
+          <TargetJobPicker v-model="jobDesc" />
         </div>
         <div class="field-row">
           <label for="practice-resume">简历摘要 <span class="optional">（可选）</span></label>
@@ -303,7 +299,7 @@ import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage, apiBaseUrl } from '../api'
 import { authState, isTokenValid, clearAuth } from '../auth'
-import { JOB_SUGGESTIONS } from '../utils/jobOptions'
+import TargetJobPicker from '../components/TargetJobPicker.vue'
 import renderMarkdown from '../utils/markdown'
 import { createSpeechRecorder, isSpeechSupported } from '../utils/speech'
 import { compareWithHistory, suggestNextTarget } from '../utils/reportCompare'

@@ -58,7 +58,16 @@
 
     <!-- 列表：只有「展开且用户正在挑」时才挂载，避免给页面留一堆隐藏的可聚焦节点 -->
     <transition name="tjp-drop">
-      <div v-if="open" :id="listId" class="tjp-panel" role="listbox" :aria-label="'常见岗位'">
+      <div v-if="open" :id="listId" class="tjp-panel" :style="panelStyle" role="listbox" :aria-label="'常见岗位'">
+        <div class="tjp-panel-head">
+          <span class="tjp-panel-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="tjp-panel-title"><b>{{ text.trim() ? '匹配的岗位' : '从常见岗位开始' }}</b><small>{{ text.trim() ? '继续输入也可以自定义岗位' : '按方向浏览，或直接输入你的目标' }}</small></span>
+          <span class="tjp-count">{{ flat.length }} 项</span>
+        </div>
         <template v-if="groups.length">
           <div v-for="g in groups" :key="g.label" class="tjp-group">
             <p class="tjp-group-title">{{ g.label }}</p>
@@ -113,7 +122,7 @@ import { nextUid } from '../utils/uid'
  *
  * ── 现在的形态 ──────────────────────────────────────────────────────
  * 标准可输入 combobox：默认收起，右侧箭头/输入/↓ 才展开；展开后是
- * 单列、限高可滚的列表，分组是行内小标题而不是整面按钮墙；
+ * 自动选择上下方向、限高可滚的浮层，分组是行内小标题而不是整面按钮墙；
  * 支持 ↑↓ / Enter / Esc 与 `aria-*`，移动端选项行高抬到 44px。
  * 岗位名始终允许自由输入 —— 列表只是少打字的辅助，永不阻断分析。
  */
@@ -148,10 +157,41 @@ const open = ref(false)
 const activeIndex = ref(-1)
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
+const panelPlacement = ref({ top: 0, left: 0, width: 0, maxHeight: 296 })
+const panelStyle = computed((): import('vue').CSSProperties => ({
+  position: 'fixed',
+  top: `${panelPlacement.value.top}px`,
+  left: `${panelPlacement.value.left}px`,
+  width: `${panelPlacement.value.width}px`,
+  maxHeight: `${panelPlacement.value.maxHeight}px`,
+}))
 
 watch(() => props.modelValue, (v) => {
   if (v !== text.value) text.value = v
 })
+
+/** 计算浮层的位置：视口下方空间不足时向上展开，同时夹住两侧边界。 */
+async function updatePanelPlacement() {
+  await nextTick()
+  if (!open.value || !inputRef.value) return
+  const rect = inputRef.value.getBoundingClientRect()
+  const margin = 12
+  const gap = 7
+  const desiredHeight = 296
+  const below = window.innerHeight - rect.bottom - margin - gap
+  const above = rect.top - margin - gap
+  const openAbove = below < Math.min(220, desiredHeight) && above > below
+  const maxHeight = Math.max(148, Math.min(desiredHeight, openAbove ? above : below))
+  const width = Math.min(Math.max(rect.width, 320), 520, window.innerWidth - margin * 2)
+  const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin))
+  panelPlacement.value = {
+    top: openAbove ? Math.max(margin, rect.top - gap - maxHeight) : rect.bottom + gap,
+    left,
+    width,
+    maxHeight,
+  }
+}
+watch(open, (value) => { if (value) void updatePanelPlacement() })
 
 /** 输入内容恰好就是一个候选项时按「未搜索」处理，方便继续浏览其他分组 */
 const isExactMatch = computed(() => ALL_ITEMS.includes(text.value.trim()))
@@ -295,8 +335,17 @@ function onDocPointerDown(e: PointerEvent) {
   if (!open.value) return
   if (rootRef.value && !rootRef.value.contains(e.target as Node)) open.value = false
 }
-onMounted(() => document.addEventListener('pointerdown', onDocPointerDown))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDown))
+function onViewportChange() { void updatePanelPlacement() }
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocPointerDown)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
+})
 </script>
 
 <style scoped>
@@ -405,22 +454,37 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDo
 
 /* ── 下拉面板：限高 + 内滚，绝不再把页脚顶走 ── */
 .tjp-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
+  position: fixed;
   z-index: var(--z-dropdown);
-  /* 桌面端输入框有 900px 宽，面板跟着拉满会变成「一大片只有左边半行字」的列表，
-     收到 460px 更像常规下拉；窄屏下 100% 自适应 */
-  max-width: 460px;
-  max-height: 296px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px;
+  padding: 8px;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--wb-ink) 17%, transparent), 0 2px 8px color-mix(in srgb, var(--wb-ink) 8%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-border-strong) transparent;
+}
+
+.tjp-panel-head {
+  position: sticky;
+  z-index: 2;
+  top: -8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -8px -8px 7px;
+  padding: 12px;
+  border-bottom: 1px solid var(--c-border-light);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--c-surface);
+}
+.tjp-panel-mark { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: var(--radius-md); color: var(--brand-primary); background: var(--brand-primary-50); }
+.tjp-panel-title { display: grid; min-width: 0; gap: 2px; }
+.tjp-panel-title b { color: var(--c-text); font-size: 13px; font-weight: 700; }
+.tjp-panel-title small { color: var(--c-text-tertiary); font-size: 11px; }
+.tjp-count { flex: none; margin-left: auto; padding: 5px 8px; border-radius: var(--radius-full); color: var(--wb-hero-ink); background: var(--wb-hero); font-size: 10px; font-weight: 700;
 }
 
 .tjp-group + .tjp-group {
@@ -448,8 +512,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDo
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 42px;
+  padding: 8px 10px;
   font-family: var(--font-sans);
   font-size: 13.5px;
   text-align: left;
@@ -505,9 +569,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDo
 }
 
 @media (hover: none) {
-  /* 触屏没有 hover，「当前项」靠键盘/点击建立，行高抬到 44px 便于点按 */
+  /* 触屏没有 hover，「当前项」靠键盘/点击建立，行高抬到 48px 便于点按 */
   .tjp-option {
-    min-height: 44px;
+    min-height: 48px;
   }
 }
 
@@ -516,10 +580,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDo
     display: none;
   }
   .tjp-panel {
-    max-height: 50vh;
+    max-height: min(52vh, 420px);
   }
   .tjp-option {
-    min-height: 44px;
+    min-height: 48px;
   }
   .tjp-foot {
     display: none;

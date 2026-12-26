@@ -250,3 +250,20 @@
 @media (prefers-reduced-motion:reduce) {
   .app-wrapper > .navbar .nav-link:not(.active):hover { transform:none; }
 }
+
+/* 1.111.0 · 目标岗位选择与短视口侧栏修复 */
+.app-wrapper > .navbar .user-chip { flex:none; }
+.main-content .tjp { min-width:0; }
+.main-content .tjp-panel { animation:tjp-panel-arrive .16s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes tjp-panel-arrive { from { opacity:0; translate:0 5px; } to { opacity:1; translate:0 0; } }
+@media (min-width:1024px) and (max-height:980px) {
+  .app-wrapper > .navbar .nav-inner { padding-top:18px; padding-bottom:12px; }
+  .app-wrapper > .navbar .nav-brand { margin-bottom:16px; }
+  .app-wrapper > .navbar .nav-caption { padding-top:6px; padding-bottom:3px; }
+  .app-wrapper > .navbar .nav-menu { gap:3px; }
+  .app-wrapper > .navbar .nav-divider { margin:6px 0; }
+  .app-wrapper > .navbar .nav-actions { gap:5px; padding-top:10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .main-content .tjp-panel { animation:none; }
+}

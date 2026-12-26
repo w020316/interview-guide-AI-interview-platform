@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { nextTick } from 'vue'
 import TargetJobPicker from './TargetJobPicker.vue'
 
 /**
@@ -88,5 +89,29 @@ describe('TargetJobPicker', () => {
     await wrapper.setProps({ modelValue: '临床医生' })
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('临床医生')
     wrapper.unmount()
+  })
+
+  it('视口底部空间不足时向上展开，并限制面板宽度和左右边界', async () => {
+    const previousHeight = window.innerHeight
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
+    const wrapper = mountPicker()
+    vi.spyOn(wrapper.find('input').element, 'getBoundingClientRect').mockReturnValue({
+      top: 480, bottom: 528, left: 300, right: 1000, width: 700, height: 48,
+      x: 300, y: 480, toJSON: () => ({}),
+    } as DOMRect)
+    await wrapper.find('.tjp-toggle').trigger('click')
+    await nextTick()
+    await nextTick()
+    const panel = wrapper.find('.tjp-panel')
+    const style = (panel.element as HTMLElement).style
+    expect(style.position).toBe('fixed')
+    expect(Number.parseFloat(style.top)).toBeLessThan(480)
+    expect(Number.parseFloat(style.left)).toBeLessThanOrEqual(300)
+    expect(Number.parseFloat(style.width)).toBeLessThanOrEqual(520)
+    wrapper.unmount()
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: previousHeight })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
   })
 })
