@@ -2086,6 +2086,16 @@ function logout() {
   .navbar .nav-actions { flex-direction: column; align-items: stretch; margin-top: auto; }
   .navbar .nav-actions > .btn-login,
   .navbar .nav-actions > .btn-register { width: 100%; justify-content: center; }
+  .navbar .nav-actions > .btn-login {
+    color: var(--wb-sidebar-text);
+    border-color: var(--wb-sidebar-control);
+    background: transparent;
+  }
+  .navbar .nav-actions > .btn-login:hover {
+    color: var(--wb-sidebar-text);
+    border-color: var(--wb-sidebar-muted);
+    background: var(--wb-sidebar-hover);
+  }
   .navbar .tools-panel,
   .navbar .user-panel,
   .navbar .notif-panel { left: calc(100% + 8px); right: auto; top: 0; }
