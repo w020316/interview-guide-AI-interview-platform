@@ -323,7 +323,7 @@ public class ResumeAnalysisService {
      * @param retryCall 重试时重新发起 AI 调用的动作（需自行包裹并发闸门）
      */
     private String validateOrRetryResume(String raw, java.util.function.Supplier<String> retryCall) {
-        String repaired = JsonRepairUtil.repairAndLog(raw, "resume-analyze");
+        String repaired = normalizeScoreFields(JsonRepairUtil.repairAndLog(raw, "resume-analyze"));
         if (isValidResumeAnalysis(repaired)) {
             return repaired;
         }
@@ -334,17 +334,59 @@ public class ResumeAnalysisService {
             retryRaw = retryCall.get();
         } catch (Exception e) {
             log.warn("简历分析重试调用失败：{}", e.getMessage());
+            // v1.113.6：上游本身不可用（如 503/限流）不应被包装成「格式异常」误导用户
+            if (e instanceof com.example.interview.common.BusinessException be) {
+                throw be;
+            }
             throw new com.example.interview.common.BusinessException("简历分析结果格式异常，请稍后重试");
         }
         if (retryRaw == null || retryRaw.isBlank()) {
             throw new com.example.interview.common.BusinessException("简历分析结果格式异常，请稍后重试");
         }
-        String retryRepaired = JsonRepairUtil.repairAndLog(retryRaw, "resume-analyze-retry");
+        String retryRepaired = normalizeScoreFields(JsonRepairUtil.repairAndLog(retryRaw, "resume-analyze-retry"));
         if (isValidResumeAnalysis(retryRepaired)) {
             return retryRepaired;
         }
         log.error("简历分析重试后仍非法，放弃本次分析。原文前 200 字：{}", TextUtil.truncate(retryRaw, 200));
         throw new com.example.interview.common.BusinessException("简历分析结果格式异常，请稍后重试");
+    }
+
+    /**
+     * 把字符串形式的分数（如 {@code "overallScore":"75"}、维度 {@code "score":"80"}）归一化为数值节点（v1.113.6）。
+     * 免费模型偶尔不听从「不要加引号」约束，这类值完全可用，不该判为格式异常而白重试一次。
+     */
+    static String normalizeScoreFields(String json) {
+        if (json == null || json.isBlank()) return json;
+        try {
+            com.fasterxml.jackson.databind.JsonNode root = RESUME_MAPPER.readTree(json);
+            if (root == null || !root.isObject()) return json;
+            boolean changed = false;
+            com.fasterxml.jackson.databind.node.ObjectNode obj = (com.fasterxml.jackson.databind.node.ObjectNode) root;
+            com.fasterxml.jackson.databind.JsonNode s = obj.get("overallScore");
+            if (s != null && s.isTextual() && isNumericText(s.asText())) {
+                obj.put("overallScore", Double.parseDouble(s.asText().trim()));
+                changed = true;
+            }
+            com.fasterxml.jackson.databind.JsonNode dims = obj.get("dimensions");
+            if (dims != null && dims.isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode d : dims) {
+                    if (d != null && d.isObject()) {
+                        com.fasterxml.jackson.databind.JsonNode ds = d.get("score");
+                        if (ds != null && ds.isTextual() && isNumericText(ds.asText())) {
+                            ((com.fasterxml.jackson.databind.node.ObjectNode) d).put("score", Double.parseDouble(ds.asText().trim()));
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            return changed ? RESUME_MAPPER.writeValueAsString(obj) : json;
+        } catch (Exception e) {
+            return json;
+        }
+    }
+
+    private static boolean isNumericText(String s) {
+        return s != null && s.trim().matches("-?\\d+(\\.\\d+)?");
     }
 
     /**

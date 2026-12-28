@@ -107,15 +107,17 @@ app:
     # AI 并发闸门排队超时（秒），v1.34.1 P3-8 新增可配置项。
     # 前台许可 5 个、后台许可 2 个（后台=知识自动补充/岗位批量分类等无人在等的任务）。
     # 排队超过该时长即快速失败：前台返回 503「AI 并发闸门排队超时」，后台本次跳过。
-    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=20），否则许可可能长期被占。
-    guard-acquire-timeout-seconds: ${AI_GUARD_ACQUIRE_TIMEOUT_SECONDS:10}
-    # 单节点读超时（秒，v1.113.5）：20s 覆盖正常回复（实测 2-10s），超时立即降级下一节点。
-    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:20}
-    # 整条降级链总预算（秒，v1.113.3）：FallbackChatModel 用 Future.get 硬执行该预算，
-    # 保证同步 AI 接口在 ≤10s 闸门排队 + ≤30s 链预算 = ≤40s 内返回，远离网关 60s 断连。
-    chain-timeout-seconds: ${AI_CHAIN_TIMEOUT_SECONDS:30}
-    # 单节点单次尝试预算（秒，v1.113.5）：防止首个慢节点独占全部链预算、饿死后续健康兜底节点
-    node-budget-seconds: ${AI_NODE_BUDGET_SECONDS:18}
+    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=32）。
+    guard-acquire-timeout-seconds: ${AI_GUARD_ACQUIRE_TIMEOUT_SECONDS:8}
+    # 单节点读超时（秒，v1.113.6）：非流式 JSON 要等模型整段生成完才回包，实测智谱 glm-4-flash-250414
+    # 生成 4 周职业计划（约 750~950 token）需 ~26s，20s 读超时会在出包前掐断 → 调至 32s。
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:32}
+    # 整条降级链硬预算（秒，v1.113.6）：Future.get 硬执行 40s，配合 ≤8s 闸门排队，最坏总等待 ≤48s，
+    # 仍在 Cloudflare 60s 空闲窗口内留 12s 余量。
+    chain-timeout-seconds: ${AI_CHAIN_TIMEOUT_SECONDS:40}
+    # 单节点单次尝试预算（秒，v1.113.6）：30s 覆盖长 JSON 生成（实测 ~26s）；若首节点 30s 未完成，
+    # 在 40s 链预算内仍给后续节点留最多 10s（若前序节点快速失败则后续节点可享完整 30s）。
+    node-budget-seconds: ${AI_NODE_BUDGET_SECONDS:30}
     # ── 按用户 AI 配额（P1-4，2026-10-21 质量循环）─────────────────────
     # 与下面的「按厂商 RPM 令牌桶」是两回事：
     #   · 本节管「单个用户能打多少次 AI 请求」（防单账号打满厂商许可 → 全站 503）
@@ -262,6 +264,8 @@ app:
         rpm: ${AI_ZHIPU_RPM:0}
         # 智谱默认开思考模式，不关会返回空正文并被静默跳过。
         thinking-disabled: true
+        # v1.113.6：JSON mode 约束输出严格合法 JSON，减少多余括号残尾/括号不闭合
+        response-json: true
       # ⚠️ E-08（2026-10-30 阶段四实测）：末位模型原为 `glm-4-flash`，该模型已下线，
       #    实际返回 400 `1211 模型不存在` —— 等于最后一层兜底根本不存在，故障时白丢一次机会。
       #    改用仍在售的 `glm-4-flash-250414`（2026-12-03 复测 3/3、3.9~6.5s，2026-12-28 复测 4.2s 通过）。
@@ -273,6 +277,7 @@ app:
         temperature: ${AI_TEMPERATURE:0.7}
         rpm: ${AI_ZHIPU_RPM:0}
         thinking-disabled: true
+        response-json: true
       # ── NVIDIA build.nvidia.com（跨厂商末位保险，v1.113.5 移至最后）──────────
       # 2026-12-28 深夜实测：nemotron-3.5-bolt-e4b 推理持续读超时，inkling-2-mini 等思考模型
       # 常返回 content=None。因本节点已放到智谱之后，即使慢也只占用剩余链预算，不再拖垮主链。
@@ -303,7 +308,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.113.5}
+    version: ${APP_INFO_VERSION:1.113.6}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}

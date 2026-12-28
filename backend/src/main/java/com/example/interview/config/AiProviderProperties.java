@@ -85,6 +85,15 @@ public class AiProviderProperties {
          */
         private Boolean thinkingDisabled;
 
+        /**
+         * 是否强制 JSON 输出模式（请求体下发 {@code response_format:{"type":"json_object"}}）。
+         *
+         * <p>v1.113.6 新增：智谱 glm-4-flash-250414 在普通模式下偶发输出「合法 JSON 后再跟一段
+         * 多余括号残尾」或括号不闭合，开启 JSON mode 后实测 4/4 严格合法。仅对明确支持该参数的
+         * OpenAI 兼容节点开启；缺省 null 不影响其他厂商。
+         */
+        private Boolean responseJson;
+
         public String getBaseUrl() {
             return baseUrl;
         }
@@ -131,6 +140,14 @@ public class AiProviderProperties {
 
         public void setThinkingDisabled(Boolean thinkingDisabled) {
             this.thinkingDisabled = thinkingDisabled;
+        }
+
+        public Boolean getResponseJson() {
+            return responseJson;
+        }
+
+        public void setResponseJson(Boolean responseJson) {
+            this.responseJson = responseJson;
         }
     }
 }

@@ -22,7 +22,13 @@ import java.util.regex.Pattern;
 public final class JsonRepairUtil {
 
     private static final Logger log = LoggerFactory.getLogger(JsonRepairUtil.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /**
+     * 开启 FAIL_ON_TRAILING_TOKENS（v1.113.6）：Jackson 默认 readTree 会忽略根对象后的残尾
+     * （如 {"overallScore":75,...}]}），把「带残尾的非法串」误判为合法而原样透传给前端 JSON.parse，
+     * 导致前端解析失败或绕过 extractJsonBody 切片修复。开启后由修复流程精确截取平衡括号主体。
+     */
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     /**
      * 兜底 JSON：AI 返回无法解析时使用，保证前端不报错、JSONB 字段写入不失败。

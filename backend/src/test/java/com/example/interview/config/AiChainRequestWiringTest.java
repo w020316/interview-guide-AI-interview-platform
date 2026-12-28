@@ -148,6 +148,25 @@ class AiChainRequestWiringTest {
         assertThat(lastRequestBody()).doesNotContain("thinking");
     }
 
+    @Test
+    @DisplayName("response-json=true 与 thinking-disabled=true 同时生效 → 请求体同时带 response_format 与 thinking（v1.113.6）")
+    void responseJsonAndThinkingDisabledBothReachRequestBody() {
+        AiProviderProperties.Provider p = provider("glm-4-flash-250414", true);
+        p.setResponseJson(true);
+        assertThat(call(p)).isEqualTo("ok");
+
+        String body = lastRequestBody();
+        assertThat(body).contains("\"response_format\":{\"type\":\"json_object\"}");
+        assertThat(body).contains("\"thinking\":{\"type\":\"disabled\"}");
+    }
+
+    @Test
+    @DisplayName("未开启 response-json → 请求体不下发 response_format（不影响其它厂商）")
+    void noResponseFormatWhenNotEnabled() {
+        assertThat(call(provider("glm-4-flash", true))).isEqualTo("ok");
+        assertThat(lastRequestBody()).doesNotContain("response_format");
+    }
+
     /**
      * P0 回归（2026-12-12）：Spring AI 2.0 的 {@code stream()} 走 {@code openAiClientAsync}——
      * 若 builder 只注入 blocking client，Spring AI 会从 options 自建默认 async client，

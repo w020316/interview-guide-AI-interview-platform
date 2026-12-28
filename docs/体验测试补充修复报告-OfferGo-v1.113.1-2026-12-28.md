@@ -109,3 +109,21 @@
 - `application.yml`：降级链顺序调整为 **Agnes → zhipu-quality → zhipu-lastresort → nvidia-fallback**（智谱两个已验证可用节点前置，NVIDIA 降为跨厂商末位保险），单节点读超时 25→20s，单节点预算 18s、链总预算 30s、闸门排队 10s → 最坏总等待 **≤40s**。
 
 **验证**：后端全量 1886 项测试通过（含新增「慢节点按 1s 预算切断后降级成功」「全链挂起在 1s 链预算内收敛 503」「SDK 默认零重试」3 项用例与 JaCoCo 门禁）；前端 vitest 1147 通过、vue-tsc 与 vite build 通过。线上 M-08 真实 AI 子功能回归在部署生效后按清单执行并回填。
+
+## 七、v1.113.6 追加修复（00:20）：M-08 真实 AI 子功能回归发现项收敛
+
+**回归进展（v1.113.5 线上实测）**：
+- 降级链修复立竿见影：`/api/job/analyze` 9.7s 200、`/api/job/gap` 19s、`/api/job/letter` 8.3s、面试出题（同步 + 任务中心异步 `taskId:34 SUCCEEDED`）/评分/追问/SSE 实时提示（129 token，0 error）、投递 tailor、故事提取/质检/追问、谈薪、知识库检索/导入/RAG 问答、智能体 SSE 与会话增删查全部真实通过。
+- 新暴露 3 个子功能级缺陷：
+  1. **简历分析间歇性 503「结果格式异常」**：直连智谱 `glm-4-flash-250414` 复现原文为「完整 JSON 后再跟多余 `]}` 残尾」，而 `JsonRepairUtil` 默认 Jackson `readTree` 忽略尾随数据（`FAIL_ON_TRAILING_TOKENS` 未开启），把带残尾串判为合法原样透传；另有模型把 `score` 输出成带引号数字。
+  2. **`career/plan` 36.5s 后 503**：直连实测该提示词在 `glm-4-flash-250414` 生成 ~750–950 token 需 **~26s**，而 v1.113.5 单节点预算 18s / 读超时 20s 在模型出包前将其掐断；`glm-4.7-flash` 同期高频 429 1305 快速失败，剩余链预算落到 NVIDIA 也无法完成。
+  3. **`career/mine` 200 空壳假成功**：模型输出解析失败时 `repairOrFallback` 直接返回 `positioning:""`、全空数组的兜底串，前端展示空白面板且无错误提示。
+
+**修复**：
+- 智谱 `zhipu-quality`、`zhipu-lastresort` 节点新增 `response-json: true`，在请求体下发 `response_format:{"type":"json_object"}`（与 `thinking:disabled` 合并到 `extraBody` 下发；本地 JSON mode 实测 4/4 严格合法）。`AiProviderProperties.Provider` 新增 `responseJson` 字段。
+- `JsonRepairUtil` 开启 `FAIL_ON_TRAILING_TOKENS`：带残尾串不再误判为合法，统一进入 `extractJsonBody` 平衡括号切片修复。
+- `ResumeAnalysisService`：新增 `normalizeScoreFields` 把 `"75"` 形式的字符串分数归一化为数值后再校验；重试调用若抛真实上游 `BusinessException` 则原样抛出，不再误报为「格式异常」。
+- `CareerProfileService`：新增核心字段契约校验（`mine` 要求 `positioning` 非空且 `assets` 非空数组；`plan` 要求 `whyFit` 非空且 `thirtyDayPlan` 非空数组），失败重试一次，仍失败抛明确 503，删除空壳兜底常量。
+- 超时预算平衡长生成与网关窗口：闸门排队 10→**8s**、单节点读超时 20→**32s**、单节点预算 18→**30s**、链硬预算 30→**40s**（最坏总等待 **≤48s**，距 Cloudflare 60s 窗口留 12s 余量）。
+
+**运维观察（非本次代码缺陷）**：00:04 左右线上短暂返回空体 503（`x-render-routing: hibernate-wake-error`）并伴随边缘 Cloudflare 429 挑战。核查保活 Worker 返回 `skipped:true, reason:"outside warm window", cstHour:0`——保活窗口刻意配置为 **07:00–24:00 CST**（控制 Render 免费层 750 小时/月额度，避免超额暂停全部免费服务），零点后停止主动 ping。实例在低频温和探测约 2.5 分钟后于 00:07:59 自行恢复 200。密集探测边缘 503 会触发 Cloudflare 429 挑战页，复验须控制频率（≥15–20s 间隔）。

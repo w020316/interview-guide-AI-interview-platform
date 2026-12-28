@@ -321,4 +321,19 @@ class JsonRepairUtilTest {
             assertTrue(node.get("dimensions").isArray() && node.get("dimensions").isEmpty());
         }
     }
+
+    @org.junit.jupiter.api.Test
+    void trailingBracketGarbage_isRejectedAndRepaired() {
+        String dirty = "{\"overallScore\":75,\"dimensions\":[{\"name\":\"岗位匹配度\",\"score\":80}],\"improvements\":[\"x\"]}]}";
+        // Jackson 默认忽略尾随数据；开启 FAIL_ON_TRAILING_TOKENS 后必须先修复切片
+        org.junit.jupiter.api.Assertions.assertFalse(JsonRepairUtil.isValid(dirty));
+        String fixed = JsonRepairUtil.repairAndLog(dirty, "test-trailing");
+        org.junit.jupiter.api.Assertions.assertTrue(JsonRepairUtil.isValid(fixed), fixed);
+        try {
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(fixed);
+            org.junit.jupiter.api.Assertions.assertEquals(75, node.get("overallScore").asInt());
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
 }

@@ -25,8 +25,8 @@ import org.springframework.stereotype.Service;
  * </ol>
  *
  * <p>工程约定（与项目其它 AI 服务一致）：输入经 {@link PromptSanitizer} 消毒 + 长度截断；
- * 调用纳入 {@code AiConcurrencyGuard} 全局并发闸门；输出统一走 {@link JsonRepairUtil} 修复，
- * 修复失败时回退到结构等价的兜底 JSON，保证前端永不因解析失败白屏。
+ * 调用纳入 {@code AiConcurrencyGuard} 全局并发闸门；输出统一走 {@link JsonRepairUtil} 修复
+ * 并做核心字段契约校验，失败重试一次；仍失败抛 503 业务异常而非静默返回空壳兜底（v1.113.6）。
  */
 @Service
 public class CareerProfileService {
@@ -45,15 +45,6 @@ public class CareerProfileService {
 
     /** 目标岗位/JD 最大长度 */
     private static final int MAX_JOB_LEN = 1200;
-
-    /** 挖掘结果兜底 JSON（结构等价，保证前端字段可读） */
-    static final String MINE_FALLBACK_JSON = "{\"positioning\":\"\",\"assets\":[],"
-            + "\"strengthTags\":[],\"blindSpots\":[],\"nextSteps\":[]}";
-
-    /** 节奏计划兜底 JSON（v1.36.0 增加 applyAdvice 岗位假设卡） */
-    static final String PLAN_FALLBACK_JSON = "{\"whyFit\":\"\",\"gaps\":[],"
-            + "\"thirtyDayPlan\":[],\"tracks\":[],\"cadence\":[],"
-            + "\"applyAdvice\":{\"score\":0,\"matchedEvidence\":[],\"verdict\":\"OBSERVE\",\"reason\":\"\"}}";
 
     @Autowired
     private ChatClient chatClient;
@@ -99,7 +90,8 @@ public class CareerProfileService {
                 .toString();
 
         String raw = callAi(prompt);
-        return JsonRepairUtil.repairOrFallback(raw, "career-mine", MINE_FALLBACK_JSON);
+        return validateOrRetry(raw, "career-mine", "positioning", "assets",
+                () -> callAi(prompt), "职业诊断结果格式异常，请稍后重试");
     }
 
     /**
@@ -151,17 +143,63 @@ public class CareerProfileService {
                 .toString();
 
         String raw = callAi(prompt);
-        return JsonRepairUtil.repairOrFallback(raw, "career-plan", PLAN_FALLBACK_JSON);
+        return validateOrRetry(raw, "career-plan", "whyFit", "thirtyDayPlan",
+                () -> callAi(prompt), "求职计划结果格式异常，请稍后重试");
     }
 
-    /** 统一 AI 调用：空值校验 + 全局并发闸门（与项目其它 AI 服务一致） */
+    /**
+     * 校验核心字段（文本非空 + 数组非空），失败重试一次，仍失败抛明确业务异常（v1.113.6）。
+     *
+     * <p>此前解析失败直接返回 {@code MINE_FALLBACK_JSON} / {@code PLAN_FALLBACK_JSON} 空壳，
+     * 前端拿到 HTTP 200 + 全空数组「假绿灯」展示空白面板（2026-12-29 M-08 实测复现），
+     * 用户既不知道失败也无从重试。与简历分析同口径：明确 503 + 可读文案。
+     */
+    private String validateOrRetry(String raw, String context, String textKey, String arrayKey,
+                                   java.util.function.Supplier<String> retryCall, String failMessage) {
+        String repaired = JsonRepairUtil.repairAndLog(raw, context);
+        if (hasValidCoreFields(repaired, textKey, arrayKey)) {
+            return repaired;
+        }
+        log.warn("{} 输出不符合业务契约，重试一次。原文前 160 字：{}", context, TextUtil.truncate(raw, 160));
+        String retryRaw;
+        try {
+            retryRaw = retryCall.get();
+        } catch (Exception e) {
+            log.warn("{} 重试调用失败：{}", context, e.getMessage());
+            if (e instanceof com.example.interview.common.BusinessException be) {
+                throw be;
+            }
+            throw new com.example.interview.common.BusinessException(failMessage);
+        }
+        String retryRepaired = JsonRepairUtil.repairAndLog(retryRaw, context + "-retry");
+        if (hasValidCoreFields(retryRepaired, textKey, arrayKey)) {
+            return retryRepaired;
+        }
+        log.error("{} 重试后仍不符合契约，返回 503。原文前 160 字：{}", context, TextUtil.truncate(retryRaw, 160));
+        throw new com.example.interview.common.BusinessException(failMessage);
+    }
+
+    static boolean hasValidCoreFields(String json, String textKey, String arrayKey) {
+        if (!JsonRepairUtil.isValid(json)) {
+            return false;
+        }
+        try {
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(json);
+            var text = node.get(textKey);
+            if (text == null || !text.isTextual() || text.asText().isBlank()) {
+                return false;
+            }
+            var arr = node.get(arrayKey);
+            return arr != null && arr.isArray() && !arr.isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 统一 AI 调用：全局并发闸门（与项目其它 AI 服务一致）；空值交由上层契约校验重试 */
     private String callAi(String prompt) {
         String response = com.example.interview.ai.AiConcurrencyGuard.call(() ->
                 chatClient.prompt().user(prompt).call().content());
-        if (response == null || response.isBlank()) {
-            log.warn("求职 Skill 模型返回为空，使用兜底结构");
-            return "";
-        }
-        return response;
+        return response == null ? "" : response;
     }
 }

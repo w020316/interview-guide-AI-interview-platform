@@ -20,7 +20,7 @@ import static org.mockito.Mockito.*;
  * <ol>
  *   <li>合法 JSON 原样返回；</li>
  *   <li>模型返回中文引号/单引号等非标准 JSON 时被修复为合法 JSON；</li>
- *   <li>模型返回空/无法修复时回退到结构等价的兜底 JSON（前端不会因解析失败白屏）；</li>
+ *   <li>模型返回空/核心字段缺失时重试一次，仍失败抛 503 业务异常（不返回空壳假成功）；</li>
  *   <li>输入为空/超长时不抛异常（截断 + 消毒后仍能完成调用）。</li>
  * </ol>
  */
@@ -78,7 +78,7 @@ class CareerProfileServiceTest {
     @Test
     @DisplayName("mine：中文引号等非标准 JSON 被修复为合法 JSON")
     void mine_repairsNonStandardJson() {
-        stubChatClient("{'positioning':'懂业务的开发','assets':[],'strengthTags':[],'blindSpots':[],'nextSteps':[],}");
+        stubChatClient("{'positioning':'懂业务的开发','assets':[{'evidence':'做过 ES'}],'strengthTags':[],'blindSpots':[],'nextSteps':[],}");
 
         String result = service.mine("user-1", "经历描述", "");
 
@@ -87,24 +87,26 @@ class CareerProfileServiceTest {
     }
 
     @Test
-    @DisplayName("mine：模型返回空时回退兜底结构（不抛异常、仍是合法 JSON）")
-    void mine_emptyResponse_usesFallback() {
-        stubChatClient("");
-
-        String result = service.mine("user-1", "经历描述", "");
-
-        assertThat(result).isEqualTo(CareerProfileService.MINE_FALLBACK_JSON);
-        assertThat(com.example.interview.util.JsonRepairUtil.isValid(result)).isTrue();
+    @DisplayName("mine：模型持续返回空/全空数组时不再给空壳假绿灯，重试一次后明确抛 503（v1.113.6）")
+    void mine_emptyOrEmptyShell_throwsBusinessExceptionAfterRetry() {
+        stubChatClient("{\"positioning\":\"\",\"assets\":[]}");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.mine("user-1", "经历描述", ""))
+                .isInstanceOf(com.example.interview.common.BusinessException.class)
+                .hasMessageContaining("职业诊断结果格式异常");
+        verify(chatClient, times(2)).prompt();
     }
 
     @Test
-    @DisplayName("mine：模型返回纯文本（无法修复）时回退兜底结构")
-    void mine_unparsableResponse_usesFallback() {
-        stubChatClient("抱歉，我无法完成这个请求。");
+    @DisplayName("mine：首次纯文本解析失败，重试拿到合法结果时成功返回（v1.113.6）")
+    void mine_unparsableThenValid_recoversOnRetry() {
+        when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.user(anyString())).thenReturn(requestSpec);
+        when(requestSpec.call()).thenReturn(callResponseSpec);
+        when(callResponseSpec.content()).thenReturn("抱歉，我无法完成这个请求。", VALID_MINE_JSON);
 
         String result = service.mine("user-1", "经历描述", "");
-
-        assertThat(result).isEqualTo(CareerProfileService.MINE_FALLBACK_JSON);
+        assertThat(result).contains("懂业务的 Java 后端");
+        verify(chatClient, times(2)).prompt();
     }
 
     @Test
@@ -129,14 +131,13 @@ class CareerProfileServiceTest {
     }
 
     @Test
-    @DisplayName("plan：模型返回空时回退兜底结构")
-    void plan_emptyResponse_usesFallback() {
+    @DisplayName("plan：模型持续返回 null/不可解析时重试一次后明确抛 503，不返回空壳兜底（v1.113.6）")
+    void plan_emptyResponse_throwsBusinessException() {
         stubChatClient(null);
-
-        String result = service.plan("user-1", "Java 后端", "简历", "");
-
-        assertThat(result).isEqualTo(CareerProfileService.PLAN_FALLBACK_JSON);
-        assertThat(com.example.interview.util.JsonRepairUtil.isValid(result)).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.plan("user-1", "Java 后端", "简历", ""))
+                .isInstanceOf(com.example.interview.common.BusinessException.class)
+                .hasMessageContaining("求职计划结果格式异常");
+        verify(chatClient, times(2)).prompt();
     }
 
     @Test

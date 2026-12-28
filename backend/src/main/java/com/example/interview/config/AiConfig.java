@@ -109,8 +109,16 @@ public class AiConfig {
                     // 缺省即抛「At least one credential source must be specified」，故此处必须同步带上
                     .apiKey(() -> p.getApiKey())
                     .temperature(p.getTemperature() == null ? 0.7 : p.getTemperature());
+            Map<String, Object> extraBody = new java.util.LinkedHashMap<>();
             if (Boolean.TRUE.equals(p.getThinkingDisabled())) {
-                nodeOptions.extraBody(Map.of("thinking", Map.of("type", "disabled")));
+                extraBody.put("thinking", Map.of("type", "disabled"));
+            }
+            if (Boolean.TRUE.equals(p.getResponseJson())) {
+                // v1.113.6：强制 JSON mode，避免免费模型在完整 JSON 后再吐多余括号残尾导致解析失败
+                extraBody.put("response_format", Map.of("type", "json_object"));
+            }
+            if (!extraBody.isEmpty()) {
+                nodeOptions.extraBody(extraBody);
             }
             OpenAiChatModel model = OpenAiChatModel.builder()
                     .openAiClient(AiRestClients.openAiClient(versionedBaseUrl(p.getBaseUrl()), p.getApiKey(),

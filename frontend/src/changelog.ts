@@ -109,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.5'
+export const CURRENT_VERSION = '1.113.6'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.6',
+    date: '2026-12-28',
+    time: '23:59',
+    title: '版本 1.113.6 · 简历分析 JSON 稳定性增强',
+    items: [
+      { text: '简历分析开启模型 JSON 严格输出模式并兼容带引号分数，减少偶发「结果格式异常」', level: 'user' },
+      { text: '修复 JSON 修复工具把多余括号残尾误判为合法的问题', level: 'tech' },
+    ],
+  },
   {
     version: '1.113.5',
     date: '2026-12-28',

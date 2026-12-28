@@ -287,15 +287,15 @@ public class FallbackChatModel implements ChatModel {
      * 浏览器收到 TLS 重置而后端仍在空转（实测 /api/job/analyze 每 60s 断连）。
      * 配合单节点读超时 40s，保证任何一次同步 AI 调用都能在网关窗口内收敛并给出可读结果。
      */
-    @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:30}")
-    private long chainTimeoutSeconds = 30;
+    @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:40}")
+    private long chainTimeoutSeconds = 40;
 
     /**
-     * 单节点单次尝试的最大等待（秒，v1.113.5）：默认 18s。
-     * 防止首个慢节点独占全部链预算，导致后面健康的兜底节点根本没机会执行。
+     * 单节点单次尝试的最大等待（秒，v1.113.6 默认 30s，覆盖长 JSON ~26s 生成）。
+     * 防止首个慢节点无限期挂死，同时给长输出留足完整生成时间。
      */
-    @org.springframework.beans.factory.annotation.Value("${app.ai.node-budget-seconds:18}")
-    private long nodeBudgetSeconds = 18;
+    @org.springframework.beans.factory.annotation.Value("${app.ai.node-budget-seconds:30}")
+    private long nodeBudgetSeconds = 30;
 
     private static final AtomicLong THREAD_SEQ = new AtomicLong(1);
 

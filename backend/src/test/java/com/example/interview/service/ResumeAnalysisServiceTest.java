@@ -209,6 +209,15 @@ class ResumeAnalysisServiceTest {
     // ─────────────────────── isValidResumeAnalysis: 契约校验 ───────────────────────
 
     @Test
+    @DisplayName("normalizeScoreFields: 字符串分数归一化为数值后通过契约校验，且保留非法输入原样（v1.113.6）")
+    void normalizeScoreFields_convertsQuotedNumbers() {
+        String quoted = "{\"overallScore\":\"75\",\"dimensions\":[{\"name\":\"岗位匹配度\",\"score\":\"80\"}]}";
+        org.assertj.core.api.Assertions.assertThat(ResumeAnalysisService.isValidResumeAnalysis(quoted)).isFalse();
+        String normalized = ResumeAnalysisService.normalizeScoreFields(quoted);
+        org.assertj.core.api.Assertions.assertThat(ResumeAnalysisService.isValidResumeAnalysis(normalized)).isTrue();
+    }
+
+    @Test
     @DisplayName("isValidResumeAnalysis: 合法结构（数值分 + 非空 dimensions）返回 true")
     void isValidResumeAnalysis_valid_returnsTrue() {
         assertThat(ResumeAnalysisService.isValidResumeAnalysis(VALID_JSON)).isTrue();
