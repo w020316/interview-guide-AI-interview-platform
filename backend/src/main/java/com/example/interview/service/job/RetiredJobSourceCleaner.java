@@ -177,7 +177,16 @@ public class RetiredJobSourceCleaner implements CommandLineRunner {
      */
     @org.springframework.scheduling.annotation.Scheduled(
             cron = "${app.job-agent.retired-purge-cron:0 30 3 * * *}")
-    public int purgeInactiveRetired() {
+    public void purgeInactiveRetired() {
+        purgeInactiveRetiredNow();
+    }
+
+    /**
+     * 执行一次清理并返回删除行数（供测试/运维脚本复用）。
+     * ⚠️ @Scheduled 方法必须返回 void，否则 Spring 启动即抛
+     * 「Only void-returning methods may be annotated with @Scheduled」。
+     */
+    public int purgeInactiveRetiredNow() {
         if (!properties.isRetiredCleanupEnabled()) {
             log.info("已退休数据源存量清理已按配置关闭，跳过定时清理");
             return 0;
