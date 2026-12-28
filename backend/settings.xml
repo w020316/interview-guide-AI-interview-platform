@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven 构建镜像设置（v1.113.0）。
+  Render 新加坡构建节点直连 repo.maven.apache.org 偶发不可达（2026-12-28 实测
+  「Non-resolvable parent POM ... spring-boot-starter-parent:4.1.3」导致部署失败）。
+  统一走阿里云公共仓库镜像，提升云端构建稳定性；本地/CI 使用默认 central 不受影响。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>aliyun-public</id>
+      <name>Aliyun Public Maven Mirror</name>
+      <url>https://maven.aliyun.com/repository/public</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

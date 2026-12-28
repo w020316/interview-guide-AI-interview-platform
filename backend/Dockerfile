@@ -8,13 +8,16 @@
 FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /build
 
-# 先复制 pom.xml，利用 Docker 缓存加速依赖下载
+# 先复制 pom.xml 与镜像设置，利用 Docker 缓存加速依赖下载
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+# 使用阿里云公共镜像（v1.113.0）：Render 构建节点直连 Maven Central 偶发不可达，
+# 曾导致「Non-resolvable parent POM」部署失败
+COPY settings.xml .
+RUN mvn -s settings.xml dependency:go-offline -B
 
 # 再复制源码，仅编译
 COPY src ./src
-RUN mvn clean package -DskipTests -B -q
+RUN mvn -s settings.xml clean package -DskipTests -B -q
 
 # ===== 阶段 2：运行 =====
 FROM eclipse-temurin:21-jre-alpine
