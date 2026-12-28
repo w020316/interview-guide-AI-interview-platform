@@ -45,11 +45,29 @@ public class NotificationService {
     @Autowired
     private InterviewEventRepository eventRepository;
 
+    @Autowired
+    private com.example.interview.repository.JobFavoriteRepository favoriteRepository;
+
+    @Autowired
+    private NotificationPreferenceService preferenceService;
+
     /**
      * 写入一条通知。任何异常只留日志——通知是增强能力，不能让投递/日程主链路因它失败。
      */
     public void notify(String userId, String type, String title, String body, String refId, String link) {
         try {
+            var pref = prefs(userId);
+            if (!Boolean.TRUE.equals(pref.getInAppEnabled())
+                    || (preferenceService != null && preferenceService.inQuietHours(pref, LocalDateTime.now().getHour()))) {
+                return;
+            }
+            if (NotificationEntity.TYPE_EVENT_REMINDER.equals(type) && !Boolean.TRUE.equals(pref.getEventReminder())) {
+                return;
+            }
+            if (NotificationEntity.TYPE_APPLICATION_STATUS.equals(type)
+                    && !Boolean.TRUE.equals(pref.getApplicationReminder())) {
+                return;
+            }
             repository.save(NotificationEntity.builder()
                     .userId(userId)
                     .type(type)
@@ -106,6 +124,8 @@ public class NotificationService {
                     "UPCOMING", now, now.plusHours(REMINDER_WINDOW_HOURS));
             int sent = 0;
             for (InterviewEventEntity e : events) {
+                var pref = prefs(e.getUserId());
+                if (!Boolean.TRUE.equals(pref.getEventReminder())) continue;
                 String refId = "event-" + e.getId();
                 if (repository.existsByUserIdAndTypeAndRefId(
                         e.getUserId(), NotificationEntity.TYPE_EVENT_REMINDER, refId)) {
@@ -125,6 +145,57 @@ public class NotificationService {
         } catch (Exception e) {
             log.warn("日程提醒扫描失败：{}", e.getMessage());
         }
+    }
+
+    /**
+     * 收藏岗位截止提醒（每日 09:10）。
+     *
+     * <p>按每个用户的偏好（提前天数、总开关、截止提醒开关、免打扰）扫描收藏快照，
+     * 以 {@code deadline-{favoriteId}-{date}} 判重，避免同一天重复提醒。
+     */
+    @Scheduled(cron = "0 10 9 * * *")
+    public void remindFavoriteDeadlines() {
+        try {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            int sent = 0;
+            for (com.example.interview.entity.JobFavoriteEntity f : favoriteRepository.findAll()) {
+                if (f.getDeadline() == null) continue;
+                var pref = prefs(f.getUserId());
+                if (!Boolean.TRUE.equals(pref.getInAppEnabled())
+                        || !Boolean.TRUE.equals(pref.getDeadlineReminder())
+                        || (preferenceService != null && preferenceService.inQuietHours(pref, LocalDateTime.now().getHour()))) {
+                    continue;
+                }
+                long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, f.getDeadline());
+                int ahead = pref.getDeadlineDays() == null ? 7 : pref.getDeadlineDays();
+                if (daysLeft < 0 || daysLeft > ahead) continue;
+                String refId = "deadline-" + f.getId() + "-" + today;
+                if (repository.existsByUserIdAndTypeAndRefId(
+                        f.getUserId(), NotificationEntity.TYPE_DEADLINE_REMINDER, refId)) {
+                    continue;
+                }
+                String when = daysLeft == 0 ? "今天截止" : (daysLeft + " 天后截止");
+                notify(f.getUserId(), NotificationEntity.TYPE_DEADLINE_REMINDER,
+                        "收藏岗位截止提醒",
+                        "「" + f.getTitle() + " @ " + f.getCompanyName() + "」" + when + "（" + f.getDeadline() + "）",
+                        refId, "/favorites");
+                sent++;
+            }
+            if (sent > 0) {
+                log.info("收藏岗位截止提醒已发送 {} 条", sent);
+            }
+        } catch (Exception e) {
+            log.warn("收藏岗位截止提醒扫描失败：{}", e.getMessage());
+        }
+    }
+
+    /** 偏好服务缺省时按默认策略（全部开启，无免打扰）处理，兼容纯单测切片 */
+    private com.example.interview.entity.NotificationPreferenceEntity prefs(String userId) {
+        if (preferenceService == null) {
+            return com.example.interview.entity.NotificationPreferenceEntity.builder()
+                    .userId(userId).build();
+        }
+        return preferenceService.getOrDefault(userId);
     }
 
     /** 每日清理过期通知（04:10，错开用量清理与备份任务） */

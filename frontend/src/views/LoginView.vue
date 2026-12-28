@@ -268,7 +268,7 @@
               <span v-if="loading" class="spinner"></span>
               {{ loading ? '提交中...' : '重置密码' }}
             </button>
-            <p class="submit-hint">备用方式（验证码邮件收不到时）：切到「备用方式」，用用户名 + 注册邮箱 + 新密码直接核验</p>
+            <p class="submit-hint">已验证邮箱需先获取验证码；仅当邮件服务未配置或邮箱未验证时，可切到「备用方式」用用户名 + 注册邮箱 + 新密码核验</p>
           </template>
 
           <template v-else>

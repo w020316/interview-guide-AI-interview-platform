@@ -41,6 +41,7 @@ public class NotificationEntity {
     /** 通知类型取值 */
     public static final String TYPE_APPLICATION_STATUS = "APPLICATION_STATUS";
     public static final String TYPE_EVENT_REMINDER = "EVENT_REMINDER";
+    public static final String TYPE_DEADLINE_REMINDER = "DEADLINE_REMINDER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

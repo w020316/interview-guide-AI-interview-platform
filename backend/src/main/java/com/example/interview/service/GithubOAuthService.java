@@ -62,6 +62,8 @@ public class GithubOAuthService {
     private final boolean enabled;
     /** 一次性 state → 签发时间戳（10 分钟 TTL，用后即焚） */
     private final Map<String, Long> pendingStates = new ConcurrentHashMap<>();
+    /** 绑定流程的一次性 state → {userId, issuedAt}（与登录 state 隔离，防跨流程重放） */
+    private final Map<String, String[]> pendingBindStates = new ConcurrentHashMap<>();
 
     public GithubOAuthService(
             UserRepository userRepository,
@@ -121,6 +123,61 @@ public class GithubOAuthService {
         }
     }
 
+    /** 签发「已登录用户绑定 GitHub」专用 state（10 分钟 TTL，用后即焚） */
+    public String issueBindState(String userId) {
+        pendingBindStates.values().removeIf(v -> System.currentTimeMillis() - Long.parseLong(v[1]) > STATE_TTL_MS);
+        String state = UUID.randomUUID().toString().replace("-", "");
+        pendingBindStates.put(state, new String[]{userId, String.valueOf(System.currentTimeMillis())});
+        return state;
+    }
+
+    /** 校验并消费绑定 state；必须属于当前登录用户，防 CSRF 与账号串绑 */
+    public void consumeBindState(String state, String userId) {
+        if (state == null || state.isBlank()) {
+            throw new OAuthExchangeException("state 缺失");
+        }
+        String[] entry = pendingBindStates.remove(state);
+        if (entry == null || !entry[0].equals(userId)) {
+            throw new OAuthExchangeException("绑定请求无效或已过期，请重新发起");
+        }
+        if (System.currentTimeMillis() - Long.parseLong(entry[1]) > STATE_TTL_MS) {
+            throw new OAuthExchangeException("绑定请求已过期，请重新发起");
+        }
+    }
+
+    /** 把 GitHub 账号绑定到当前已登录用户（检查 githubId 未被他人占用） */
+    @Transactional
+    public UserEntity bindCurrentUser(String userId, String code) {
+        GithubProfile profile = exchange(code);
+        var byGithub = userRepository.findByGithubId(profile.githubId());
+        if (byGithub.isPresent() && !String.valueOf(byGithub.get().getId()).equals(userId)) {
+            throw new OAuthExchangeException("该 GitHub 账号已绑定其他用户");
+        }
+        UserEntity user = userRepository.findById(Long.valueOf(userId))
+                .orElseThrow(() -> new OAuthExchangeException("用户不存在"));
+        user.setGithubId(profile.githubId());
+        if (profile.email() != null && !profile.email().isBlank()
+                && (user.getEmail() == null || user.getEmail().isBlank())) {
+            user.setEmail(profile.email());
+            user.setEmailVerified(true);
+        }
+        return userRepository.save(user);
+    }
+
+    /** 解绑 GitHub：OAuth-only 账号必须先设置密码，避免把自己锁在门外 */
+    @Transactional
+    public void unbindCurrentUser(String userId) {
+        UserEntity user = userRepository.findById(Long.valueOf(userId))
+                .orElseThrow(() -> new OAuthExchangeException("用户不存在"));
+        if (Boolean.TRUE.equals(user.getGithubOnly())) {
+            throw new com.example.interview.common.BusinessException(400,
+                    "该账号仅通过 GitHub 登录，请先在「修改密码」中设置密码后再解绑");
+        }
+        user.setGithubId(null);
+        user.setGithubOnly(false);
+        userRepository.save(user);
+    }
+
     /**
      * code 换 access_token 并拉取用户资料。
      *
@@ -174,6 +231,10 @@ public class GithubOAuthService {
                     throw new OAuthExchangeException("该邮箱已绑定其他 GitHub 账号");
                 }
                 user.setGithubId(profile.githubId());
+                // GitHub 主邮箱经过平台核验（见 exchange 的 primary && verified 判据）
+                if (profile.email() != null && !profile.email().isBlank()) {
+                    user.setEmailVerified(true);
+                }
                 return checkBanned(userRepository.save(user));
             }
         }
@@ -188,7 +249,10 @@ public class GithubOAuthService {
                 // 随机串的 BCrypt：任何已知密码都校验不过 → OAuth 账号没有可用密码
                 .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .email(email)
+                .emailVerified(email != null && !email.isBlank())
                 .githubId(profile.githubId())
+                // OAuth 新建账号无可用密码，解绑前必须先设置密码（M-04）
+                .githubOnly(true)
                 .build();
         UserEntity saved = userRepository.save(user);
         log.info("GitHub OAuth 新建账号 userId={} username={} githubId={}", saved.getId(), username, profile.githubId());

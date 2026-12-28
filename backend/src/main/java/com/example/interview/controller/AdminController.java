@@ -31,6 +31,8 @@ public class AdminController {
     private final AdminService adminService;
     private final com.example.interview.service.FeedbackService feedbackService;
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdminController.class);
+
     public AdminController(AdminService adminService,
                            com.example.interview.service.FeedbackService feedbackService) {
         this.adminService = adminService;
@@ -74,6 +76,7 @@ public class AdminController {
             @PathVariable Long id, @RequestBody Map<String, Object> req) {
         String status = req.get("status") == null ? null : req.get("status").toString();
         String reply = req.get("reply") == null ? null : req.get("reply").toString();
+        audit("feedback.process", String.valueOf(id));
         return Result.success(feedbackService.process(id, status, reply));
     }
 
@@ -86,6 +89,7 @@ public class AdminController {
     @Operation(summary = "手动刷新岗位数据（管理员无限制）")
     @PostMapping("/jobs/refresh")
     public Result<JobAgentService.RefreshResult> refreshJobs() {
+        audit("jobs.refresh", "all");
         return Result.success(adminService.refreshJobs());
     }
 
@@ -104,6 +108,7 @@ public class AdminController {
     @Operation(summary = "重置数据源熔断/隔离（人工）")
     @PostMapping("/sources/{platform}/reset")
     public Result<Map<String, Object>> resetSource(@PathVariable String platform) {
+        audit("source.reset", platform);
         if (!adminService.resetSourceCircuit(platform)) {
             throw new com.example.interview.common.ResourceNotFoundException("未找到该数据源");
         }
@@ -121,6 +126,7 @@ public class AdminController {
     @Operation(summary = "清理已下线来源的无效存量数据")
     @PostMapping("/sources/cleanup")
     public Result<Map<String, Object>> cleanupSources() {
+        audit("sources.cleanup", "retired");
         int removed = adminService.cleanupRetiredSources();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("removed", removed);
@@ -168,6 +174,7 @@ public class AdminController {
     @Operation(summary = "下架岗位")
     @PostMapping("/jobs/{id}/deactivate")
     public Result<Void> deactivateJob(@PathVariable Long id) {
+        audit("job.deactivate", String.valueOf(id));
         adminService.deactivateJob(id);
         return Result.success(null);
     }
@@ -175,6 +182,7 @@ public class AdminController {
     @Operation(summary = "恢复岗位")
     @PostMapping("/jobs/{id}/activate")
     public Result<Void> activateJob(@PathVariable Long id) {
+        audit("job.activate", String.valueOf(id));
         adminService.activateJob(id);
         return Result.success(null);
     }
@@ -182,6 +190,7 @@ public class AdminController {
     @Operation(summary = "删除岗位")
     @DeleteMapping("/jobs/{id}")
     public Result<Void> deleteJob(@PathVariable Long id) {
+        audit("job.delete", String.valueOf(id));
         adminService.deleteJob(id);
         return Result.success(null);
     }
@@ -214,6 +223,7 @@ public class AdminController {
     @PostMapping("/users/{id}/ban")
     public Result<Void> banUser(@PathVariable Long id) {
         // P2-07：传入当前管理员 ID，供服务端拦截「禁用自己 / 禁用最后一个管理员」
+        audit("user.ban", String.valueOf(id));
         adminService.banUser(id, currentUserId());
         return Result.success(null);
     }
@@ -221,6 +231,7 @@ public class AdminController {
     @Operation(summary = "解禁用户")
     @PostMapping("/users/{id}/unban")
     public Result<Void> unbanUser(@PathVariable Long id) {
+        audit("user.unban", String.valueOf(id));
         adminService.unbanUser(id);
         return Result.success(null);
     }
@@ -246,6 +257,14 @@ public class AdminController {
             return Result.error(400, "统计天数需为 1–90 之间的整数（days 默认 30）");
         }
         return Result.success(adminService.aiUsage(days));
+    }
+
+    /**
+     * 管理端写操作审计（M-01）：所有会改动线上数据的动作统一记录管理员 ID 与目标。
+     * 日志级别 INFO（生产仅 AdminController 等少数类放开 INFO），便于追溯误操作。
+     */
+    private void audit(String action, String target) {
+        log.info("管理端写操作 audit adminId={} action={} target={}", currentUserId(), action, target);
     }
 
     /** 当前登录用户 ID（JWT subject，由 JwtAuthFilter 写入 principal）；解析失败返回 null */

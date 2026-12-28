@@ -299,7 +299,21 @@ public class SchemaInitializer implements CommandLineRunner {
                     + "data_json TEXT NOT NULL, "
                     + "item_count INTEGER NOT NULL DEFAULT 0, "
                     + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-            "CREATE INDEX IF NOT EXISTS idx_auto_backup_user ON auto_backup(user_id)"
+            "CREATE INDEX IF NOT EXISTS idx_auto_backup_user ON auto_backup(user_id)",
+            // v1.113.1（M-04/M-05）：邮箱验证态与 OAuth-only 标记
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS github_only BOOLEAN NOT NULL DEFAULT FALSE",
+            "CREATE TABLE IF NOT EXISTS notification_pref ("
+                    + "user_id VARCHAR(64) PRIMARY KEY, "
+                    + "in_app_enabled BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "deadline_reminder BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "deadline_days INTEGER NOT NULL DEFAULT 7, "
+                    + "event_reminder BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "application_reminder BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "dnd_enabled BOOLEAN NOT NULL DEFAULT FALSE, "
+                    + "dnd_start_hour INTEGER NOT NULL DEFAULT 23, "
+                    + "dnd_end_hour INTEGER NOT NULL DEFAULT 7, "
+                    + "updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
     };
 
     /**
@@ -321,6 +335,8 @@ public class SchemaInitializer implements CommandLineRunner {
             // P1-2：令牌版本列。缺列会让 JwtAuthFilter 的版本查询抛异常，
             // 按 fail-open 语义跳过校验 → 吊销静默失效（最坏的一种缺陷：看起来一切正常）
             {"users", "token_version"},
+            {"users", "email_verified"},
+            {"users", "github_only"},
             // P2-14：封禁列。缺列时封禁只存内存，重启即解禁（同样是静默失效）
             {"users", "banned"},
             // v1.105.x：GitHub OAuth 列。缺列时 OAuth 登录查询直接 500（/auth/oauth/* 不可用）
@@ -348,6 +364,7 @@ public class SchemaInitializer implements CommandLineRunner {
             // 2026-10-31：任务中心。建表语句一度只写在 schema.sql，prod 从未建过这张表，
             // 表现为所有 /api/tasks 接口 500 —— 必须让「表没建成」在启动日志里立刻可见
             "ai_task",
+            "notification_pref",
             // v1.101.0：AI 用量审计表（管理端用量看板数据源）
             "ai_usage_log",
             // v1.103.0：反馈闭环 / 消息中心 / 自动备份

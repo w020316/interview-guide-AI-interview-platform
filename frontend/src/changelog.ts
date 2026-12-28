@@ -109,9 +109,21 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.0'
+export const CURRENT_VERSION = '1.113.1'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.1',
+    date: '2026-12-28',
+    time: '21:30',
+    title: '版本 1.113.1 · 账号安全与通知完善',
+    items: [
+      { text: '个人中心新增邮箱验证与换绑，已验证邮箱找回密码需校验验证码，提升账号安全', level: 'user' },
+      { text: '个人中心新增 GitHub 账号绑定/解绑管理；仅通过 GitHub 登录的账号可凭邮箱验证码设置密码后再解绑', level: 'user' },
+      { text: '个人中心新增站内通知偏好：可开关通知类型、设置收藏岗位截止提醒提前天数与免打扰时段', level: 'user' },
+      { text: '管理员写操作补充审计日志；后台写操作与模拟面试下游链路加入隔离环境回归测试', level: 'tech' },
+    ],
+  },
   {
     version: '1.113.0',
     date: '2026-12-28',

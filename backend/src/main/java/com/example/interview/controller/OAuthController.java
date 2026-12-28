@@ -107,6 +107,38 @@ public class OAuthController {
         return Result.success(data);
     }
 
+    /**
+     * 已登录用户绑定 GitHub 账号（M-04）。
+     * POST /api/auth/oauth/github/bind  Body: {"code":"...","state":"..."}
+     *
+     * <p>/api/auth/** 整体 permitAll，因此这里必须显式校验登录态；state 由
+     * {@code GET /api/me/oauth/github/bind-url} 签发并与当前 userId 绑定，防串绑/CSRF。
+     */
+    @PostMapping("/github/bind")
+    public Result<Map<String, Object>> bindGithub(@RequestBody Map<String, Object> req) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()
+                || auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken
+                || auth.getPrincipal() == null) {
+            return Result.error(401, "请先登录后再绑定 GitHub 账号");
+        }
+        if (!githubOAuthService.enabled()) {
+            return Result.error(400, "GitHub 登录未配置");
+        }
+        String userId = auth.getPrincipal().toString();
+        String code = str(req.get("code"));
+        String state = str(req.get("state"));
+        if (code.isBlank() || state.isBlank()) {
+            return Result.error(400, "code/state 缺失，请重新发起绑定");
+        }
+        githubOAuthService.consumeBindState(state, userId);
+        UserEntity user = githubOAuthService.bindCurrentUser(userId, code);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("githubBound", user.getGithubId() != null);
+        data.put("username", user.getUsername());
+        return Result.success(data);
+    }
+
     private static String str(Object v) {
         return v == null ? "" : String.valueOf(v);
     }

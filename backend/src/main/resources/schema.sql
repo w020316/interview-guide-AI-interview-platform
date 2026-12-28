@@ -329,6 +329,22 @@ CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_log(created_at);
 --   · feedback：用户提交 → 管理员处理（OPEN/PROCESSING/RESOLVED + reply）；
 --   · notification：投递状态回执 + 每日日程提醒（ref_id 判重防重复提醒），保留 90 天；
 --   · auto_backup：每日 03:30 为有数据的用户生成快照，滚动保留 7 份，可走既有导入恢复。
+-- v1.113.1（M-04/M-05）：邮箱验证态、OAuth-only 标记与站内通知偏好
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS github_only BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS notification_pref (
+    user_id              VARCHAR(64) PRIMARY KEY,
+    in_app_enabled       BOOLEAN     NOT NULL DEFAULT TRUE,
+    deadline_reminder    BOOLEAN     NOT NULL DEFAULT TRUE,
+    deadline_days        INTEGER     NOT NULL DEFAULT 7,
+    event_reminder       BOOLEAN     NOT NULL DEFAULT TRUE,
+    application_reminder BOOLEAN     NOT NULL DEFAULT TRUE,
+    dnd_enabled          BOOLEAN     NOT NULL DEFAULT FALSE,
+    dnd_start_hour       INTEGER     NOT NULL DEFAULT 23,
+    dnd_end_hour         INTEGER     NOT NULL DEFAULT 7,
+    updated_at           TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS feedback (
     id          BIGSERIAL    PRIMARY KEY,
     user_id     VARCHAR(64),

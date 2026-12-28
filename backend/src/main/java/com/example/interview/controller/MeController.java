@@ -66,6 +66,198 @@ public class MeController {
     @Autowired(required = false)
     private com.example.interview.filter.AiRateLimitFilter aiRateLimitFilter;
 
+    // ── M-04 GitHub OAuth 账号绑定管理 / M-05 邮箱验证 / M-06 通知偏好 ──
+    @Autowired(required = false)
+    private com.example.interview.service.GithubOAuthService githubOAuthService;
+    @Autowired(required = false)
+    private com.example.interview.service.MailService mailService;
+    @Autowired(required = false)
+    private com.example.interview.service.PasswordResetCodeService resetCodeService;
+    @Autowired(required = false)
+    private com.example.interview.service.NotificationPreferenceService notificationPreferenceService;
+    @Autowired(required = false)
+    private com.example.interview.util.PerUserRateLimiter emailCodeLimiter;
+
+    private com.example.interview.util.PerUserRateLimiter emailCodeLimit() {
+        if (emailCodeLimiter == null) {
+            synchronized (this) {
+                if (emailCodeLimiter == null) {
+                    emailCodeLimiter = new com.example.interview.util.PerUserRateLimiter(5, 60 * 60 * 1000L);
+                }
+            }
+        }
+        return emailCodeLimiter;
+    }
+
+    /** 账号身份与第三方绑定状态（M-04/M-05） */
+    @Operation(summary = "查询邮箱验证与 GitHub 绑定状态")
+    @GetMapping("/identity")
+    public Result<Map<String, Object>> identity() {
+        String userId = currentUserId();
+        var user = userRepository.findById(Long.valueOf(userId)).orElse(null);
+        boolean oauthEnabled = githubOAuthService != null && githubOAuthService.enabled();
+        boolean mailEnabled = mailService != null && mailService.enabled();
+        String email = user == null ? null : user.getEmail();
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("email", email == null ? null : com.example.interview.service.MailService.maskEmail(email));
+        data.put("emailVerified", user != null && Boolean.TRUE.equals(user.getEmailVerified()));
+        data.put("mailEnabled", mailEnabled);
+        data.put("githubEnabled", oauthEnabled);
+        data.put("githubBound", user != null && user.getGithubId() != null);
+        data.put("githubOnly", user != null && Boolean.TRUE.equals(user.getGithubOnly()));
+        return Result.success(data);
+    }
+
+    /** 已登录用户发起 GitHub 绑定，返回带一次性 state 的授权地址 */
+    @Operation(summary = "获取 GitHub 账号绑定授权地址")
+    @GetMapping("/oauth/github/bind-url")
+    public Result<Map<String, Object>> githubBindUrl() {
+        if (githubOAuthService == null || !githubOAuthService.enabled()) {
+            return Result.error(400, "GitHub 登录未配置");
+        }
+        String state = githubOAuthService.issueBindState(currentUserId());
+        return Result.success(Map.of("enabled", true,
+                "authorizeUrl", githubOAuthService.buildAuthorizeUrl(state)));
+    }
+
+    /** 解绑 GitHub（M-04；OAuth-only 账号需先设置密码） */
+    @Operation(summary = "解绑 GitHub 账号")
+    @DeleteMapping("/oauth/github")
+    public Result<Map<String, Object>> unbindGithub() {
+        if (githubOAuthService == null || !githubOAuthService.enabled()) {
+            return Result.error(400, "GitHub 登录未配置");
+        }
+        githubOAuthService.unbindCurrentUser(currentUserId());
+        return Result.success(Map.of("githubBound", false));
+    }
+
+    /** 发送邮箱验证/换绑验证码（M-05） */
+    @Operation(summary = "发送邮箱验证验证码")
+    @PostMapping("/email/code")
+    public Result<Map<String, Object>> sendEmailCode(@RequestBody Map<String, Object> req) {
+        String email = str(req.get("email"));
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || email.length() > 128) {
+            return Result.error(400, "邮箱格式不正确");
+        }
+        if (mailService == null || !mailService.enabled()) {
+            return Result.error(503, "邮件服务未配置，暂无法验证邮箱；请联系管理员（1181264839@qq.com）");
+        }
+        String userId = currentUserId();
+        var byEmail = userRepository.findByEmail(email);
+        if (byEmail.isPresent() && !String.valueOf(byEmail.get().getId()).equals(userId)) {
+            return Result.error(409, "该邮箱已被其他账号使用");
+        }
+        if (!emailCodeLimit().allow(userId)) {
+            throw new com.example.interview.common.RateLimitExceededException("验证码发送过于频繁，请一小时后再试");
+        }
+        String key = "email:" + userId;
+        if (!resetCodeService.issue(key)) {
+            return Result.success(Map.of("sent", true, "cooldown", true));
+        }
+        mailService.sendVerificationCode(email, resetCodeService.peek(key));
+        return Result.success(Map.of("sent", true, "emailMasked",
+                com.example.interview.service.MailService.maskEmail(email)));
+    }
+
+    /** 核验验证码并更新/验证邮箱（M-05） */
+    @Operation(summary = "核验验证码并绑定/验证邮箱")
+    @PostMapping("/email/verify")
+    public Result<Map<String, Object>> verifyEmail(@RequestBody Map<String, Object> req) {
+        String email = str(req.get("email"));
+        String code = str(req.get("code"));
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || email.length() > 128) {
+            return Result.error(400, "邮箱格式不正确");
+        }
+        if (!code.matches("\\d{6}")) {
+            return Result.error(400, "请输入 6 位数字验证码");
+        }
+        if (mailService == null || !mailService.enabled()) {
+            return Result.error(503, "邮件服务未配置，暂无法验证邮箱");
+        }
+        String userId = currentUserId();
+        var byEmail = userRepository.findByEmail(email);
+        if (byEmail.isPresent() && !String.valueOf(byEmail.get().getId()).equals(userId)) {
+            return Result.error(409, "该邮箱已被其他账号使用");
+        }
+        if (!resetCodeService.verify("email:" + userId, code)) {
+            return Result.error(400, "验证码错误或已过期，请重新获取");
+        }
+        var user = userRepository.findById(Long.valueOf(userId))
+                .orElseThrow(() -> new com.example.interview.common.ResourceNotFoundException("用户不存在"));
+        user.setEmail(email);
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        return Result.success(Map.of("email", com.example.interview.service.MailService.maskEmail(email),
+                "emailVerified", true));
+    }
+
+    /**
+     * 仅 OAuth 注册账号设置密码（M-04/M-05）：用已验证邮箱的验证码设置第一组密码，
+     * 设置后 githubOnly=false，用户即可自由解绑 GitHub 或使用密码登录。
+     */
+    @Operation(summary = "为 OAuth 账号设置密码（需邮箱验证码）")
+    @PostMapping("/password/set")
+    public Result<Map<String, Object>> setInitialPassword(@RequestBody Map<String, Object> req) {
+        String userId = currentUserId();
+        var user = userRepository.findById(Long.valueOf(userId))
+                .orElseThrow(() -> new com.example.interview.common.ResourceNotFoundException("用户不存在"));
+        if (!Boolean.TRUE.equals(user.getGithubOnly())) {
+            return Result.error(400, "当前账号已设置密码，请使用「修改密码」功能");
+        }
+        if (!Boolean.TRUE.equals(user.getEmailVerified()) || mailService == null || !mailService.enabled()) {
+            return Result.error(400, "请先完成邮箱验证并开启邮件服务后再设置密码");
+        }
+        String code = str(req.get("code"));
+        String newPassword = str(req.get("newPassword"));
+        String weak = com.example.interview.util.PasswordPolicy.validate(newPassword, user.getUsername());
+        if (weak != null) return Result.error(400, weak);
+        if (resetCodeService == null || !resetCodeService.verify("email:" + userId, code)) {
+            return Result.error(400, "验证码错误或已过期，请重新获取");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setGithubOnly(false);
+        userRepository.save(user);
+        return Result.success(Map.of("passwordSet", true, "githubOnly", false));
+    }
+
+    /** 通知偏好查询（M-06） */
+    @Operation(summary = "查询站内通知偏好")
+    @GetMapping("/notification-preferences")
+    public Result<Map<String, Object>> getNotificationPreferences() {
+        if (notificationPreferenceService == null) {
+            return Result.success(Map.of());
+        }
+        var pref = notificationPreferenceService.getOrDefault(currentUserId());
+        return Result.success(Map.of(
+                "inAppEnabled", pref.getInAppEnabled(),
+                "deadlineReminder", pref.getDeadlineReminder(),
+                "deadlineDays", pref.getDeadlineDays(),
+                "eventReminder", pref.getEventReminder(),
+                "applicationReminder", pref.getApplicationReminder(),
+                "dndEnabled", pref.getDndEnabled(),
+                "dndStartHour", pref.getDndStartHour(),
+                "dndEndHour", pref.getDndEndHour()));
+    }
+
+    /** 通知偏好保存（M-06） */
+    @Operation(summary = "保存站内通知偏好")
+    @PutMapping("/notification-preferences")
+    public Result<Map<String, Object>> saveNotificationPreferences(@RequestBody Map<String, Object> req) {
+        if (notificationPreferenceService == null) {
+            return Result.error(503, "通知偏好服务暂不可用");
+        }
+        var pref = notificationPreferenceService.save(currentUserId(), req);
+        return Result.success(Map.of(
+                "inAppEnabled", pref.getInAppEnabled(),
+                "deadlineReminder", pref.getDeadlineReminder(),
+                "deadlineDays", pref.getDeadlineDays(),
+                "eventReminder", pref.getEventReminder(),
+                "applicationReminder", pref.getApplicationReminder(),
+                "dndEnabled", pref.getDndEnabled(),
+                "dndStartHour", pref.getDndStartHour(),
+                "dndEndHour", pref.getDndEndHour()));
+    }
+
     /**
      * 个人 AI 配额/速率状态（v1.113.0，测试报告 M-03）。
      * 返回当前窗口内普通 AI 端点与智能体端点的剩余次数、上限、重置时间，

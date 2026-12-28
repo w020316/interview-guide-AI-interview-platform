@@ -79,6 +79,22 @@ public class UserEntity {
     @Builder.Default
     private Boolean banned = false;
 
+    /**
+     * 邮箱是否已通过验证码核验（v1.113.1，M-05）。
+     * 未验证邮箱不可作为密码重置的强凭据；注册时默认 false。
+     */
+    @Column(name = "email_verified", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean emailVerified = false;
+
+    /**
+     * 是否仅通过 GitHub OAuth 创建（v1.113.1，M-04）。
+     * true 时未设置可用密码，解绑 GitHub 前必须先设置密码，否则会把自己锁在门外。
+     */
+    @Column(name = "github_only", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean githubOnly = false;
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {

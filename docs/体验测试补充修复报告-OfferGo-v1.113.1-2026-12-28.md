@@ -1,0 +1,54 @@
+# 体验测试补充修复报告 · OfferGo v1.113.1（2026-12-28）
+
+> 承接《OfferGo 全站体验测试报告》与 v1.113.0 修复，本轮处理上一轮未纳入的 **M-01 / M-02 / M-04 / M-05 / M-06 / M-08** 及基础设施根因评估。
+> 验证：后端 `mvn test` 1881 项通过（含 JaCoCo 80% 门槛）；前端 `vitest run` 1147 项通过、`vue-tsc --noEmit` 通过、`npm run build` 通过。
+
+---
+
+## 一、逐项处理结果
+
+### M-01 管理后台写操作未实测
+- **隔离环境回归**：新增 `AdminWriteOperationsTest`，在 Mockito/H2 语义下覆盖禁用/解禁用户（含「不能禁用自己」守卫）、下架/恢复/删除岗位（含 404）、手动刷新（含并发刷新拦截）、来源重置、清理已下线来源。
+- **二次确认与审计**：批量清理已下线来源有二次确认弹窗（v1.113.0 已有）；`AdminController` 新增 `audit(...)`，对所有管理端写操作记录 `adminId + action + target` INFO 审计日志。
+- **边界**：生产环境的禁用/解禁、删除、清理等真实写操作仍未执行，避免改动线上业务数据。
+
+### M-02 模拟面试下游全链路未跑通
+- 新增 `InterviewDownstreamFlowTest`，隔离回归「建会话 → 保存题目 → 作答与评分落库 → 结束会话 → 导出 / 错题本 / 成长画像 → 批量删除」与越权防护。
+- 配合 v1.113.0 的出题任务 120s 硬超时与进度回写，出题恢复后下游数据契约已有保障；真实 AI 端到端（含 SSE 提示、追问、分享卡片、PDF）列入 `docs/AI子功能回归清单-OfferGo-v1.113.1-2026-12-28.md`。
+
+### M-04 GitHub OAuth 账号绑定/解绑与授权撤销
+- 用户实体新增 `github_only` 列（存量默认 false），`SchemaInitializer` 与 `schema.sql` 同步增量 DDL。
+- 新增接口：
+  - `GET /api/me/identity`：邮箱验证态、GitHub 绑定态、OAuth-only 标记；
+  - `GET /api/me/oauth/github/bind-url`：签发与当前 userId 绑定的一次性 state；
+  - `POST /api/auth/oauth/github/bind`：校验登录态 + state + code 后绑定，拒绝绑定已被他人占用的 GitHub 账号；
+  - `DELETE /api/me/oauth/github`：解绑；OAuth-only 账号需先设置密码；
+  - `POST /api/me/password/set`：OAuth-only 账号凭已验证邮箱验证码设置首组密码。
+- 个人中心新增「第三方账号绑定」区块（绑定/解绑/设置密码/撤销授权提示）。
+
+### M-05 邮箱验证与账号身份信息维护
+- 用户实体新增 `email_verified` 列（存量默认 false）；GitHub 已验证主邮箱自动标记已验证。
+- 新增 `POST /api/me/email/code`（发送 6 位验证码，同账号 5 次/小时、60s 重发冷却）、`POST /api/me/email/verify`（核验并绑定/验证邮箱，冲突返回 409）。
+- 加固 `POST /api/auth/reset-password` 备用方式：**已验证邮箱且邮件服务可用时，必须校验邮箱验证码**，杜绝「仅凭用户名 + 注册邮箱 + 新密码」直接改密；邮件未配置时保留旧备用链路并在 UI 明示。
+- 个人中心新增「邮箱验证」区块；登录页更新备用方式说明。
+
+### M-06 投递/收藏截止提醒的触达与配置
+- 新建 `notification_pref` 表与 `NotificationPreferenceEntity` / `NotificationPreferenceService`，提供 `GET/PUT /api/me/notification-preferences`。
+- `NotificationService` 新增每日 09:10 扫描收藏岗位截止日期的定时任务：按用户偏好（总开关、截止提醒开关、提前 1–30 天、免打扰时段）生成 `DEADLINE_REMINDER` 站内通知，以 `deadline-{favoriteId}-{date}` 判重；通知写入统一受偏好约束。
+- 个人中心新增「通知偏好」区块（通知类型开关、提前天数、免打扰起止小时）。
+
+### M-08 部分 AI 子功能未实测
+- 输出 `docs/AI子功能回归清单-OfferGo-v1.113.1-2026-12-28.md`：逐项列出简历、JD、投递、职业、谈薪、知识库、智能体的入口、接口、本次覆盖状态与通过标准，供后续分批实测勾选。
+
+### 基础设施根因（Render 免费层休眠 / Cloudflare 网关限流）
+- 核查线上保活 Worker `https://render-keepalive.1181264839.workers.dev/` 运行正常（每 5 分钟准点 ping，实测返回 `ok:true, status:200`），GitHub Actions 兜底每 5 分钟 ping（窗外跳过）。
+- 报告中的 `503 hibernate-wake-error` 属 Render 免费层偶发唤醒失败，Cloudflare 429 属网关级频率限制；v1.113.0 已通过前端指数退避、停止等待、统一文案与 429 退避缓解，**无法在免费层彻底根治**。
+- 彻底根治方案（需账号/付费操作）：Render 升级常驻实例，或在 Cloudflare 侧配置自定义速率规则 / 部署带重试的保活 Worker 新版（`scripts/keepalive-worker.mjs`）。
+
+---
+
+## 二、版本与部署
+
+- 版本同步：backend `pom.xml`、`application.yml`、frontend `package.json`、`package-lock.json`、`changelog.ts` 均为 **1.113.1**。
+- 数据库增量 DDL：`users.email_verified`、`users.github_only`、`notification_pref` 表，已同时写入 `SchemaInitializer`（PostgreSQL 启动执行）与 `schema.sql`（新库）。
+- 部署：推送 `main` 触发 Render 自动部署与 Cloudflare Pages 构建；验证 `/api/info` 返回 `1.113.1`。

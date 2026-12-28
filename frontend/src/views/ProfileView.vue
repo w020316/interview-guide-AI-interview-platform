@@ -211,6 +211,112 @@
       <div v-else class="ai-key-state">AI 设置加载中…</div>
     </section>
 
+    <!-- 邮箱验证与换绑（M-05） -->
+    <section class="data-section fade-in-up" data-email-verify-section>
+      <div class="section-header">
+        <h2>邮箱验证</h2>
+        <span class="section-note">已验证邮箱可作为找回密码的强凭据；未配置邮件服务时仅显示状态</span>
+      </div>
+      <div class="data-actions ai-key-form">
+        <div class="ai-key-state">
+          当前邮箱：{{ identity?.email || '未绑定' }}
+          <span v-if="identity?.emailVerified" class="ai-key-dot" aria-hidden="true" /> {{ identity?.emailVerified ? '已验证' : '未验证' }}
+        </div>
+        <template v-if="identity?.mailEnabled">
+          <label class="ai-field"><span>新邮箱</span>
+            <BaseInput v-model="emailForm.email" type="email" autocomplete="email" block />
+          </label>
+          <div class="ai-key-actions">
+            <BaseButton variant="ghost" size="sm" :disabled="emailBusy || !emailForm.email.trim()" @click="sendEmailCode">
+              发送验证码
+            </BaseButton>
+          </div>
+          <label class="ai-field"><span>6 位验证码</span>
+            <BaseInput v-model="emailForm.code" ::maxlength="6" block />
+          </label>
+          <div class="ai-key-actions">
+            <BaseButton variant="gradient" size="sm" :disabled="emailBusy || !emailForm.code.trim()" @click="verifyEmail">
+              验证并绑定邮箱
+            </BaseButton>
+          </div>
+          <div v-if="emailNote" class="data-note" :class="'note-' + emailNoteKind">{{ emailNote }}</div>
+        </template>
+        <div v-else class="data-note note-info">邮件服务未配置，暂无法自助验证邮箱。</div>
+      </div>
+    </section>
+
+    <!-- 第三方账号绑定（M-04） -->
+    <section class="data-section fade-in-up" data-oauth-section>
+      <div class="section-header">
+        <h2>第三方账号绑定</h2>
+        <span class="section-note">管理 GitHub OAuth 授权关系，可随时解绑</span>
+      </div>
+      <div class="data-actions ai-key-form">
+        <div class="ai-key-state">
+          GitHub：{{ identity?.githubBound ? '已绑定' : '未绑定' }}
+          <span v-if="identity?.githubOnly">· 仅通过 GitHub 登录</span>
+        </div>
+        <div class="ai-key-actions">
+          <BaseButton v-if="!identity?.githubBound" variant="ghost" size="sm"
+            :disabled="!identity?.githubEnabled || oauthBusy" @click="bindGithub">
+            绑定 GitHub 账号
+          </BaseButton>
+          <BaseButton v-else variant="ghost" size="sm" :disabled="oauthBusy" @click="unbindGithub">
+            解绑 GitHub
+          </BaseButton>
+        </div>
+        <template v-if="identity?.githubOnly && identity?.mailEnabled">
+          <p class="section-note">仅通过 GitHub 登录的账号须先设置密码并验证邮箱，之后才能解绑。</p>
+          <label class="ai-field"><span>邮箱验证码</span>
+            <BaseInput v-model="oauthPwdForm.code" ::maxlength="6" block />
+          </label>
+          <label class="ai-field"><span>新密码</span>
+            <BaseInput v-model="oauthPwdForm.newPassword" type="password" autocomplete="new-password" block />
+          </label>
+          <div class="ai-key-actions">
+            <BaseButton variant="gradient" size="sm" :disabled="oauthBusy" @click="setOAuthPassword">
+              设置密码
+            </BaseButton>
+          </div>
+        </template>
+        <div v-if="oauthNote" class="data-note" :class="'note-' + oauthNoteKind">{{ oauthNote }}</div>
+      </div>
+    </section>
+
+    <!-- 站内通知偏好（M-06） -->
+    <section class="data-section fade-in-up" data-notification-pref-section>
+      <div class="section-header">
+        <h2>通知偏好</h2>
+        <span class="section-note">控制站内通知类型、收藏岗位截止提醒提前天数与免打扰时段</span>
+      </div>
+      <div class="data-actions ai-key-form">
+        <label class="ai-field"><span><input v-model="pref.inAppEnabled" type="checkbox" /> 开启站内通知</span></label>
+        <label class="ai-field"><span><input v-model="pref.eventReminder" type="checkbox" /> 面试日程提醒</span></label>
+        <label class="ai-field"><span><input v-model="pref.applicationReminder" type="checkbox" /> 投递状态回执</span></label>
+        <label class="ai-field"><span><input v-model="pref.deadlineReminder" type="checkbox" /> 收藏岗位截止提醒（提前
+          <select v-model.number="pref.deadlineDays" class="mode-select">
+            <option v-for="d in [1,3,7,14,30]" :key="d" :value="d">{{ d }} 天</option>
+          </select>）
+        </span></label>
+        <label class="ai-field"><span><input v-model="pref.dndEnabled" type="checkbox" /> 免打扰时段（不生成提醒）</span></label>
+        <div v-if="pref.dndEnabled" class="ai-key-actions">
+          <select v-model.number="pref.dndStartHour" class="mode-select" aria-label="免打扰开始小时">
+            <option v-for="h in 24" :key="'s'+h" :value="h-1">{{ h-1 }}:00</option>
+          </select>
+          <span>至</span>
+          <select v-model.number="pref.dndEndHour" class="mode-select" aria-label="免打扰结束小时">
+            <option v-for="h in 24" :key="'e'+h" :value="h-1">{{ h-1 }}:00</option>
+          </select>
+        </div>
+        <div class="ai-key-actions">
+          <BaseButton variant="gradient" size="sm" :disabled="prefBusy" @click="saveNotificationPreferences">
+            {{ prefBusy ? '保存中…' : '保存通知偏好' }}
+          </BaseButton>
+        </div>
+        <div v-if="prefNote" class="data-note" :class="'note-' + prefNoteKind">{{ prefNote }}</div>
+      </div>
+    </section>
+
     <!-- 账号安全（G5，2026-10-18）：此前只有注册/登录，忘记密码 = 账号连同台账永久报废 -->
     <section class="data-section fade-in-up" data-account-security-section>
       <div class="section-header">
@@ -408,9 +514,155 @@ interface RecentActivity {
   createdAt: string
 }
 
+
+// ── 身份绑定（M-04/M-05）与通知偏好（M-06）────────────────────────────
+interface IdentityView {
+  email: string | null
+  emailVerified: boolean
+  mailEnabled: boolean
+  githubEnabled: boolean
+  githubBound: boolean
+  githubOnly: boolean
+}
+interface NotificationPrefs {
+  inAppEnabled: boolean
+  deadlineReminder: boolean
+  deadlineDays: number
+  eventReminder: boolean
+  applicationReminder: boolean
+  dndEnabled: boolean
+  dndStartHour: number
+  dndEndHour: number
+}
+const identity = ref<IdentityView | null>(null)
+const emailForm = reactive({ email: '', code: '' })
+const emailBusy = ref(false)
+const emailNote = ref('')
+const emailNoteKind = ref<'ok' | 'error'>('ok')
+const oauthBusy = ref(false)
+const oauthNote = ref('')
+const oauthNoteKind = ref<'ok' | 'error'>('ok')
+const oauthPwdForm = reactive({ code: '', newPassword: '' })
+const pref = reactive<NotificationPrefs>({
+  inAppEnabled: true, deadlineReminder: true, deadlineDays: 7,
+  eventReminder: true, applicationReminder: true,
+  dndEnabled: false, dndStartHour: 23, dndEndHour: 7,
+})
+const prefBusy = ref(false)
+const prefNote = ref('')
+const prefNoteKind = ref<'ok' | 'error'>('ok')
+
+async function loadIdentity() {
+  try {
+    identity.value = (await api.get('/api/me/identity')) as unknown as IdentityView
+  } catch {
+    identity.value = null
+  }
+}
+async function sendEmailCode() {
+  emailBusy.value = true
+  emailNote.value = ''
+  try {
+    const r = (await api.post('/api/me/email/code', { email: emailForm.email.trim() })) as unknown as { sent?: boolean; emailMasked?: string }
+    emailNoteKind.value = 'ok'
+    emailNote.value = `验证码已发送至 ${r?.emailMasked || emailForm.email.trim()}，10 分钟内有效`
+  } catch (e: unknown) {
+    emailNoteKind.value = 'error'
+    emailNote.value = getErrMessage(e, '验证码发送失败')
+  } finally {
+    emailBusy.value = false
+  }
+}
+async function verifyEmail() {
+  emailBusy.value = true
+  emailNote.value = ''
+  try {
+    await api.post('/api/me/email/verify', { email: emailForm.email.trim(), code: emailForm.code.trim() })
+    emailNoteKind.value = 'ok'
+    emailNote.value = '邮箱验证成功'
+    emailForm.code = ''
+    await loadIdentity()
+  } catch (e: unknown) {
+    emailNoteKind.value = 'error'
+    emailNote.value = getErrMessage(e, '邮箱验证失败')
+  } finally {
+    emailBusy.value = false
+  }
+}
+async function bindGithub() {
+  oauthBusy.value = true
+  oauthNote.value = ''
+  try {
+    const r = (await api.get('/api/me/oauth/github/bind-url')) as unknown as { authorizeUrl?: string }
+    if (r?.authorizeUrl) window.location.href = r.authorizeUrl
+    else throw new Error('未获取到授权地址')
+  } catch (e: unknown) {
+    oauthNoteKind.value = 'error'
+    oauthNote.value = getErrMessage(e, '发起 GitHub 绑定失败')
+    oauthBusy.value = false
+  }
+}
+async function unbindGithub() {
+  try {
+    await ElMessageBox.confirm('确认解绑当前 GitHub 账号？解绑后将无法再用 GitHub 登录该账号。', '解绑确认', { type: 'warning' })
+  } catch { return }
+  oauthBusy.value = true
+  oauthNote.value = ''
+  try {
+    await api.delete('/api/me/oauth/github')
+    oauthNoteKind.value = 'ok'
+    oauthNote.value = '已解绑 GitHub'
+    await loadIdentity()
+  } catch (e: unknown) {
+    oauthNoteKind.value = 'error'
+    oauthNote.value = getErrMessage(e, '解绑失败')
+  } finally {
+    oauthBusy.value = false
+  }
+}
+async function setOAuthPassword() {
+  oauthBusy.value = true
+  oauthNote.value = ''
+  try {
+    await api.post('/api/me/password/set', { code: oauthPwdForm.code.trim(), newPassword: oauthPwdForm.newPassword })
+    oauthNoteKind.value = 'ok'
+    oauthNote.value = '密码设置成功，现在可以解绑 GitHub 或使用密码登录'
+    oauthPwdForm.code = ''
+    oauthPwdForm.newPassword = ''
+    await loadIdentity()
+  } catch (e: unknown) {
+    oauthNoteKind.value = 'error'
+    oauthNote.value = getErrMessage(e, '设置密码失败')
+  } finally {
+    oauthBusy.value = false
+  }
+}
+async function loadNotificationPreferences() {
+  try {
+    const r = (await api.get('/api/me/notification-preferences')) as unknown as Partial<NotificationPrefs>
+    if (r && typeof r === 'object') Object.assign(pref, r)
+  } catch { /* 保留默认偏好 */ }
+}
+async function saveNotificationPreferences() {
+  prefBusy.value = true
+  prefNote.value = ''
+  try {
+    Object.assign(pref, (await api.put('/api/me/notification-preferences', { ...pref })) as unknown as NotificationPrefs)
+    prefNoteKind.value = 'ok'
+    prefNote.value = '通知偏好已保存'
+  } catch (e: unknown) {
+    prefNoteKind.value = 'error'
+    prefNote.value = getErrMessage(e, '保存通知偏好失败')
+  } finally {
+    prefBusy.value = false
+  }
+}
+
 onMounted(() => {
   loadStats()
   loadQuota()
+  loadIdentity()
+  loadNotificationPreferences()
   loadAiKey()
   loadMyFeedback()
   loadAutoBackups()

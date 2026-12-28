@@ -696,7 +696,21 @@ public class AuthController {
             return Result.error(400, "新密码不能与当前密码相同");
         }
 
+        // M-05：已验证邮箱的账号，备用重置必须校验邮箱验证码，
+        // 杜绝「仅凭用户名 + 注册邮箱 + 新密码」直接改密。邮件未配置时才降级为旧备用链路。
+        if (Boolean.TRUE.equals(user.getEmailVerified()) && mailService.enabled()) {
+            String code = req.get("code") == null ? "" : req.get("code").trim();
+            if (!resetCodeService.verify(accountKey, code)) {
+                passwordEncoder.matches(newPassword, dummyPasswordHash);
+                int fails = recordResetFail(accountKey);
+                log.warn("备用重置缺少或错误验证码 ip={} account={} fails={}/{}",
+                        clientIp, accountKey, fails, resetUsernameMaxFail);
+                return Result.error(400, "请输入发送至注册邮箱的 6 位验证码，或使用「邮箱验证码」标签页重置");
+            }
+        }
+
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setGithubOnly(false);
         userRepository.saveAndFlush(user);
         bumpTokenVersion(user.getId(), "找回密码");
         // 成功即清桶：正常用户不该因为之前输错几次而被继续锁住
@@ -850,6 +864,7 @@ public class AuthController {
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setGithubOnly(false);
         userRepository.saveAndFlush(user);
         bumpTokenVersion(user.getId(), "验证码重置密码");
         resetPasswordFailMap.remove(accountKey);
