@@ -272,11 +272,27 @@ public class FallbackChatModel implements ChatModel {
         return new Prompt(prompt.getInstructions(), builder.build());
     }
 
+    /**
+     * 整条降级链的总耗时上限（秒，v1.113.3）。
+     *
+     * <p>Cloudflare 边缘代理对单个 HTTP 响应有 ~60s 的空闲窗口，上游超时过长会让
+     * 浏览器收到 TLS 重置而后端仍在空转（实测 /api/job/analyze 每 60s 断连）。
+     * 配合单节点读超时 40s，保证任何一次同步 AI 调用都能在网关窗口内收敛并给出可读结果。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:45}")
+    private long chainTimeoutSeconds = 45;
+
     @Override
     public ChatResponse call(Prompt prompt) {
         Exception last = null;
         String lastDetail = null;
+        long deadline = clock.getAsLong() + Math.max(1, chainTimeoutSeconds) * 1000L;
         for (int i = 0; i < delegates.size(); i++) {
+            if (i > 0 && clock.getAsLong() >= deadline) {
+                log.warn("AI 降级链总耗时已超过 {}s，停止尝试后续节点", chainTimeoutSeconds);
+                lastDetail = "降级链总耗时超过 " + chainTimeoutSeconds + "s";
+                break;
+            }
             String name = names.get(i);
             String key = rateLimitKey(i);
 

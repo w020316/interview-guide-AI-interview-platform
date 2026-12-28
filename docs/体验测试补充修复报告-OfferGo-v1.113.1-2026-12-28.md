@@ -66,3 +66,16 @@
 - `FallbackChatModel` 扩展额度耗尽识别标记（`rate_limit_exceeded` / `used up today's text quota` / `limited to 1 request every`），命中即判 `QUOTA_EXHAUSTED` 并立即冷却降级，不做无效重试；
 - `AiResponseDiagnosticInterceptor` 对 429 临时额度限制改记 WARN「已自动降级」，不再误报 ERROR 配置故障；同时补充 `invalid api key` 配置故障特征；
 - `app.ai.rate-limit.quota-cooldown-seconds` 默认 60 → 300 秒，与 Agnes「每 5 分钟限 1 次」口径一致。
+
+## 四、v1.113.3 追加修复（22:45）：AI 长请求 60s 连接中断
+
+**线上证据**：v1.113.2 部署后，用临时测试账号实测 `POST /api/job/analyze`（即便仅 20 字 JD）
+连续两次在 **60–62s 被 Cloudflare 边缘代理断开**（`schannel: server closed abruptly`），
+而 `/api/resume/analyze` 在 28s 成功。根因是 AI 降级链单节点读超时 240s、无限定总预算，
+慢节点挂起时后端仍在空转，已越过网关 ~60s 空闲窗口。
+
+**修复**：
+- `app.ai.read-timeout-seconds` 默认 240 → **40s**（可经 `AI_READ_TIMEOUT_SECONDS` 覆盖）；
+- `app.ai.guard-acquire-timeout-seconds` 默认 30 → **15s**；
+- `FallbackChatModel` 新增整条降级链总预算 `app.ai.chain-timeout-seconds` 默认 **45s**，超时立即停止尝试后续节点并返回可读 503；
+- 新增 `chainDeadlineStopsFurtherNodes` 回归测试；后端 1883 项测试通过。

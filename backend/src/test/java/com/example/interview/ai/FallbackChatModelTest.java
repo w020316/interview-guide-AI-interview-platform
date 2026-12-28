@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -443,6 +444,22 @@ class FallbackChatModelTest {
                                           List<Long> sleeps, long cooldownMillis, FakeClock clock) {
         return new FallbackChatModel(delegates, names, null, null, sleeps::add, 2,
                 cooldownMillis, clock::get);
+    }
+
+    @Test
+    @DisplayName("降级链总预算：首节点耗时超上限后停止尝试后续节点（v1.113.3）")
+    void chainDeadlineStopsFurtherNodes() {
+        List<Long> sleeps = new java.util.ArrayList<>();
+        FakeClock clock = new FakeClock();
+        when(primary.call(any(Prompt.class))).thenAnswer(inv -> {
+            clock.advance(60_000L);
+            throw new RuntimeException("上游读超时");
+        });
+        var model = withCooldown(List.of(primary, secondary), List.of("p", "s"),
+                sleeps, 60_000L, clock);
+        assertThatThrownBy(() -> model.call(new Prompt("hi")))
+                .isInstanceOf(com.example.interview.common.BusinessException.class);
+        verify(secondary, never()).call(any(Prompt.class));
     }
 
     @Test

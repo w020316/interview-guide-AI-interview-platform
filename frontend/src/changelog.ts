@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.2'
+export const CURRENT_VERSION = '1.113.3'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.3',
+    date: '2026-12-28',
+    time: '22:45',
+    title: '版本 1.113.3 · AI 长请求超时收敛',
+    items: [
+      { text: 'AI 上游变慢时更快切换到备用模型，减少页面长时间无响应与连接中断', level: 'user' },
+    ],
+  },
   {
     version: '1.113.2',
     date: '2026-12-28',
