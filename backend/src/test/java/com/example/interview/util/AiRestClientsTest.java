@@ -47,6 +47,24 @@ class AiRestClientsTest {
     }
 
     @Test
+    @DisplayName("节点层默认不做 SDK 隐式重试（v1.113.5：避免单节点超时翻倍饿死后续降级节点）")
+    void nodeMaxAttemptsDefaultsToOneAttempt() {
+        String prev = System.getProperty("app.ai.node-max-attempts");
+        System.clearProperty("app.ai.node-max-attempts");
+        try {
+            assertThat(AiRestClients.nodeMaxAttempts()).isEqualTo(1);
+            System.setProperty("app.ai.node-max-attempts", "2");
+            assertThat(AiRestClients.nodeMaxAttempts()).isEqualTo(2);
+        } finally {
+            if (prev != null) {
+                System.setProperty("app.ai.node-max-attempts", prev);
+            } else {
+                System.clearProperty("app.ai.node-max-attempts");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("标准 OpenAI 兼容厂商：baseUrl 补 /v1")
     void versionedBaseUrl_appendsV1ForStandardProvider() {
         assertThat(AiRestClients.versionedBaseUrl("https://apihub.agnes-ai.com"))

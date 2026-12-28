@@ -9,9 +9,17 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import reactor.core.publisher.Flux;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.LongSupplier;
 
@@ -282,15 +290,71 @@ public class FallbackChatModel implements ChatModel {
     @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:30}")
     private long chainTimeoutSeconds = 30;
 
+    /**
+     * 单节点单次尝试的最大等待（秒，v1.113.5）：默认 18s。
+     * 防止首个慢节点独占全部链预算，导致后面健康的兜底节点根本没机会执行。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.ai.node-budget-seconds:18}")
+    private long nodeBudgetSeconds = 18;
+
+    private static final AtomicLong THREAD_SEQ = new AtomicLong(1);
+
+    /**
+     * 执行单次节点同步调用的守护线程池（v1.113.5）。
+     *
+     * <p>官方 OpenAI SDK 的超时与隐式重试都在客户端内部，仅靠 {@link Future#get(long, TimeUnit)}
+     * 才能硬性在链/节点预算耗尽时把控制权还给请求线程。守护线程不阻止 JVM 退出，空闲 60s 自动回收。
+     */
+    private final ExecutorService nodeExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "ai-chain-node-" + THREAD_SEQ.incrementAndGet());
+        t.setDaemon(true);
+        return t;
+    });
+
+    private static final class NodeAttemptTimeoutException extends Exception {
+        NodeAttemptTimeoutException(String message) {
+            super(message);
+        }
+    }
+
+    /** 在守护线程池里执行节点调用，并用 Future.get 硬限制本次等待时长（v1.113.5）。 */
+    private ChatResponse invokeNode(int nodeIdx, Prompt prompt, long timeoutMs) throws Exception {
+        Prompt nodePrompt = promptFor(delegates.get(nodeIdx), prompt);
+        Future<ChatResponse> future = nodeExecutor.submit(() -> delegates.get(nodeIdx).call(nodePrompt));
+        try {
+            return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new NodeAttemptTimeoutException("单节点等待超过 "
+                    + String.format("%.1f", timeoutMs / 1000.0) + "s 预算，主动切断并降级");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Exception ex) {
+                throw ex;
+            }
+            throw new RuntimeException(cause != null ? cause : e);
+        }
+    }
+
     @Override
     public ChatResponse call(Prompt prompt) {
         Exception last = null;
         String lastDetail = null;
-        long deadline = clock.getAsLong() + Math.max(1, chainTimeoutSeconds) * 1000L;
+        List<String> failures = new ArrayList<>();
+        long budgetMillis = Math.max(1, chainTimeoutSeconds) * 1000L;
+        long startNanos = System.nanoTime();
+        long clockDeadline = clock.getAsLong() + budgetMillis;
+        nodeLoop:
         for (int i = 0; i < delegates.size(); i++) {
-            if (i > 0 && clock.getAsLong() >= deadline) {
+            long remainingMs = (budgetMillis - (System.nanoTime() - startNanos) / 1_000_000L);
+            if (i > 0 && (clock.getAsLong() >= clockDeadline || remainingMs <= 0)) {
                 log.warn("AI 降级链总耗时已超过 {}s，停止尝试后续节点", chainTimeoutSeconds);
                 lastDetail = "降级链总耗时超过 " + chainTimeoutSeconds + "s";
+                failures.add(lastDetail);
                 break;
             }
             String name = names.get(i);
@@ -301,6 +365,7 @@ public class FallbackChatModel implements ChatModel {
             if (inCooldown(i)) {
                 log.warn("AI 模型 {} 处于额度耗尽冷却期，跳过并降级", name);
                 lastDetail = name + " → 额度耗尽冷却中，跳过";
+                failures.add(lastDetail);
                 continue;
             }
 
@@ -311,13 +376,22 @@ public class FallbackChatModel implements ChatModel {
                 lastDetail = name + " → 本地 RPM 令牌桶触顶（rpm=" + rateLimiter.rpmOf(key) + "），跳过";
                 log.warn("AI 模型 {} 本地 RPM 令牌桶触顶（rpm={}），跳过并降级",
                         name, rateLimiter.rpmOf(key));
+                failures.add(lastDetail);
                 continue;
             }
 
             int attempt = 0;
             while (true) {
+                long remainBeforeAttemptMs = budgetMillis - (System.nanoTime() - startNanos) / 1_000_000L;
+                if (remainBeforeAttemptMs <= 0) {
+                    lastDetail = name + " → 链预算已耗尽，停止调用";
+                    failures.add(lastDetail);
+                    break nodeLoop;
+                }
+                long attemptBudgetMs = Math.min(remainBeforeAttemptMs,
+                        Math.max(500L, nodeBudgetSeconds * 1000L));
                 try {
-                    ChatResponse resp = delegates.get(i).call(promptFor(delegates.get(i), prompt));
+                    ChatResponse resp = invokeNode(i, prompt, attemptBudgetMs);
                     // P1（2026-09-20 免费模型实测发现）：把「HTTP 200 但正文为空」判定为失败并继续降级。
                     //
                     // 背景：智谱 glm-4.7-flash / glm-4.5-flash 默认开启思考模式，reasoning_content
@@ -331,6 +405,7 @@ public class FallbackChatModel implements ChatModel {
                         String detail = "返回内容为空（疑似思考模式耗尽 max_tokens）";
                         log.warn("AI 模型 {} 判定不可用：{}", name, detail);
                         lastDetail = name + " → " + detail;
+                        failures.add(lastDetail);
                         break;
                     }
                     if (i > 0) {
@@ -339,13 +414,30 @@ public class FallbackChatModel implements ChatModel {
                     return resp;
                 } catch (Exception e) {
                     last = e;
+                    if (e instanceof InterruptedException) {
+                        lastDetail = name + " → 请求线程被中断";
+                        failures.add(lastDetail);
+                        break nodeLoop;
+                    }
                     String detail = describeFailure(e);
                     lastDetail = name + " → " + detail;
+                    if (e instanceof NodeAttemptTimeoutException) {
+                        log.warn("AI 模型 {} 单节点超时切断：{}", name, detail);
+                        failures.add(lastDetail);
+                        break;
+                    }
                     FailureKind kind = classifyFailure(e);
 
-                    // ② 账户级限流（1302 / 429）：退避后重试**本节点**
+                    // ② 账户级限流（1302 / 429）：退避后重试**本节点**（但不能睡过链总预算）
                     if (kind == FailureKind.ACCOUNT_RATE_LIMIT && attempt < maxRateLimitRetries) {
                         long delay = backoffMillis(attempt);
+                        long remainMs = budgetMillis - (System.nanoTime() - startNanos) / 1_000_000L;
+                        if (remainMs < delay + 800L) {
+                            log.warn("AI 模型 {} 剩余链预算（{}ms）不足以完成限流退避（{}ms），放弃本节点重试",
+                                    name, remainMs, delay);
+                            failures.add(lastDetail + "（剩余预算不足，未退避重试）");
+                            break;
+                        }
                         log.warn("AI 模型 {} 触发账户级限流（1302/429），第 {}/{} 次退避重试，等待约 {}ms：{}",
                                 name, attempt + 1, maxRateLimitRetries, delay, detail);
                         sleepQuietly(delay);
@@ -353,11 +445,13 @@ public class FallbackChatModel implements ChatModel {
                         // 退避期间本地桶可能已被其它请求吃空：此时再重试本节点已无意义，直接降级
                         if (rateLimiter != null && key != null && !rateLimiter.tryAcquire(key)) {
                             log.warn("AI 模型 {} 退避期间本地 RPM 令牌桶触顶，放弃重试并降级", name);
+                            failures.add(lastDetail + "（退避后 RPM 触顶）");
                             break;
                         }
                         continue;
                     }
 
+                    failures.add(lastDetail);
                     // ③ 额度耗尽：等待不会恢复，立即换下一节点并置冷却
                     if (kind == FailureKind.QUOTA_EXHAUSTED) {
                         startCooldown(i);
@@ -382,9 +476,12 @@ public class FallbackChatModel implements ChatModel {
         // 配置故障与真正的「上游临时抖动」。
         // 典型来源：上游以 HTTP 200 返回 {"error":{"message":"Invalid token"}}（而非 401），
         // Spring AI 拿 200 去反序列化 ChatCompletion 结构失败，抛出的异常消息里不含上游原文。
-        // 现把每个节点的失败摘要拼进日志，并让业务异常携带可诊断的一手信息。
-        log.error("AI 降级链全部失败（共 {} 个节点）。失败摘要：{}", delegates.size(), lastDetail);
-        throw new BusinessException("AI 服务暂时不可用，请稍后重试", last);
+        // 现把每个节点的失败摘要拼进日志（v1.113.5 起真正收集全部节点而非只留最后一个），
+        // 并通过 cause 携带完整摘要（GlobalExceptionHandler 只透出面向用户的 message，不泄露内部细节）。
+        String summary = failures.isEmpty() ? String.valueOf(lastDetail) : String.join(" | ", failures);
+        log.error("AI 降级链全部失败（共 {} 个节点）。失败摘要：{}", delegates.size(), summary);
+        throw new BusinessException("AI 服务暂时不可用，请稍后重试",
+                new IllegalStateException("全链失败摘要: " + summary, last));
     }
 
     /**

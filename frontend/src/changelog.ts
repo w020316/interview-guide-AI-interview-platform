@@ -109,9 +109,19 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.4'
+export const CURRENT_VERSION = '1.113.5'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.5',
+    date: '2026-12-28',
+    time: '23:45',
+    title: '版本 1.113.5 · AI 降级链兜底顺序与硬超时修复',
+    items: [
+      { text: '主模型额度受限时优先切换至已验证可用的备用模型，避免被无响应节点拖垮导致 503', level: 'user' },
+      { text: '修复单节点超时叠加隐式重试突破总预算的问题，AI 失败时更快返回可读结果', level: 'user' },
+    ],
+  },
   {
     version: '1.113.4',
     date: '2026-12-28',

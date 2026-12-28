@@ -463,6 +463,55 @@ class FallbackChatModelTest {
     }
 
     @Test
+    @DisplayName("单节点预算硬切断：慢节点挂起不会吃光链预算，后续健康节点仍能在预算内返回（v1.113.5）")
+    void slowNodeIsCutOffByNodeBudgetAndFallsBackToHealthyNode() {
+        when(primary.call(any(Prompt.class))).thenAnswer(inv -> {
+            Thread.sleep(3000);
+            return response("迟到的主模型");
+        });
+        when(secondary.call(any(Prompt.class))).thenReturn(response("健康的备用模型"));
+        FallbackChatModel model = new FallbackChatModel(List.of(primary, secondary), List.of("慢主", "健备"));
+        org.springframework.test.util.ReflectionTestUtils.setField(model, "chainTimeoutSeconds", 5L);
+        org.springframework.test.util.ReflectionTestUtils.setField(model, "nodeBudgetSeconds", 1L);
+
+        long t0 = System.nanoTime();
+        String out = model.call(new Prompt("问")).getResult().getOutput().getText();
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+
+        assertThat(out).isEqualTo("健康的备用模型");
+        assertThat(elapsedMs).as("应在单节点 1s 预算切断后立即降级，而非等满 3s").isLessThan(2400L);
+        verify(primary, times(1)).call(any(Prompt.class));
+        verify(secondary, times(1)).call(any(Prompt.class));
+    }
+
+    @Test
+    @DisplayName("全链挂死硬预算：所有节点都不返回时，call 在链总预算附近硬返回 503（v1.113.5）")
+    void allNodesHangReturnsWithinHardChainBudget() {
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        when(primary.call(any(Prompt.class))).thenAnswer(inv -> {
+            latch.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return response("不应到达");
+        });
+        when(secondary.call(any(Prompt.class))).thenAnswer(inv -> {
+            latch.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return response("不应到达");
+        });
+        FallbackChatModel model = new FallbackChatModel(List.of(primary, secondary), List.of("挂1", "挂2"));
+        org.springframework.test.util.ReflectionTestUtils.setField(model, "chainTimeoutSeconds", 1L);
+        org.springframework.test.util.ReflectionTestUtils.setField(model, "nodeBudgetSeconds", 10L);
+        try {
+            long t0 = System.nanoTime();
+            assertThatThrownBy(() -> model.call(new Prompt("问")))
+                    .isInstanceOf(com.example.interview.common.BusinessException.class)
+                    .hasMessage("AI 服务暂时不可用，请稍后重试");
+            long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+            assertThat(elapsedMs).as("全链挂死也必须在 1s 链预算 + 少量调度开销内收敛").isLessThan(2500L);
+        } finally {
+            latch.countDown();
+        }
+    }
+
+    @Test
     @DisplayName("额度耗尽：不重试本节点、立即降级，冷却期内整段跳过，到期后重新尝试")
     void quotaExhausted_noRetry_thenCooldownSkipAndRecover() {
         List<Long> sleeps = new java.util.ArrayList<>();

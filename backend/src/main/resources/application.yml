@@ -107,13 +107,15 @@ app:
     # AI 并发闸门排队超时（秒），v1.34.1 P3-8 新增可配置项。
     # 前台许可 5 个、后台许可 2 个（后台=知识自动补充/岗位批量分类等无人在等的任务）。
     # 排队超过该时长即快速失败：前台返回 503「AI 并发闸门排队超时」，后台本次跳过。
-    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=25），否则许可可能长期被占。
+    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=20），否则许可可能长期被占。
     guard-acquire-timeout-seconds: ${AI_GUARD_ACQUIRE_TIMEOUT_SECONDS:10}
-    # 单节点读超时（秒，v1.113.3）：240s 会让慢节点挂死并触发 Cloudflare 60s 断连；
-    # 40s 足以覆盖正常回复（实测 2-30s），超时立即降级到下一厂商。
-    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:25}
-    # 整条降级链总预算（秒，v1.113.3）：保证同步 AI 接口在网关窗口内收敛
+    # 单节点读超时（秒，v1.113.5）：20s 覆盖正常回复（实测 2-10s），超时立即降级下一节点。
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:20}
+    # 整条降级链总预算（秒，v1.113.3）：FallbackChatModel 用 Future.get 硬执行该预算，
+    # 保证同步 AI 接口在 ≤10s 闸门排队 + ≤30s 链预算 = ≤40s 内返回，远离网关 60s 断连。
     chain-timeout-seconds: ${AI_CHAIN_TIMEOUT_SECONDS:30}
+    # 单节点单次尝试预算（秒，v1.113.5）：防止首个慢节点独占全部链预算、饿死后续健康兜底节点
+    node-budget-seconds: ${AI_NODE_BUDGET_SECONDS:18}
     # ── 按用户 AI 配额（P1-4，2026-10-21 质量循环）─────────────────────
     # 与下面的「按厂商 RPM 令牌桶」是两回事：
     #   · 本节管「单个用户能打多少次 AI 请求」（防单账号打满厂商许可 → 全站 503）
@@ -246,24 +248,11 @@ app:
         temperature: ${AI_TEMPERATURE:0.7}
         # v1.48.0：Agnes 免费档实测 20 RPM，留余量设 15（第六轮 P1）
         rpm: ${AI_AGNES_RPM:15}
-      # ── NVIDIA build.nvidia.com（跨厂商兜底）────────────────────────────
-      # 2026-12-03 复核：原 openai/gpt-oss-20b 已于 2026-11-18 EOL（HTTP 410），
-      # 现改用仍可用且最稳的 nvidia/nemotron-3.5-bolt-e4b（3/3、2.8~4.8s、JSON 正常）。
-      # 同批实测淘汰：google/gemma-3-12b-it（404 账号无权限）、
-      # minimaxai/minimax-m3.1-flash（偶发连接失败、21s）、
-      # stepfun-ai/step-5-preview（30s+）、z-ai/glm-5.3-flash（12~24s，仅作备选）。
-      # ⚠️ api-key 需在部署侧注入（AI_NVIDIA_API_KEY）；为空时本节点自动跳过，不影响链路。
-      - name: nvidia-fallback
-        base-url: ${AI_NVIDIA_BASE_URL:https://integrate.api.nvidia.com/v1}
-        api-key: ${AI_NVIDIA_API_KEY:}
-        model: ${AI_NVIDIA_MODEL:nvidia/nemotron-3.5-bolt-e4b}
-        temperature: ${AI_TEMPERATURE:0.7}
-        # NVIDIA 实测约 40 RPM，留余量设 30
-        rpm: ${AI_NVIDIA_RPM:30}
       # ── 智谱质量优先尝试（glm-4.7-flash，200K 上下文 / 128K 输出）────────────
-      # 免费模型里质量最好（同任务质量分 85），代价是约 40% 概率 1305 平台过载。
-      # 1305 会立即降级到下面的 250414，因此本节点只增加一次「更优答案」的机会，
-      # 不承担最终可用性；最终兜底仍是 250414。
+      # v1.113.5 顺序调整：提到 NVIDIA 之前。2026-12-28 深夜实测 NVIDIA 免费档多个模型
+      # 持续读超时（>35s 无响应）或推理挂死，只有智谱 glm-4.7-flash（关闭思考）与
+      # glm-4-flash-250414 稳定可用（1~5s）。Agnes 免费档当日额度耗尽进入冷却期后，
+      # 直接落到智谱可在 ~4s 内拿到结果，不再被慢 NVIDIA 节点拖垮。
       - name: zhipu-quality
         base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
         api-key: ${AI_ZHIPU_API_KEY:}
@@ -275,7 +264,7 @@ app:
         thinking-disabled: true
       # ⚠️ E-08（2026-10-30 阶段四实测）：末位模型原为 `glm-4-flash`，该模型已下线，
       #    实际返回 400 `1211 模型不存在` —— 等于最后一层兜底根本不存在，故障时白丢一次机会。
-      #    改用仍在售的 `glm-4-flash-250414`（2026-12-03 复测 3/3、3.9~6.5s）。
+      #    改用仍在售的 `glm-4-flash-250414`（2026-12-03 复测 3/3、3.9~6.5s，2026-12-28 复测 4.2s 通过）。
       #    换模型时如再遇 1211，说明该模型已下线，需同步更新此处与文档，不要只改环境变量。
       - name: zhipu-lastresort
         base-url: ${AI_ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
@@ -284,6 +273,17 @@ app:
         temperature: ${AI_TEMPERATURE:0.7}
         rpm: ${AI_ZHIPU_RPM:0}
         thinking-disabled: true
+      # ── NVIDIA build.nvidia.com（跨厂商末位保险，v1.113.5 移至最后）──────────
+      # 2026-12-28 深夜实测：nemotron-3.5-bolt-e4b 推理持续读超时，inkling-2-mini 等思考模型
+      # 常返回 content=None。因本节点已放到智谱之后，即使慢也只占用剩余链预算，不再拖垮主链。
+      # ⚠️ api-key 需在部署侧注入（AI_NVIDIA_API_KEY）；为空时本节点自动跳过，不影响链路。
+      - name: nvidia-fallback
+        base-url: ${AI_NVIDIA_BASE_URL:https://integrate.api.nvidia.com/v1}
+        api-key: ${AI_NVIDIA_API_KEY:}
+        model: ${AI_NVIDIA_MODEL:nvidia/nemotron-3.5-bolt-e4b}
+        temperature: ${AI_TEMPERATURE:0.7}
+        # NVIDIA 实测约 40 RPM，留余量设 30
+        rpm: ${AI_NVIDIA_RPM:30}
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
@@ -303,7 +303,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.113.4}
+    version: ${APP_INFO_VERSION:1.113.5}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}

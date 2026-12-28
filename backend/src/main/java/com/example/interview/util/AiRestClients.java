@@ -24,8 +24,11 @@ import java.time.Duration;
  *   <li>所有 AI 调用都在 {@code AiConcurrencyGuard} 的全局许可（仅 5 个）内执行，
  *       单用户挂起 5 个请求即可打满全站 AI。</li>
  * </ul>
- * 所以这里的 {@code maxRetries} 取 {@link #nodeMaxAttempts()} - 1（默认 1 次），
- * 真正的降级与退避决策仍归 {@code FallbackChatModel}，节点层只吸收偶发抖动。
+     * 所以这里的 {@code maxRetries} 取 {@link #nodeMaxAttempts()} - 1（v1.113.5 起默认 0 次），
+     * 真正的降级与退避决策仍归 {@code FallbackChatModel}。
+     *
+     * <p>v1.113.5 教训：SDK 层默认重试 1 次会让「单节点 25s 读超时」放大成「50s 双次超时」，
+     * 直接吃光整条链预算，导致后续健康的智谱兜底节点根本轮不到（线上实测 52.5s 后 503）。
  *
  * <p><b>baseUrl 约定</b>：官方 SDK 在 baseUrl 后直接拼 {@code /chat/completions}，
  * 因此传入值必须自带版本段（标准厂商 {@code .../v1}，智谱这类 {@code .../api/paas/v4}）。
@@ -54,11 +57,11 @@ public final class AiRestClients {
     private static final String NODE_MAX_ATTEMPTS_PROPERTY = "app.ai.node-max-attempts";
 
     /**
-     * 单节点最大尝试次数（含首次调用）。2 = 失败后只重试 1 次。
+     * 单节点最大尝试次数（含首次调用）。1 = 不重试，由 {@code FallbackChatModel} 统一决策。
      *
-     * <p>刻意不设大：真正的重试/降级决策在 {@code FallbackChatModel}（按错误码分流）。
+     * <p>刻意默认为 1：SDK 内部对 429/超时自动重试会叠加不可控延迟与配额消耗。
      */
-    public static final int DEFAULT_NODE_MAX_ATTEMPTS = 2;
+    public static final int DEFAULT_NODE_MAX_ATTEMPTS = 1;
 
     private AiRestClients() {
     }
@@ -73,9 +76,19 @@ public final class AiRestClients {
         return positiveOr(Long.getLong(READ_TIMEOUT_PROPERTY), DEFAULT_READ_TIMEOUT_SECONDS);
     }
 
-    /** 单节点最大尝试次数：系统属性优先，非法/缺失时取默认值。 */
+    /** 单节点最大尝试次数：系统属性优先，其次环境变量 APP_AI_NODE_MAX_ATTEMPTS，缺失取默认值。 */
     public static int nodeMaxAttempts() {
         Long v = Long.getLong(NODE_MAX_ATTEMPTS_PROPERTY);
+        if (v == null) {
+            String env = System.getenv("APP_AI_NODE_MAX_ATTEMPTS");
+            if (env != null && !env.isBlank()) {
+                try {
+                    v = Long.parseLong(env.trim());
+                } catch (NumberFormatException ignored) {
+                    v = null;
+                }
+            }
+        }
         return (int) positiveOr(v, DEFAULT_NODE_MAX_ATTEMPTS);
     }
 

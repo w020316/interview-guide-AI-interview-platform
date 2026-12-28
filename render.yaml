@@ -63,7 +63,10 @@ services:
       - key: AI_CHAT_MODEL
         value: agnes-3.0-flash
 
-      # ── NVIDIA build.nvidia.com（跨厂商兜底）────────────────────────────
+      # ── NVIDIA build.nvidia.com（跨厂商末位保险，v1.113.5 起排在智谱之后）────
+      # ⚠️ 2026-12-28 实测 nvidia/nemotron-3.5-bolt-e4b 推理持续读超时，故代码内 chain
+      #    顺序已调整为 Agnes → zhipu-quality → zhipu-lastresort → nvidia-fallback，
+      #    本变量仅作链内模型名注入，不影响节点顺序。
       # 2026-12-03 复核：原 openai/gpt-oss-20b 已于 2026-11-18 EOL（HTTP 410），
       # 改用仍可用的 nvidia/nemotron-3.5-bolt-e4b（实测 3/3、2.8~4.8s）。
       # api-key 为空时该节点自动跳过，不影响链路。

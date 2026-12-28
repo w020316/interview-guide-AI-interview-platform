@@ -88,3 +88,24 @@
 
 **修复**：闸门排队 15→**10s**、单节点读超时 40→**25s**、降级链总预算 45→**30s**，
 总上限 **≤40s**，留出 20s 余量确保响应在网关窗口内返回（成功或可读 503）。
+
+## 六、v1.113.5 追加修复（23:45）：降级链节点顺序、SDK 隐式重试与硬总预算根因修复
+
+**线上证据**（v1.113.4 部署完成后实测）：
+- `POST /api/job/analyze` 耗时 **52.57s** 后返回 HTTP 503 `AI 服务暂时不可用`（23:20/23:21 两次实测亦同为 503）——虽然已不再触发网关 60s TLS 断连，但 AI 实质全不可用。
+- 本地用同一批 key 直连上游逐项探测（不打印密钥）：
+  - `Agnes agnes-3.0-flash`：免费档当日文本额度耗尽返回 429（限 1 次/5 分钟）；
+  - `NVIDIA nvidia/nemotron-3.5-bolt-e4b`：`/v1/models` 能列出但推理**持续读超时（>35s 无响应）**，账号下多个其它 NVIDIA 模型返回 404 `Not found for account`；
+  - `智谱 glm-4.7-flash`（关闭思考）与 `glm-4-flash-250414`：**均正常返回内容**（`glm-4-flash-250414` 实测 4.24s 返回 `OK`）。
+
+**代码根因（三处叠加）**：
+1. `AiRestClients` 给官方 OpenAI SDK 配了 `maxRetries(1)`（`DEFAULT_NODE_MAX_ATTEMPTS=2`，且只读 JVM `-D` 属性）→ 慢节点一次 25s 读超时会被 SDK 静默重试成 **~50s**；
+2. `FallbackChatModel` 的 `chain-timeout-seconds` 只在**相邻节点之间**判断，从不中断正在执行的慢调用 → NVIDIA 一个节点吃掉 ~50s 后，链预算（30s）早已耗尽，后面的健康智谱节点被 `break` 直接跳过；
+3. 链顺序原为 Agnes → NVIDIA → 智谱，慢 NVIDIA 排在可用智谱前面；失败摘要变量 `lastDetail` 每次循环覆盖，日志声称「失败摘要」实际只保留最后一个节点的错误。
+
+**修复**：
+- `AiRestClients`：节点层默认 `DEFAULT_NODE_MAX_ATTEMPTS=1`（SDK `maxRetries(0)`，重试统一收归 `FallbackChatModel`），支持环境变量 `APP_AI_NODE_MAX_ATTEMPTS` 覆盖；
+- `FallbackChatModel`：节点调用放入守护线程池，通过 `Future.get(超时)` **硬执行剩余链预算与单节点预算**（新增 `app.ai.node-budget-seconds` 默认 18s），超时立即 `cancel(true)` 换下一节点；限流退避前检查剩余预算是否够睡；汇总并输出**全部节点**的失败摘要（写入异常 cause 供诊断，用户仍看到干净的 503 文案）；同步与流式节点默认零重试后也不影响 SSE token 持续输出；
+- `application.yml`：降级链顺序调整为 **Agnes → zhipu-quality → zhipu-lastresort → nvidia-fallback**（智谱两个已验证可用节点前置，NVIDIA 降为跨厂商末位保险），单节点读超时 25→20s，单节点预算 18s、链总预算 30s、闸门排队 10s → 最坏总等待 **≤40s**。
+
+**验证**：后端全量 1886 项测试通过（含新增「慢节点按 1s 预算切断后降级成功」「全链挂起在 1s 链预算内收敛 503」「SDK 默认零重试」3 项用例与 JaCoCo 门禁）；前端 vitest 1147 通过、vue-tsc 与 vite build 通过。线上 M-08 真实 AI 子功能回归在部署生效后按清单执行并回填。
