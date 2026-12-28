@@ -118,6 +118,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     time: '22:20',
     title: '版本 1.113.2 · AI 上游限流识别优化',
     items: [
+      { text: 'AI 上游免费额度用尽时自动切换备用模型，减少等待与报错提示', level: 'user' },
       { text: '识别免费档每日额度耗尽的 429 限流，自动冷却并降级到备用模型，减少无意义重试与误报告警', level: 'tech' },
     ],
   },
