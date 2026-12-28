@@ -392,7 +392,7 @@ api.interceptors.response.use(
       } catch {
         // 唤醒或重放失败，落到下方统一文案
       }
-      const friendly = '后端服务唤醒超时，请稍后重试（免费实例冷启动约需 1-2 分钟）'
+      const friendly = '后端服务唤醒超时，请稍后重试（免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟）'
       const wrapped = Object.assign(new Error(friendly), { config: cfg, response: error.response })
       return Promise.reject(wrapped)
     }
@@ -402,7 +402,7 @@ api.interceptors.response.use(
       if (isAiConfig(cfg)) {
         error.message = 'AI 服务响应超时，可能正在冷启动或推理中，请稍后重试'
       } else if (isAuthRequest(url)) {
-        error.message = '后端服务正在冷启动（首次访问需 1-2 分钟唤醒），请稍等后重试'
+        error.message = '后端服务正在冷启动（首次访问通常需 1–3 分钟唤醒，最慢可能超过 8 分钟），请稍等后重试'
       } else {
         error.message = '请求超时，后端服务可能正在冷启动，请稍后重试'
       }
@@ -410,9 +410,9 @@ api.interceptors.response.use(
       // 502/503/504 与 HTML 响应此前会原样抛出 "Request failed with status code 502"
       // 这类无法理解的英文错误（且不触发任何重试），现统一转为可读、可操作的文案
       if (isAiConfig(cfg)) {
-        error.message = 'AI 服务暂时不可用（后端可能正在冷启动），请等待 30-60s 后重试'
+        error.message = 'AI 服务暂时不可用（后端可能正在冷启动或上游节点波动），请稍后重试'
       } else {
-        error.message = '后端服务未响应，可能正在冷启动，请等待 30-60s 后重试'
+        error.message = '后端服务未响应，可能正在冷启动，请稍后重试（免费实例冷启动通常 1–3 分钟）'
       }
     } else if (isNetworkLayerFailure(error)) {
       // 网络层失败（拿不到任何 HTTP 响应）：可能是断网，也可能是请求被安全网关拦截

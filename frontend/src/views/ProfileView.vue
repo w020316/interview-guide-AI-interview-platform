@@ -116,6 +116,45 @@
       <div v-if="importNote" class="data-note" :class="'note-' + importNoteKind">{{ importNote }}</div>
     </section>
 
+    <!-- 个人 AI 配额（M-03，v1.113.0）：此前只有管理端能看到用量，普通用户无法自助查询 -->
+    <section class="data-section fade-in-up" data-ai-quota-section>
+      <div class="section-header">
+        <h2>我的 AI 配额</h2>
+        <span class="section-note">当前 1 分钟窗口内的剩余调用次数；自持 Key 不受平台配额限制</span>
+      </div>
+      <div v-if="quotaLoading" class="quota-grid" role="status" aria-live="polite">
+        <div class="quota-card skeleton"><span class="skeleton" style="width:60%;height:14px;display:block"></span></div>
+        <div class="quota-card skeleton"><span class="skeleton" style="width:60%;height:14px;display:block"></span></div>
+      </div>
+      <div v-else-if="quotaError" class="data-note note-error" role="alert">
+        配额信息加载失败。
+        <button type="button" class="quota-retry" @click="loadQuota">重试</button>
+      </div>
+      <div v-else-if="quota && quota.enabled === false" class="data-note note-info">
+        平台当前未启用按用户 AI 限流；{{ quota.selfKeyConfigured ? '你已配置自持 AI Key。' : '你也可以在下方配置自持 Key。' }}
+      </div>
+      <div v-else class="quota-grid">
+        <div class="quota-card">
+          <div class="quota-label">常规 AI 接口</div>
+          <div class="quota-num"><b>{{ quota?.general?.remaining ?? '—' }}</b> / {{ quota?.general?.limit ?? '—' }} 次</div>
+          <div class="quota-reset">{{ quota?.general ? quotaResetText(quota.general.resetAt) : '每分钟刷新' }}</div>
+        </div>
+        <div class="quota-card">
+          <div class="quota-label">智能体对话</div>
+          <div class="quota-num"><b>{{ quota?.agent?.remaining ?? '—' }}</b> / {{ quota?.agent?.limit ?? '—' }} 次</div>
+          <div class="quota-reset">{{ quota?.agent ? quotaResetText(quota.agent.resetAt) : '每分钟刷新' }}</div>
+        </div>
+        <div class="quota-card">
+          <div class="quota-label">自持 AI Key</div>
+          <div class="quota-num"><b>{{ quota?.selfKeyConfigured ? '已配置' : '未配置' }}</b></div>
+          <div class="quota-reset">{{ quota?.selfKeyConfigured ? '消耗你自己的额度' : '使用平台免费额度' }}</div>
+        </div>
+      </div>
+      <div class="data-actions" style="margin-top:10px">
+        <BaseButton variant="ghost" size="sm" :disabled="quotaLoading" @click="loadQuota">刷新配额</BaseButton>
+      </div>
+    </section>
+
     <!-- 自持 AI Key（第四批 · 竞品清单 #15） -->
     <section class="data-section fade-in-up" data-ai-key-section>
       <div class="section-header">
@@ -332,8 +371,8 @@
 
 <script setup lang="ts">
 import WorkspaceLead from '../components/WorkspaceLead.vue'
-import { computed, reactive, ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, reactive, ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { clearAuth, authState } from '../auth'
@@ -356,6 +395,7 @@ import {
 import { BaseButton, BaseInput, BaseTextarea, LoadErrorState } from '../components'
 
 const router = useRouter()
+const route = useRoute()
 const stats = ref<any>(null)
 const loading = ref(true)
 /** P2-19：加载失败不能把卡片渲染成 0（「0 份简历」是假事实） */
@@ -370,10 +410,45 @@ interface RecentActivity {
 
 onMounted(() => {
   loadStats()
+  loadQuota()
   loadAiKey()
   loadMyFeedback()
   loadAutoBackups()
+  // C-07：页脚反馈弹窗跳转 ?section=feedback 时定位到站内反馈表单
+  if (route.query.section === 'feedback') {
+    nextTick(() => {
+      document.querySelector('[data-feedback-section]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
 })
+
+// ── 个人 AI 配额（M-03，v1.113.0）────────────────────────────────────────
+interface QuotaBucket { limit: number; remaining: number; resetAt: number }
+interface QuotaView {
+  enabled?: boolean
+  windowSeconds?: number
+  general?: QuotaBucket
+  agent?: QuotaBucket
+  selfKeyConfigured?: boolean
+}
+const quotaLoading = ref(true)
+const quotaError = ref(false)
+const quota = ref<QuotaView | null>(null)
+async function loadQuota() {
+  quotaLoading.value = true
+  quotaError.value = false
+  try {
+    quota.value = (await api.get('/api/me/ai-quota')) as unknown as QuotaView
+  } catch {
+    quotaError.value = true
+  } finally {
+    quotaLoading.value = false
+  }
+}
+function quotaResetText(resetAt: number): string {
+  const sec = Math.max(0, Math.ceil((resetAt - Date.now()) / 1000))
+  return sec > 0 ? `约 ${sec} 秒后重置` : '即将重置'
+}
 
 // ── 自持 AI Key（第四批 · 竞品清单 #15）────────────────────────────────
 const aiKeyLoading = ref(true)
@@ -1261,5 +1336,44 @@ function fmtRelative(iso: string): string {
   .stats-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.quota-card {
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  background: var(--c-surface);
+}
+.quota-label {
+  font-size: 13px;
+  color: var(--c-text-secondary);
+  margin-bottom: 6px;
+}
+.quota-num {
+  font-size: 18px;
+  color: var(--c-text);
+}
+.quota-num b {
+  font-size: 24px;
+  font-weight: 700;
+}
+.quota-reset {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+}
+.quota-retry {
+  margin-left: 8px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius-sm);
+  padding: 2px 10px;
+  cursor: pointer;
 }
 </style>

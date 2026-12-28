@@ -4,7 +4,7 @@
       summary="查看数据源状态、岗位与用户信息，跟踪系统用量。">
       <button class="btn-refresh-all" :disabled="refreshing || overview?.refreshing" @click="doRefresh">
         <span v-if="refreshing" class="spinner" />
-        {{ refreshing ? '刷新中…' : '手动刷新岗位数据' }}
+        {{ refreshing ? `刷新中…${refreshElapsed > 0 ? ` ${refreshElapsed}s` : ''}` : '手动刷新岗位数据' }}
       </button>
     </WorkspaceLead>
 
@@ -32,7 +32,9 @@
 
       <div class="overview-meta">
         <span>最近数据更新：<b>{{ firstLoading ? '加载中…' : fmtDate(overview?.lastRefreshedAt ?? null) }}</b></span>
-        <span v-if="overview?.refreshing" class="badge-warn">刷新中…</span>
+        <span v-if="overview?.refreshing" class="badge-warn" role="status" aria-live="polite">
+          刷新中…{{ refreshElapsed > 0 ? ` 已耗时 ${refreshElapsed}s` : '' }} · 可离开页面稍后回来查看
+        </span>
         <span v-if="refreshResult" class="badge-ok">
           本次：新增 {{ refreshResult.inserted }} · 更新 {{ refreshResult.updated }} · 下架 {{ refreshResult.expired }}
         </span>
@@ -411,7 +413,16 @@
         </div>
         <p v-else class="chart-empty">窗口内暂无调用</p>
       </template>
-      <p v-else class="chart-empty">用量加载中…</p>
+      <!-- P3-05（v1.113.0）：首次加载可能 >6s，补骨架屏、耗时与重试入口 -->
+      <div v-else class="usage-loading" role="status" aria-live="polite">
+        <span class="sk-line"></span>
+        <span class="sk-line short"></span>
+        <p class="chart-empty">
+          用量加载中…{{ aiUsageElapsed > 0 ? `（已等待 ${aiUsageElapsed}s）` : '' }}
+          <span v-if="aiUsageSlow" class="usage-slow-hint">首次统计较慢，通常 6–12 秒，请稍候或重试</span>
+        </p>
+        <button class="ghost-btn" type="button" @click="fetchAiUsage">重试</button>
+      </div>
     </section>
 
     <!-- ══════════ 意见反馈（v1.103.0，缺失功能清单 #4） ══════════ -->
@@ -464,7 +475,7 @@
 
 <script setup lang="ts">
 import WorkspaceLead from '../components/WorkspaceLead.vue'
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { authState } from '../auth'
@@ -603,8 +614,23 @@ const overview = ref<Overview | null>(null)
 const overviewError = ref(false)
 /** 首屏/无数据时的一次性加载态（v1.106.1）：避免「最近数据更新：—」+「暂无岗位数据」先闪出来 */
 const overviewLoading = ref(false)
+const refreshElapsed = ref(0)
+let refreshTick: ReturnType<typeof setInterval> | undefined
+function startRefreshTick() {
+  if (refreshTick) return
+  refreshElapsed.value = 0
+  refreshTick = setInterval(() => { refreshElapsed.value += 1 }, 1000)
+}
+function stopRefreshTick() {
+  if (refreshTick) { clearInterval(refreshTick); refreshTick = undefined }
+  refreshElapsed.value = 0
+}
 const firstLoading = computed(() => overviewLoading.value && !overview.value)
 const refreshing = ref(false)
+watch(
+  () => !!(overview.value?.refreshing || refreshing.value),
+  (running) => { if (running) startRefreshTick(); else stopRefreshTick() },
+)
 const refreshResult = ref<RefreshResult | null>(null)
 
 const sources = ref<SourceRow[]>([])
@@ -759,10 +785,23 @@ const aiUsage = ref<AiUsageData | null>(null)
 const aiUsageDays = ref(30)
 const aiUsageLoading = ref(false)
 const aiUsageError = ref(false)
+const aiUsageSlow = ref(false)
+const aiUsageElapsed = ref(0)
+let usageTick: ReturnType<typeof setInterval> | undefined
+let usageSlowTimer: ReturnType<typeof setTimeout> | undefined
+function stopUsageTimers() {
+  if (usageTick) { clearInterval(usageTick); usageTick = undefined }
+  if (usageSlowTimer) { clearTimeout(usageSlowTimer); usageSlowTimer = undefined }
+}
 
 async function fetchAiUsage() {
   aiUsageLoading.value = true
   aiUsageError.value = false
+  aiUsageSlow.value = false
+  aiUsageElapsed.value = 0
+  stopUsageTimers()
+  usageTick = setInterval(() => { aiUsageElapsed.value += 1 }, 1000)
+  usageSlowTimer = setTimeout(() => { aiUsageSlow.value = true }, 6000)
   try {
     const res = (await api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}`)) as unknown as AiUsageData
     aiUsage.value = {
@@ -776,6 +815,7 @@ async function fetchAiUsage() {
     ElMessage.error(getErrMessage(e, '获取 AI 用量失败'))
   } finally {
     aiUsageLoading.value = false
+    stopUsageTimers()
   }
 }
 
@@ -1179,6 +1219,8 @@ async function fetchMetrics() {
 let overviewTimer: ReturnType<typeof setInterval> | undefined
 onUnmounted(() => {
   if (overviewTimer) clearInterval(overviewTimer)
+  stopUsageTimers()
+  stopRefreshTick()
 })
 
 onMounted(() => {
@@ -2161,4 +2203,14 @@ onMounted(() => {
 .fb-admin-actions { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .fb-admin-btns { display: flex; gap: 8px; }
 .fb-resolve { color: var(--brand-primary); border-color: var(--brand-primary); }
+
+.usage-loading {
+  padding: 12px 0;
+}
+.usage-slow-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+}
 </style>

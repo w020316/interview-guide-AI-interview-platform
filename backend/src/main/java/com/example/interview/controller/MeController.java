@@ -62,6 +62,29 @@ public class MeController {
     @Autowired
     private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
+    /** AI 按用户限流过滤器（M-03 个人配额查询；@WebMvcTest 切片可能不存在） */
+    @Autowired(required = false)
+    private com.example.interview.filter.AiRateLimitFilter aiRateLimitFilter;
+
+    /**
+     * 个人 AI 配额/速率状态（v1.113.0，测试报告 M-03）。
+     * 返回当前窗口内普通 AI 端点与智能体端点的剩余次数、上限、重置时间，
+     * 以及是否已配置自持 AI Key（自持 Key 不受平台配额限制）。
+     */
+    @Operation(summary = "查询个人 AI 配额与限流状态")
+    @GetMapping("/ai-quota")
+    public Result<Map<String, Object>> aiQuota() {
+        String userId = currentUserId();
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        if (aiRateLimitFilter != null) {
+            data.putAll(aiRateLimitFilter.quotaFor(userId));
+        } else {
+            data.put("enabled", false);
+        }
+        data.put("selfKeyConfigured", userAiKeyService.viewOf(userId).isPresent());
+        return Result.success(data);
+    }
+
     /** required=false：@WebMvcTest 切片不加载 security 包的 @Component */
     @Autowired(required = false)
     private com.example.interview.security.TokenVersionCache tokenVersionCache;

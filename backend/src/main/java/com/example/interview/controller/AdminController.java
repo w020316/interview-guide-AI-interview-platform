@@ -45,6 +45,21 @@ public class AdminController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        // v1.113.0（P2-05）：非法状态枚举此前静默返回 200 空列表，与「确实没有该状态反馈」无法区分
+        if (status != null && !status.isBlank()) {
+            String normalized = status.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!java.util.Arrays.asList(com.example.interview.entity.FeedbackEntity.STATUSES).contains(normalized)) {
+                return Result.error(400, "反馈状态非法，合法取值：OPEN / PROCESSING / RESOLVED");
+            }
+        }
+        String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
+        if (pageError != null) {
+            return Result.error(400, pageError);
+        }
+        String sizeError = com.example.interview.util.PaginationSupport.validateSize(size);
+        if (sizeError != null) {
+            return Result.error(400, sizeError);
+        }
         var p = feedbackService.adminList(status, page, size);
         Map<String, Object> result = new java.util.LinkedHashMap<>();
         result.put("items", p.getContent());
@@ -133,11 +148,15 @@ public class AdminController {
                 com.example.interview.service.job.RecruitType.fromCode(recruitType);
         String normalizedRecruitType = (rt == null) ? recruitType : rt.name();
         // P3-04：size < 1 此前被静默钳成 1，返回条数与预期不符且无从察觉
+        String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
+        if (pageError != null) {
+            return Result.error(400, pageError);
+        }
         String sizeError = com.example.interview.util.PaginationSupport.validateSize(size);
         if (sizeError != null) {
             return Result.error(400, sizeError);
         }
-Page<JobPostingEntity> result = adminService.listJobs(keyword, source, normalizedRecruitType, active, overseas, page, size);
+        Page<JobPostingEntity> result = adminService.listJobs(keyword, source, normalizedRecruitType, active, overseas, page, size);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("total", result.getTotalElements());
         body.put("page", result.getNumber());
@@ -174,11 +193,15 @@ Page<JobPostingEntity> result = adminService.listJobs(keyword, source, normalize
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         // P3-04：size < 1 此前被静默钳成 1，返回条数与预期不符且无从察觉
+        String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
+        if (pageError != null) {
+            return Result.error(400, pageError);
+        }
         String sizeError = com.example.interview.util.PaginationSupport.validateSize(size);
         if (sizeError != null) {
             return Result.error(400, sizeError);
         }
-Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size);
+        Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("total", result.getTotalElements());
         body.put("page", result.getNumber());
@@ -217,6 +240,11 @@ Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size)
     @GetMapping("/ai-usage")
     public Result<Map<String, Object>> aiUsage(
             @org.springframework.web.bind.annotation.RequestParam(defaultValue = "30") int days) {
+        // v1.113.0（P2-05）：此前 days=0/-1 被静默钳成 1 天、9999 钳成 90 天，
+        // 调用方拿到「不是自己请求的窗口」却毫无提示；改为明确 400。
+        if (days < 1 || days > 90) {
+            return Result.error(400, "统计天数需为 1–90 之间的整数（days 默认 30）");
+        }
         return Result.success(adminService.aiUsage(days));
     }
 

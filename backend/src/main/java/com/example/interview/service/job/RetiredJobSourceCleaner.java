@@ -101,6 +101,16 @@ public class RetiredJobSourceCleaner implements CommandLineRunner {
     private final JobAgentProperties properties;
     private final TransactionTemplate transactionTemplate;
 
+    /**
+     * 自动清理保留天数（v1.113.0，测试报告 P2-04）。
+     *
+     * <p>实测线上 4 个已下线来源残留 10,564 条失效岗位，此前只能等管理员手动点
+     * 「清理已下线来源」。现改为每日定时清理：只删 {@code active=false} 且超过
+     * 保留期未更新的行，有效岗位一律不动。
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.job-agent.retired-purge-retention-days:7}")
+    private int retentionDays = 7;
+
     public RetiredJobSourceCleaner(JobPostingRepository repository,
                                    JobAgentProperties properties,
                                    PlatformTransactionManager transactionManager) {
@@ -153,5 +163,40 @@ public class RetiredJobSourceCleaner implements CommandLineRunner {
         log.info("已退休数据源存量岗位下架完成：本次下架 {} 条（数据源：{}）；"
                 + "若反复为 0 请核对 platform 取值是否与历史数据逐字一致", count, RETIRED_PLATFORMS);
         return count;
+    }
+
+    /**
+     * 定时物理清理已下线来源的失效存量（v1.113.0，P2-04）。
+     *
+     * <p>与管理员手动「清理已下线来源」同一判据：{@code active=false} 且
+     * {@code updatedAt} 早于保留期之前；有效岗位不动，可恢复窗口内（默认 7 天）的失效行也不动。
+     * 启动下架后这些行的 {@code updatedAt} 停在最后一次抓到的时间，因此历史上已积压的
+     * 10,564 条会在首次定时执行时被清掉。
+     *
+     * @return 本次物理删除行数
+     */
+    @org.springframework.scheduling.annotation.Scheduled(
+            cron = "${app.job-agent.retired-purge-cron:0 30 3 * * *}")
+    public int purgeInactiveRetired() {
+        if (!properties.isRetiredCleanupEnabled()) {
+            log.info("已退休数据源存量清理已按配置关闭，跳过定时清理");
+            return 0;
+        }
+        int days = Math.max(1, retentionDays);
+        java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusDays(days);
+        int removed = 0;
+        try {
+            for (String platform : RETIRED_PLATFORMS) {
+                removed += repository.deleteInactiveByPlatformBefore(platform, cutoff);
+            }
+        } catch (Exception e) {
+            log.warn("已退休数据源失效存量定时清理失败（下一轮重试）：{}", e.getMessage());
+            return removed;
+        }
+        if (removed > 0) {
+            log.info("已退休数据源失效存量定时清理完成：删除 {} 条（保留期 {} 天，来源：{}）",
+                    removed, days, RETIRED_PLATFORMS);
+        }
+        return removed;
     }
 }

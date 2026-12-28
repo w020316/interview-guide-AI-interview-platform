@@ -52,9 +52,26 @@ public class AiTaskScheduler {
     private final Executor executor;
     /** 由本类自建的执行器（测试注入直执行器时为 null，不负责关闭） */
     private final ExecutorService ownedExecutor;
+    /**
+     * 真正的 AI 调用线程池（v1.113.0，P1-02）。
+     *
+     * <p>与 {@link #executor} 分开：超时后 {@code future.cancel(true)} 只能中断调用线程，
+     * 若 AI 调用不响应中断（阻塞在 socket 读上），占用的是这里的线程而不是单线程执行器，
+     * 队列里的下一个任务仍能继续跑。
+     */
+    private final ExecutorService callExecutor;
 
     @Value("${app.task-center.enabled:false}")
     private boolean enabled;
+
+    /**
+     * 单任务硬性执行超时（秒，v1.113.0）。
+     *
+     * <p>此前只靠租约续期兜底：AI 调用卡住时任务会一直停在 RUNNING（实测 >9 分钟），
+     * 前端无限等待。现在到点强制判失败并回写可读原因，保证任务一定收敛。
+     */
+    @Value("${app.task-center.execution-timeout-seconds:120}")
+    private int executionTimeoutSeconds = 120;
 
     /** 防重入 + 单任务闸门：上一轮尚未结束时跳过本轮 */
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -83,6 +100,11 @@ public class AiTaskScheduler {
         this.handlers = handlers;
         this.executor = executor;
         this.ownedExecutor = executor instanceof ExecutorService es ? es : null;
+        this.callExecutor = Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "ai-task-call");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     @Scheduled(fixedDelayString = "${app.task-center.poll-interval-ms:5000}")
@@ -125,6 +147,7 @@ public class AiTaskScheduler {
         if (heartbeat != null) {
             heartbeat.shutdownNow();
         }
+        callExecutor.shutdownNow();
     }
 
     /**
@@ -157,10 +180,25 @@ public class AiTaskScheduler {
                 recordFailure(task, "NO_HANDLER", "该任务类型没有可用的执行器", false);
                 return;
             }
+            progress(task, attempt, 10);
             long start = System.currentTimeMillis();
+            int timeoutSeconds = executionTimeoutSeconds > 0 ? executionTimeoutSeconds : 120;
+            // 调用线程需要带上任务归属用户的 SecurityContext（自持 Key / 限流键都依赖它）
+            org.springframework.security.core.context.SecurityContext taskContext =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext();
+            java.util.concurrent.Future<AiTaskOutcome> future = callExecutor.submit(() -> {
+                var previous = org.springframework.security.core.context.SecurityContextHolder.getContext();
+                try {
+                    org.springframework.security.core.context.SecurityContextHolder.setContext(taskContext);
+                    return handler.get().execute(task);
+                } finally {
+                    org.springframework.security.core.context.SecurityContextHolder.setContext(previous);
+                }
+            });
             try {
-                AiTaskOutcome outcome = handler.get().execute(task);
+                AiTaskOutcome outcome = future.get(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS);
                 AiTaskOutcome safe = outcome == null ? AiTaskOutcome.EMPTY : outcome;
+                progress(task, attempt, 95);
                 try {
                     taskService.markSucceededWithResult(task.getId(), attempt, safe.resultRef(), safe.resultText());
                     log.info("任务执行成功 taskId={} type={} cost={}ms hasText={}",
@@ -171,18 +209,41 @@ public class AiTaskScheduler {
                     log.info("任务已结束（多半是用户已取消），忽略执行结果 taskId={} err={}",
                             task.getId(), e.getMessage());
                 }
+            } catch (java.util.concurrent.TimeoutException e) {
+                // P1-02（v1.113.0）：硬性超时收敛——AI 调用卡住时不再让任务无限 RUNNING。
+                // 不重试：超时本身说明上游处于分钟级慢响应，再排一轮只会让用户再等一个超时周期。
+                future.cancel(true);
+                String msg = "AI 生成超时（超过 " + timeoutSeconds + " 秒），已停止本次任务，请稍后重新发起";
+                recordFailure(task, "AI_TIMEOUT", msg, false);
+                log.warn("任务执行超时强制收敛 taskId={} type={} timeout={}s cost={}ms",
+                        task.getId(), task.getType(), timeoutSeconds, System.currentTimeMillis() - start);
+            } catch (java.util.concurrent.ExecutionException e) {
+                Throwable cause = e.getCause() == null ? e : e.getCause();
+                if (cause instanceof BusinessException be) {
+                    boolean retryable = be.getStatus() >= 500;
+                    recordFailure(task, "AI_UPSTREAM", be.getMessage(), retryable);
+                    log.warn("任务执行失败（可重试={}） taskId={} err={}", retryable, task.getId(), be.getMessage());
+                } else if (cause instanceof AiGateTimeoutException ge) {
+                    recordFailure(task, "AI_GATE_TIMEOUT", ge.getMessage(), true);
+                    log.warn("任务执行失败（AI 闸门排队超时，可重试） taskId={} err={}", task.getId(), ge.getMessage());
+                } else {
+                    recordFailure(task, "UNKNOWN", cause.getMessage() == null ? "任务执行异常" : cause.getMessage(), false);
+                    log.error("任务执行异常 taskId={}", task.getId(), cause);
+                }
+            } catch (InterruptedException e) {
+                future.cancel(true);
+                Thread.currentThread().interrupt();
+                recordFailure(task, "AI_INTERRUPTED", "任务执行被中断，请稍后重新发起", false);
             } catch (BusinessException e) {
-                // 业务异常按状态码判定：5xx（服务暂不可用）可重试；4xx（参数/冲突）不重试
                 boolean retryable = e.getStatus() >= 500;
                 recordFailure(task, "AI_UPSTREAM", e.getMessage(), retryable);
                 log.warn("任务执行失败（可重试={}） taskId={} err={}", retryable, task.getId(), e.getMessage());
             } catch (AiGateTimeoutException e) {
-                // 排队等不到 AI 许可 = 上游繁忙，属于可重试
                 recordFailure(task, "AI_GATE_TIMEOUT", e.getMessage(), true);
                 log.warn("任务执行失败（AI 闸门排队超时，可重试） taskId={} err={}", task.getId(), e.getMessage());
             } catch (Exception e) {
                 // 未知异常保守按不可重试处理：宁可让用户看到失败，也不无限烧配额
-                recordFailure(task, "UNKNOWN", e.getMessage(), false);
+                recordFailure(task, "UNKNOWN", e.getMessage() == null ? "任务执行异常" : e.getMessage(), false);
                 log.error("任务执行异常 taskId={}", task.getId(), e);
             }
         } finally {
@@ -225,6 +286,15 @@ public class AiTaskScheduler {
      * 若放任它逃逸，执行线程会打印一大段未捕获异常堆栈，而任务本身早已是用户期望的
      * CANCELLED —— 属于纯噪音，故这里降级为 debug。
      */
+    /** 尽力回写进度：失败不影响主流程 */
+    private void progress(AiTaskEntity task, int attempt, int value) {
+        try {
+            taskService.updateProgress(task.getId(), attempt, value);
+        } catch (Exception e) {
+            log.debug("进度回写失败（忽略） taskId={} err={}", task.getId(), e.getMessage());
+        }
+    }
+
     private void recordFailure(AiTaskEntity task, String code, String message, boolean retryable) {
         try {
             taskService.markFailed(task.getId(), task.getAttempt() == null ? 0 : task.getAttempt(), code, message, retryable);

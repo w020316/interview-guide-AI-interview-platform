@@ -109,9 +109,26 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.112.0'
+export const CURRENT_VERSION = '1.113.0'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.0',
+    date: '2026-12-28',
+    time: '18:40',
+    title: '版本 1.113.0 · 稳定性与体验修复',
+    items: [
+      { text: '模拟面试出题等待超时后不再无限转圈：页面内提供「重新生成 / 打开我的任务 / 取消后台任务」明确选择，任务卡住会自动失败收敛', level: 'user' },
+      { text: 'JD 岗位分析失败后在表单内保留常驻错误说明与「重试 / 去配置自持 Key」入口，等待时长提示与真实耗时对齐', level: 'user' },
+      { text: '后端冷启动/限流提示更准确：失败后按指数退避探测，登录页可随时「停止等待」，常见报错说明补充了限流与安全验证的处理方式', level: 'user' },
+      { text: '个人中心新增「我的 AI 配额」卡片，可查看当前窗口剩余调用次数、重置时间与自持 Key 状态', level: 'user' },
+      { text: '顶部导航新增「我的任务」常驻入口，后台任务进行中可直接打开任务列表', level: 'user' },
+      { text: '页脚「意见反馈」增加「前往站内提交反馈」入口；未知页面标题明确标注 404；收藏空态图标改为矢量图标', level: 'user' },
+      { text: '管理后台数据刷新显示已耗时，AI 用量首次加载补充骨架屏、慢加载提示与重试按钮', level: 'user' },
+      { text: '首页「今日任务」明确标注为本机清单，不再与平台真实完成记录混淆', level: 'user' },
+      { text: '接口参数校验统一：非法分页、状态、天数返回明确 400；已下线来源的失效岗位改为每日自动清理；出题任务增加 120 秒硬性超时与进度回写', level: 'tech' },
+    ],
+  },
   {
     version: '1.112.0',
     date: '2026-12-27',

@@ -210,7 +210,14 @@
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <p v-if="favoriteMode">暂无收藏岗位，在岗位卡片上点击 ♥ 收藏感兴趣的岗位，截止前会在此提醒</p>
+      <p v-if="favoriteMode">
+        暂无收藏岗位，在岗位卡片上点击
+        <svg class="inline-heart" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-label="收藏图标" role="img">
+          <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.3 7.6 3.6 4.5 6.9 4.5c2 0 3.6 1 5.1 2.8 1.5-1.8 3.1-2.8 5.1-2.8 3.3 0 5.6 3.1 4.2 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"
+            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        收藏感兴趣的岗位，截止前会在此提醒
+      </p>
       <p v-else>暂无匹配的岗位，试试调整筛选条件或刷新数据</p>
       <BaseButton v-if="!favoriteMode" variant="ghost" size="sm" style="margin-top: 12px;" @click="resetFilters">清空筛选条件</BaseButton>
     </div>
@@ -2166,5 +2173,11 @@ onMounted(() => {
   color: var(--c-text-secondary);
   font-size: 13px;
   line-height: 1.7;
+}
+
+.inline-heart {
+  vertical-align: -2px;
+  margin: 0 2px;
+  color: var(--c-danger);
 }
 </style>

@@ -140,6 +140,10 @@ public class JobAgentController {
             return Result.error(400, keywordError);
         }
         // P3-04（2026-09-26）：size < 1 此前被静默钳成 1，返回条数与预期不符且无从察觉
+        String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
+        if (pageError != null) {
+            return Result.error(400, pageError);
+        }
         String sizeError = com.example.interview.util.PaginationSupport.validateSize(size);
         if (sizeError != null) {
             return Result.error(400, sizeError);

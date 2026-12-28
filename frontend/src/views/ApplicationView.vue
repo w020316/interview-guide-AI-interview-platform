@@ -339,7 +339,7 @@
           v-if="kitLoading"
           :elapsed-label="kitElapsedLabel"
           :cancel-visible="kitCancelVisible"
-          hint="首次调用可能因后端冷启动需要 1-2 分钟"
+          hint="首次调用可能因后端冷启动需要 1–3 分钟"
           @cancel="cancelKitWait"
         />
         <div v-else-if="kitError" class="modal-sub is-error">{{ kitError }}</div>

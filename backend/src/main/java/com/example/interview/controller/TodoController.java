@@ -49,6 +49,10 @@ public class TodoController {
     @GetMapping("/today")
     public Result<Map<String, Object>> today(
             @RequestParam(required = false, defaultValue = "3") int days) {
+        // v1.113.0（P2-01）：此前 days=-1/9999 被静默改成 3 天/30 天，调用方无从察觉
+        if (days < 1 || days > 30) {
+            return Result.error(400, "窗口天数需为 1–30 之间的整数（days 默认 3）");
+        }
         return Result.success(todoService.today(currentUserId(), days));
     }
 }

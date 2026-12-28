@@ -98,7 +98,7 @@
         <BaseButton variant="gradient" :disabled="generating || !form.targetJob.trim()" @click="doCoach">
           {{ generating ? '正在生成…' : '生成谈薪建议' }}
         </BaseButton>
-        <span class="hint">AI 生成，首次调用可能因后端冷启动需要 1-2 分钟；不会编造任何市场行情，也不会替你决定接或不接。</span>
+        <span class="hint">AI 生成，首次调用可能因后端冷启动需要 1–3 分钟；不会编造任何市场行情，也不会替你决定接或不接。</span>
       </div>
     </section>
 

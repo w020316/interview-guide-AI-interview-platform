@@ -253,6 +253,11 @@ public class AgentController {
     @GetMapping("/conversations/{id}/messages")
     public Result<List<Map<String, Object>>> messages(@PathVariable Long id) {
         String userId = currentUserId();
+        // v1.113.0（P2-01）：不存在的会话此前返回 200 + 空列表，调用方无法区分
+        // 「会话没有消息」和「会话根本不存在 / 不属于当前用户」。改为 404。
+        if (!agentService.conversationExists(userId, id)) {
+            throw new com.example.interview.common.ResourceNotFoundException("会话不存在");
+        }
         List<Map<String, Object>> items = agentService.listMessages(userId, id).stream()
                 .map(m -> {
                     Map<String, Object> r = new LinkedHashMap<>();

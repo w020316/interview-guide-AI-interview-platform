@@ -78,6 +78,16 @@
         </div>
         <p class="gen-tip">题目由 AI 生成，{{ GEN_DURATION_TEXT }}，请保持页面打开，完成后自动进入答题</p>
       </div>
+
+      <!-- C-03/C-04（v1.113.0）：出题失败/等待超时后的页面内常驻说明与明确选择 -->
+      <div v-if="genError && !loading" class="gen-error-bar" role="alert" data-testid="interview-gen-error">
+        <p class="gen-error-text">{{ genError }}</p>
+        <div class="gen-error-actions">
+          <BaseButton variant="gradient" size="sm" @click="retryGen">重新生成</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="openMyTasks">打开我的任务</BaseButton>
+          <BaseButton v-if="genErrorTaskId" variant="ghost" size="sm" @click="cancelFailedTask">取消后台任务</BaseButton>
+        </div>
+      </div>
     </div>
 
     <!-- Step 2: 面试进行中 -->
@@ -312,7 +322,8 @@ import ReportPanel from '../components/ReportPanel.vue'
 // P2-17：复用已有的增量 SSE 解析器（状态在实例上，天然支持跨 chunk 的事件）
 import { AgentSseParser } from '../utils/agentSse'
 import { buildEvaluateBody, buildSessionAnswerBody, snapshotQuestion } from '../utils/interviewAnswer'
-import { runServerTask } from '../utils/serverTask'
+import { cancelServerTask, runServerTask } from '../utils/serverTask'
+import { openTaskDrawer } from '../utils/myTasks'
 
 const router = useRouter()
 const route = useRoute()
@@ -392,7 +403,7 @@ const loading = ref(false)
  * 步骤文案与下方 `.gen-tip` 都引用它：此前两处各写一份，v1.66.0 只改了步骤文案，
  * tip 仍停在「2-3 分钟」，同一事实在同屏自相矛盾。抽成常量后从结构上杜绝再次漂移。
  */
-const GEN_DURATION_TEXT = '通常 20 秒 – 2 分钟'
+const GEN_DURATION_TEXT = '通常 20 秒 – 2 分钟（上游繁忙时可能更久）'
 /** 生成流程各阶段文案，genStep 取值 1-4 对应数组下标 0-3 */
 const GEN_STEPS = ['连接后端服务', '分析历史成绩', `AI 生成题目（${GEN_DURATION_TEXT}）`, '保存题目'] as const
 const genStep = ref(0)
@@ -401,6 +412,23 @@ const genElapsed = ref(0)
 const genProgress = ref(0)
 let genTimer: ReturnType<typeof setInterval> | null = null
 let genStartAt = 0
+/** 出题失败/超时的常驻说明（C-03）与仍可能在后台运行的 taskId（C-04） */
+const genError = ref('')
+const genErrorTaskId = ref<number | null>(null)
+
+function retryGen() {
+  genError.value = ''
+  genErrorTaskId.value = null
+  void startInterview()
+}
+function openMyTasks() {
+  openTaskDrawer()
+}
+async function cancelFailedTask() {
+  if (genErrorTaskId.value) await cancelServerTask(genErrorTaskId.value)
+  genErrorTaskId.value = null
+  ElMessage.success('已请求取消后台任务')
+}
 
 function syncGenElapsed() {
   if (!genStartAt) return
@@ -1078,6 +1106,8 @@ async function startInterview() {
   if (!jobDesc.value.trim()) return ElMessage.warning('请填写目标岗位')
   if (loading.value) return // 防止重复点击
   loading.value = true
+  genError.value = ''
+  genErrorTaskId.value = null
   startGenProgress()
   try {
     // 1. 先生成面试题（U2：先出题后建会话——出题失败不再留下"已完成"的空会话）
@@ -1112,7 +1142,11 @@ async function startInterview() {
     planCount.value = parsed.length
     ElMessage.success(`已生成 ${questions.value.length} 道题目，开始面试！`)
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '创建面试失败'))
+    const msg = getErrMessage(e, '创建面试失败')
+    genError.value = msg
+    const tid = (e as { taskId?: unknown } | null)?.taskId
+    genErrorTaskId.value = typeof tid === 'number' ? tid : null
+    ElMessage.error(msg)
   } finally {
     loading.value = false
     stopGenProgress()
@@ -1213,7 +1247,7 @@ async function streamHint() {
       // 冷启动自动重试：网络层断开（后端休眠），唤醒后再试一次（每次用户触发仅允许一次）
       hintColdRetryCount += 1
       try {
-        ElMessage.info('后端服务正在冷启动（30-60s），正在唤醒，请稍候...')
+        ElMessage.info('后端服务正在冷启动（通常 1–3 分钟），正在唤醒，请稍候...')
         const wake = new AbortController()
         const wakeTimer = setTimeout(() => wake.abort(), 100000)
         await fetch(`${apiBaseUrl}/api/info`, { signal: wake.signal })
@@ -2528,5 +2562,24 @@ onUnmounted(() => {
 .report-fade-enter-from,
 .report-fade-leave-to {
   opacity: 0;
+}
+
+.gen-error-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--c-danger-border);
+  background: var(--c-danger-light);
+  color: var(--c-danger);
+}
+.gen-error-text {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.gen-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>

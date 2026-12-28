@@ -36,7 +36,7 @@ export type WakeStatus = 'idle' | 'probing' | 'ready' | 'failed'
  * - booting：连接被挂起（本地超时）或边缘节点错误页 → 后端进程仍在启动
  * - network：连接直接被拒/域名解析失败 → 用户侧网络或 CORS 问题
  */
-export type WakeErrorKind = 'none' | 'booting' | 'network'
+export type WakeErrorKind = 'none' | 'booting' | 'network' | 'ratelimited'
 
 /**
  * 可覆盖的唤醒参数。
@@ -64,6 +64,11 @@ export const wakeConfig = {
   budgetMs: 480000,
   /** 探测成功后的「已知就绪」有效期：避免每次请求都先探测一次 */
   readyTtlMs: 60000,
+  /**
+   * 指数退避上限（v1.113.0，P2-03）：连续失败时间隔按 2s → 4s → 8s → 16s 递增，
+   * 避免后端 503/429 期间每 2.2s 一次高频轮询进一步放大故障。
+   */
+  maxBackoffMs: 16000,
 }
 
 /** 响应式唤醒状态，供 UI 使用 */
@@ -91,6 +96,8 @@ let firstAttemptAt = 0
 let deadlineAt = 0
 /** 进度心跳定时器 */
 let ticker: ReturnType<typeof setInterval> | null = null
+/** 用户主动停止等待（v1.113.0，P2-03） */
+let cancelled = false
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -136,7 +143,7 @@ function stopTicker(): void {
  * 3. 只有网络层错误（连接被拒 / 超时 / CORS 拦截）才判定为未就绪，并按
  *    {@link WakeErrorKind} 区分「还在启动」与「网络不通」。
  */
-async function probeOnce(): Promise<{ ok: boolean; kind: WakeErrorKind }> {
+async function probeOnce(): Promise<{ ok: boolean; kind: WakeErrorKind; retryAfterMs?: number }> {
   try {
     const res = await axios.get(`${apiBaseUrl}/api/info`, {
       timeout: wakeConfig.probeTimeoutMs,
@@ -144,6 +151,14 @@ async function probeOnce(): Promise<{ ok: boolean; kind: WakeErrorKind }> {
       validateStatus: () => true,
     })
     const status = Number(res?.status ?? 0)
+    // 429 限流 / Cloudflare 挑战：继续每 2s 探测只会让限流更严，按 Retry-After 退避
+    if (status === 429) {
+      const headers = (res?.headers ?? {}) as Record<string, unknown>
+      const raw = headers['retry-after'] ?? headers['Retry-After']
+      const sec = Number(raw)
+      const retryAfterMs = Number.isFinite(sec) && sec > 0 ? Math.min(sec, 120) * 1000 : 30000
+      return { ok: false, kind: 'ratelimited', retryAfterMs }
+    }
     if (status === 502 || status === 503 || status === 504) {
       const body: unknown = res?.data
       const isBusinessJson =
@@ -191,22 +206,41 @@ export function ensureAwake(budgetMs: number = wakeConfig.budgetMs): Promise<boo
   wakeState.errorKind = 'none'
   startTicker()
 
+  cancelled = false
   inflight = (async () => {
     let ok = false
     let kind: WakeErrorKind = 'network'
+    let failures = 0
     for (;;) {
       const r = await probeOnce()
       ok = r.ok
       kind = r.kind
       wakeState.attempts += 1
       wakeState.elapsedMs = Date.now() - firstAttemptAt
-      if (ok) break
+      if (ok || cancelled) break
       if (Date.now() >= deadlineAt) break
-      await sleep(wakeConfig.retryIntervalMs)
+      failures += 1
+      // 指数退避（2s → 4s → 8s → 16s 封顶）；429 优先按 Retry-After 等待
+      const backoff = Math.min(
+        wakeConfig.retryIntervalMs * Math.pow(2, Math.min(failures - 1, 4)),
+        wakeConfig.maxBackoffMs,
+      )
+      const waitMs = Math.max(backoff, r.retryAfterMs ?? 0)
+      // 等待期间若用户点了「停止等待」或预算已到，尽快退出
+      const waitUntil = Date.now() + waitMs
+      while (!cancelled && Date.now() < waitUntil && Date.now() < deadlineAt) {
+        await sleep(Math.min(200, Math.max(0, waitUntil - Date.now())))
+      }
+      if (cancelled) break
       // 注意：deadlineAt 可能在 sleep 期间被其他调用方延长，故每轮都重新判断
     }
     stopTicker()
-    if (ok) {
+    if (cancelled) {
+      lastReadyAt = 0
+      wakeState.status = 'idle'
+      wakeState.errorKind = 'none'
+      cancelled = false
+    } else if (ok) {
       lastReadyAt = Date.now()
       wakeState.status = 'ready'
       wakeState.errorKind = 'none'
@@ -223,6 +257,18 @@ export function ensureAwake(budgetMs: number = wakeConfig.budgetMs): Promise<boo
     inflight = null
   })
   return inflight
+}
+
+/**
+ * 停止等待（v1.113.0，P2-03）：用户主动结束本轮探测，不再继续发 /api/info。
+ * 下次登录/重试会重新开始。
+ */
+export function cancelWake(): void {
+  cancelled = true
+  stopTicker()
+  if (wakeState.status === 'probing') {
+    wakeState.status = 'idle'
+  }
 }
 
 /**
@@ -271,4 +317,5 @@ export function __resetWakeStateForTest(): void {
   wakeState.elapsedMs = 0
   wakeState.attempts = 0
   wakeState.errorKind = 'none'
+  cancelled = false
 }

@@ -141,7 +141,11 @@ async function pollUntilDone(taskId: number, opts: ServerTaskOptions): Promise<s
       throw new Error('任务已取消')
     }
   }
-  throw new Error('任务等待超时，请稍后在任务中心查看结果')
+  // C-03/C-04（v1.113.0）：超时后任务仍在后台运行，错误对象带上 taskId，
+  // 页面据此提供「打开我的任务 / 取消任务 / 重新生成」而不是只弹一条 toast。
+  const timeoutErr = new Error('任务等待超时，任务仍在后台运行，可在「我的任务」查看结果，或重新生成') as Error & { taskId?: number }
+  timeoutErr.taskId = taskId
+  throw timeoutErr
 }
 
 /** 结果正文缺失时明确失败，而不是返回空串让调用方「解析成功但内容为空」 */

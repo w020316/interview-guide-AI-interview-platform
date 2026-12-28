@@ -171,6 +171,14 @@
             </button>
 
             <template v-if="authState.token">
+              <!-- 我的任务常驻入口（M-07，v1.113.0）：此前只藏在头像下拉菜单里 -->
+              <button class="theme-toggle tasks-btn" type="button" aria-label="我的任务" title="我的任务" @click="showMyTasks">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span v-if="taskBadgeCount > 0" class="notif-badge">{{ taskBadgeCount > 9 ? '9+' : taskBadgeCount }}</span>
+              </button>
               <!-- 站内通知铃铛（v1.103.0，缺失功能清单 #5）：未读角标 + 最近 10 条 -->
               <div class="nav-dropdown notif-dd">
                 <button class="theme-toggle bell-btn" type="button"
@@ -790,15 +798,15 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
     title: '帮助中心 / FAQ',
     html: `
       <h4>1. 首次使用 AI 功能很慢？</h4>
-      <p>免费实例冷启动约 1-2 分钟。等待时页面会显示已用时长；超过 8 秒可点「停止等待」稍后再试，已填内容不会丢失。</p>
+      <p>免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟。等待时页面会显示已用时长，可随时点「停止等待」稍后再试，已填内容不会丢失。</p>
       <h4>2. 免费额度有多少？</h4>
-      <p>免费档有速率限制：常规 AI 接口每分钟 60 次、智能体对话每分钟 20 次，超限会提示稍后再试。也可以在「个人中心 → AI 设置」配置自持 Key 提高稳定性。</p>
+      <p>免费档有速率限制：常规 AI 接口每分钟 60 次、智能体对话每分钟 20 次，超限会提示稍后再试并给出建议等待秒数；个人中心可查看当前窗口剩余次数与重置时间。也可以在「个人中心 → AI 设置」配置自持 Key 提高稳定性。</p>
       <h4>3. 我的简历和数据存在哪里？</h4>
       <p>保存在平台数据库。简历文件解析后不保留原文件；可随时在站内删除，或在「个人中心」导出 JSON 备份。</p>
       <h4>4. 忘记密码怎么办？</h4>
       <p>登录页 →「忘记密码？」，用注册用户名 + 邮箱自助重置。注册邮箱未经验证，请务必记牢密码；连续输错会临时锁定。</p>
       <h4>5. 常见报错怎么处理？</h4>
-      <p>提示"操作过于频繁"= 触发限流，请稍后重试；"AI 服务暂时不可用"= 后端冷启动或节点波动，等 30-60 秒重试；请求超时同理。</p>
+      <p>提示"操作过于频繁"= 触发限流（全站 API 共用网关速率限制，不只是 AI 接口），页面会显示建议等待秒数，倒计时结束后再试；若出现「请完成安全验证」类页面，刷新浏览器完成验证即可。"AI 服务暂时不可用"或请求超时 = 后端冷启动或上游节点波动，通常 1–3 分钟内恢复；AI 长耗时操作超时后表单内会保留失败说明与「重试」按钮，也可到个人中心配置自持 Key。</p>
       <h4>6. 平台会替我投递简历吗？</h4>
       <p>不会。「投递助手」只整理定制要点、话术与检查清单，实际投递请点击官方申请入口自行完成。</p>
       <h4>7. 历史记录在哪里看？</h4>
@@ -807,8 +815,9 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
   },
   feedback: {
     title: '意见反馈',
-    html: `<p>把使用中遇到的问题、功能建议或异常截图发送至 <b>1181264839@qq.com</b>，我们会持续跟进并优化体验。</p>
-      <p style="font-size:13px;color:var(--c-text-secondary)">建议附上：所在页面、操作步骤、异常截图或提示文案——信息越全，处理越快。邮件回复即为处理进度回执。</p>`,
+    html: `<p>推荐直接使用站内反馈表单（个人中心 → 意见反馈），提交后可在同一页面查看处理状态与回复，处理进度更透明。</p>
+      <p>也可以把使用中遇到的问题、功能建议或异常截图发送至 <b>1181264839@qq.com</b>。</p>
+      <p style="font-size:13px;color:var(--c-text-secondary)">建议附上：所在页面、操作步骤、异常截图或提示文案——信息越全，处理越快。</p>`,
   },
   about: {
     title: '关于我们',
@@ -818,6 +827,18 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
 
 function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about') {
   const map = LEGAL_HTML[type]
+  // C-07（v1.113.0）：意见反馈弹窗增加直达站内反馈表单的按钮，不再只给邮箱
+  if (type === 'feedback') {
+    ElMessageBox.confirm(map.html, map.title, {
+      confirmButtonText: '前往站内提交反馈',
+      cancelButtonText: '关闭',
+      dangerouslyUseHTMLString: true,
+      customClass: 'legal-dialog',
+    }).then(() => {
+      router.push({ path: '/profile', query: { section: 'feedback' } })
+    }).catch(() => {})
+    return
+  }
   // ESC / 点遮罩关闭时 ElMessageBox 会 reject('cancel')，这里吞掉，
   // 避免落到全局 unhandledrejection 里刷噪音（用户主动关掉不是异常）
   ElMessageBox.alert(map.html, map.title, {

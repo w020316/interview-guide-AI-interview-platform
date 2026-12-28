@@ -247,6 +247,7 @@ interview-guide/
 ### 4.3 AI 降级链与 Embedding（config/AiConfig）
 
 - **Chat 降级链** `app.ai.chain`：按顺序尝试，`api-key` 为空的节点自动跳过；主节点失败自动降级。每个节点显式 HTTP 超时（连接 10s / 读 240s，可配 `app.ai.connect-timeout-seconds`、`app.ai.read-timeout-seconds`），保证闸门许可必然释放。
+- **freeai 本地免费网关节点（`freeai-local`，可选，2026-12-17）**：链首新增一个环境变量门控节点，`AI_FREEFAI_BASE_URL` / `AI_FREEFAI_API_KEY` 任一为空即整节点跳过（现网零变化）。本地开发时启动 `freeai serve --port 8787` 并配置 `AI_FREEFAI_BASE_URL=http://127.0.0.1:8787`、`AI_FREEFAI_API_KEY=freeai`、`AI_FREEFAI_MODEL=freeai/auto`（或 `blockrun/nvidia/nemotron-3.5-lightning` 等），即可让所有 chat 任务优先走免费免密钥通道；网关失败时由 `FallbackChatModel` 自动降级到下方 Agnes/NVIDIA/智谱。注意：网关跑在本机时仅适用于本地/自建；Render 生产访问不到 `127.0.0.1`，除非另行把网关暴露到公网。
 - **失败语义与冷却**（`FallbackChatModel`，v1.92.1）：
   - `ACCOUNT_RATE_LIMIT`（智谱 1302 / HTTP 429）：退避 1s、2s 后重试本节点，等待可能换来成功；
   - `PLATFORM_OVERLOAD`（智谱 1305）：立即换下一节点；

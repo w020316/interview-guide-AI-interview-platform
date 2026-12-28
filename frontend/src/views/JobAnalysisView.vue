@@ -63,11 +63,11 @@
         <div class="loading-card">
           <div class="loading-spinner"></div>
           <div class="loading-text">AI 正在拆解岗位要求</div>
-          <div class="loading-hint">首次调用需冷启动，最长约 30-60 秒</div>
+          <div class="loading-hint">通常 10–30 秒；上游繁忙或首次调用可能需 1–3 分钟</div>
           <AiWaitHint
             :elapsed-label="jdElapsedLabel"
             :cancel-visible="jdCancelVisible"
-            hint="典型 10-20s"
+            hint="通常 10–30s"
             @cancel="cancelJd"
           />
         </div>
@@ -75,6 +75,16 @@
       <p v-if="jdPhase === 'cancelled' && !loading" class="ai-cancelled-note" role="status">
         已停止等待，本次分析结果未保留。岗位描述仍在，可重新点击「开始分析」。
       </p>
+
+      <!-- C-03（v1.113.0）：失败后在表单内保留常驻错误条，不再只靠 3 秒消失的 toast -->
+      <div v-if="jdError && !loading" class="import-error jd-error-bar" role="alert" data-testid="jd-error-bar">
+        <span class="import-error-text">上次分析失败：{{ jdError }}。岗位描述已保留，可直接重试，或到个人中心配置自持 AI Key 提高稳定性。</span>
+        <span class="jd-error-actions">
+          <button type="button" class="jd-error-retry" @click="analyzeJd">重试</button>
+          <router-link to="/profile" class="jd-error-link">去配置自持 Key</router-link>
+          <button type="button" class="import-error-close" aria-label="关闭提示" @click="jdError = ''">×</button>
+        </span>
+      </div>
 
       <!-- 空结果兜底（v1.99.0）：AI 返回 200 但内容无效时给出明确重试引导 -->
       <div v-if="jdEmpty && !loading" class="ai-empty-fallback" role="alert">
@@ -398,6 +408,8 @@ const loading = ref(false)
 const jdResult = ref<Record<string, any> | null>(null)
 /** 空结果兜底（v1.99.0）：JD 分析同样可能拿到空壳 JSON */
 const jdEmpty = ref(false)
+/** 上次 JD 分析失败原因（C-03 常驻错误条） */
+const jdError = ref('')
 
 // ── Tab 1: 从链接导入（v1.58.0） ──
 const jdUrl = ref('')
@@ -586,6 +598,7 @@ async function analyzeJd() {
   loading.value = true
   jdResult.value = null
   jdEmpty.value = false
+  jdError.value = ''
   try {
     const r = await runJd((signal) =>
       api.post(
@@ -605,7 +618,8 @@ async function analyzeJd() {
         jdEmpty.value = true
       }
     } else if (!r.cancelled) {
-      ElMessage.error(getErrMessage(r.error, '分析失败'))
+      jdError.value = getErrMessage(r.error, '分析失败')
+      ElMessage.error(jdError.value)
     }
   } finally { loading.value = false }
 }
@@ -881,6 +895,31 @@ function gapStatusClass(status: string): string {
   opacity: 0.6;
 }
 
+.jd-error-bar {
+  margin-top: 12px;
+  align-items: flex-start;
+  gap: 10px;
+}
+.jd-error-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.jd-error-retry {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius-md);
+  padding: 4px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.jd-error-link {
+  font-size: 13px;
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
 .import-error-close:hover {
   opacity: 1;
 }

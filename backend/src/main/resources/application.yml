@@ -88,6 +88,9 @@ app:
     poll-interval-ms: ${APP_TASK_CENTER_POLL_MS:5000}
     # 清理时间（M4）：每日 03:00。成功/取消保留 7 天、失败 30 天（周期见 AiTaskService）
     cleanup-cron: ${APP_TASK_CENTER_CLEANUP_CRON:0 0 3 * * *}
+    # 单任务硬性执行超时（秒，v1.113.0 P1-02）：到点强制判失败并回写原因，
+    # 避免 AI 上游卡住时任务长期停在 RUNNING。默认 120s（覆盖出题实测 77s 长尾）。
+    execution-timeout-seconds: ${APP_TASK_CENTER_EXECUTION_TIMEOUT_SECONDS:120}
   # 聊天模型降级链（Embedding 另走 app.ai.embedding / spring.ai.openai.*）
   #   1. Agnes AI agnes-3.0-flash          主力（2026-12-03 实测 6/6、2.2~4.0s、直出 JSON）
   #   2. NVIDIA nvidia/nemotron-3.5-bolt-e4b 跨厂商兜底（实测 3/3、2.8~4.8s）
@@ -215,6 +218,22 @@ app:
       #
       # api-key 为空的节点自动跳过；任一节点返回空正文也会被判不可用并继续降级。
       # ══════════════════════════════════════════════════════════════════
+      # ── freeai 本地免费网关（可选，2026-12-17 接入）────────────────────────
+      # 定位：本地开发 / 自建场景的免密钥主力节点，同时是所有现有链路的前置免费兜底。
+      # 本机先启动网关：python freeai.py serve --port 8787（见 freeai/freeai.py）。
+      # 启用方式（两个变量都配置才生效，不配则整节点被跳过，现网链路零变化）：
+      #   AI_FREEFAI_BASE_URL=http://127.0.0.1:8787
+      #   AI_FREEFAI_API_KEY=freeai          （网关不校验 key，任意非空占位即可）
+      #   AI_FREEFAI_MODEL=freeai/auto       （网关自动路由 + 跨通道故障转移；也可指定
+      #                                       blockrun/nvidia/nemotron-3.5-lightning 等）
+      # 网关不可达/全部通道失败时，FallbackChatModel 自动降级到下方 Agnes/NVIDIA/智谱 节点。
+      # 网关侧的 RPM 预算由 AI_FREEFAI_RPM 控制（默认 10，对应 blockrun 未公布上限的保守值）。
+      - name: freeai-local
+        base-url: ${AI_FREEFAI_BASE_URL:}
+        api-key: ${AI_FREEFAI_API_KEY:}
+        model: ${AI_FREEFAI_MODEL:freeai/auto}
+        temperature: ${AI_TEMPERATURE:0.7}
+        rpm: ${AI_FREEFAI_RPM:10}
       - name: agnes-primary
         base-url: ${AI_BASE_URL:https://apihub.agnes-ai.com}
         api-key: ${AI_API_KEY:}
@@ -279,7 +298,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.112.0}
+    version: ${APP_INFO_VERSION:1.113.0}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}
@@ -317,6 +336,10 @@ app:
     # 关掉本开关（JOB_RETIRED_CLEANUP_ENABLED=false）是「恢复已退休源」流程的第一步，
     # 否则改回 active=true 的行会在下次重启时被再次下架。
     retired-cleanup-enabled: ${JOB_RETIRED_CLEANUP_ENABLED:true}
+    # 已下线来源失效存量的定时物理清理（v1.113.0 P2-04）：每日 03:30，只删 active=false
+    # 且超过保留期未更新的行；保留期默认 7 天（有效岗位一律不动）。
+    retired-purge-cron: ${JOB_RETIRED_PURGE_CRON:0 30 3 * * *}
+    retired-purge-retention-days: ${JOB_RETIRED_PURGE_RETENTION_DAYS:7}
     # ── 实时源的翻页轮转（P1-6，2026-10-21；v1.88.0 扩到七家）────────────────
     # 此前 pageIndex / offset 是写死或缺省的：腾讯永远只抓第 1 页（200/2287 ≈ 8.7%），
     # 亚马逊永远只取前 50 条（50/236 ≈ 21%），其余岗位从上线起就没进过库。

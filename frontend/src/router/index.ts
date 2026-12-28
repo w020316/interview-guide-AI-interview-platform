@@ -90,6 +90,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/login': '登录',
   '/register': '注册',
   '/forgot-password': '找回密码',
+  '/oauth/github': 'GitHub 登录',
   '/resume': '简历分析',
   '/resume/history': '简历历史',
   '/resume/studio': '简历模板',
@@ -114,9 +115,13 @@ const ROUTE_TITLES: Record<string, string> = {
 }
 
 router.afterEach((to) => {
-  const title = (to.meta?.title as string)
-    || ROUTE_TITLES[to.path]
-    || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
+  // P3-01（v1.113.0）：404 通配路由的 name 是 NotFound，此前标题回落为默认品牌名，
+  // 多标签页/历史记录里看不出是 404 页。这里显式加「404」前缀。
+  const title = to.name === 'NotFound'
+    ? '404 页面未找到'
+    : (to.meta?.title as string)
+      || ROUTE_TITLES[to.path]
+      || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
   // 品牌统一（v1.94.0）：站名统一为 OfferGo，副标语保留在 title 中
   document.title = title ? `${title} - OfferGo · AI 智能面试辅助平台` : 'OfferGo · AI 智能面试辅助平台'
 })

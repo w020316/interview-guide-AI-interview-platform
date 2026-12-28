@@ -254,6 +254,30 @@ public class AiRateLimitFilter extends OncePerRequestFilter implements Ordered {
                 this.expensiveRequests, this.windowSeconds, this.expensivePathPrefixes.size());
     }
 
+    /**
+     * 个人配额快照（v1.113.0，测试报告 M-03）：供个人中心展示「当前窗口剩余次数 / 重置时间」。
+     * 只读，不消耗配额；过滤关闭时返回 enabled=false。
+     */
+    public java.util.Map<String, Object> quotaFor(String key) {
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("enabled", enabled);
+        result.put("windowSeconds", windowSeconds);
+        if (!enabled) {
+            return result;
+        }
+        PerUserRateLimiter.Snapshot ai = aiLimiter.snapshot(key);
+        PerUserRateLimiter.Snapshot expensive = expensiveLimiter.snapshot(key);
+        result.put("general", java.util.Map.of(
+                "limit", ai.limit(),
+                "remaining", ai.remaining(),
+                "resetAt", ai.resetAt()));
+        result.put("agent", java.util.Map.of(
+                "limit", expensive.limit(),
+                "remaining", expensive.remaining(),
+                "resetAt", expensive.resetAt()));
+        return result;
+    }
+
     @Override
     public int getOrder() {
         return FILTER_ORDER;

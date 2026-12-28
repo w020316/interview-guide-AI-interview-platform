@@ -89,6 +89,33 @@ public final class PerUserRateLimiter {
         }
     }
 
+    /** 配额快照（v1.113.0，M-03 个人配额自助查询）：剩余次数与窗口重置时间。 */
+    public record Snapshot(int limit, int remaining, long windowMillis, long resetAt) {
+    }
+
+    /**
+     * 查询某个键当前窗口的剩余配额与重置时间（只读，不消耗配额）。
+     * 匿名/空键返回「满额」快照，避免暴露内部计数。
+     */
+    public Snapshot snapshot(String key) {
+        long now = System.currentTimeMillis();
+        if (key == null || key.isBlank()) {
+            return new Snapshot(maxRequests, maxRequests, windowMillis, now + windowMillis);
+        }
+        Bucket bucket = buckets.get(key);
+        if (bucket == null) {
+            return new Snapshot(maxRequests, maxRequests, windowMillis, now + windowMillis);
+        }
+        synchronized (bucket) {
+            while (!bucket.hits.isEmpty() && now - bucket.hits.peekFirst() > windowMillis) {
+                bucket.hits.pollFirst();
+            }
+            int used = bucket.hits.size();
+            long resetAt = bucket.hits.isEmpty() ? now : bucket.hits.peekFirst() + windowMillis;
+            return new Snapshot(maxRequests, Math.max(0, maxRequests - used), windowMillis, resetAt);
+        }
+    }
+
     /** 清理所有超过 2 倍窗口未触发的陈旧键，防止内存泄漏 */
     private synchronized void evictStale(long now) {
         long staleThreshold = now - windowMillis * 2;

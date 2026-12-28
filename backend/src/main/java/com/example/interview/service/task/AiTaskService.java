@@ -299,6 +299,27 @@ public class AiTaskService {
         return repository.save(task);
     }
 
+    /**
+     * 更新执行中任务的进度（0–99，v1.113.0）。
+     *
+     * <p>此前任务进度恒为 0，前端进度条只能显示「已等待 Ns」；执行器在关键节点
+     * 回写进度后，用户能看到任务确实在推进而不是卡死。终态由 markSucceeded 置 100。
+     */
+    @Transactional
+    public boolean updateProgress(Long id, int attempt, int progress) {
+        AiTaskEntity task = repository.findById(id).orElse(null);
+        if (task == null || !AiTaskStatus.RUNNING.name().equals(task.getStatus())) {
+            return false;
+        }
+        int current = task.getAttempt() == null ? 0 : task.getAttempt();
+        if (current != attempt) {
+            return false;
+        }
+        task.setProgress(Math.max(0, Math.min(99, progress)));
+        repository.save(task);
+        return true;
+    }
+
     @Transactional
     public AiTaskEntity markSucceeded(Long id, String resultRef, LocalDateTime now) {
         AiTaskEntity task = requireTask(id);

@@ -454,7 +454,7 @@ async function send(preset?: string) {
       streaming.value = false
       abortController = null
       try {
-        ElMessage.info('后端服务正在冷启动（30-60s），正在唤醒，请稍候...')
+        ElMessage.info('后端服务正在冷启动（通常 1–3 分钟），正在唤醒，请稍候...')
         const wake = new AbortController()
         const wakeTimer = setTimeout(() => wake.abort(), 100000)
         await fetch(`${apiBaseUrl}/api/info`, { signal: wake.signal })

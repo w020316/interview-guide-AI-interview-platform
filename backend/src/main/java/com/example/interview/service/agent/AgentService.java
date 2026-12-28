@@ -487,6 +487,18 @@ public class AgentService {
     }
 
     @Transactional
+    /**
+     * 会话是否存在且属于当前用户（v1.113.0，测试报告 P2-01）。
+     * 不存在与「属于他人」统一返回 false，避免通过 404/空列表差异探测他人会话 ID。
+     */
+    public boolean conversationExists(String userId, Long conversationId) {
+        if (conversationId == null) {
+            return false;
+        }
+        AgentConversationEntity conv = conversationRepository.findById(conversationId).orElse(null);
+        return conv != null && conv.getUserId().equals(userId);
+    }
+
     public List<AgentMessageEntity> listMessages(String userId, Long conversationId) {
         AgentConversationEntity conv = conversationRepository.findById(conversationId).orElse(null);
         if (conv == null || !conv.getUserId().equals(userId)) {

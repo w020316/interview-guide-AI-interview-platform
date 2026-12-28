@@ -84,14 +84,12 @@ class AgentControllerTest {
     }
 
     @Test
-    @DisplayName("历史消息：他人会话返回空列表（防越权）")
-    void messagesOfOthersReturnEmpty() throws Exception {
-        when(agentService.listMessages(anyString(), anyLong()))
-                .thenReturn(List.of());
+    @DisplayName("历史消息：不存在或他人会话返回 404（v1.113.0 P2-01）")
+    void messagesOfOthersReturn404() throws Exception {
+        when(agentService.conversationExists(anyString(), anyLong())).thenReturn(false);
 
-        mockMvc.perform(get("/api/agent/conversations/999/messages"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isEmpty());
+        assertThatThrownBy(() -> mockMvc.perform(get("/api/agent/conversations/999/messages")))
+                .hasRootCauseInstanceOf(com.example.interview.common.ResourceNotFoundException.class);
     }
 
     @Test
@@ -321,6 +319,7 @@ class AgentControllerTest {
     void messages_withContent_returnsMapping() throws Exception {
         var msg = com.example.interview.entity.AgentMessageEntity.builder()
                 .id(1L).role("USER").content("帮我找岗位").build();
+        when(agentService.conversationExists("u1", 5L)).thenReturn(true);
         when(agentService.listMessages("u1", 5L)).thenReturn(List.of(msg));
 
         mockMvc.perform(get("/api/agent/conversations/5/messages"))

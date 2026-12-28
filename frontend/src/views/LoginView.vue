@@ -137,6 +137,9 @@
           <button v-if="showRetry" type="button" class="btn-retry" @click="handleLogin">
             {{ retryLabel }}
           </button>
+          <button v-if="wakeState.status === 'probing'" type="button" class="btn-stop-wait" @click="cancelWake">
+            停止等待
+          </button>
           <!-- v1.105.x：GitHub OAuth 登录（后端未配置时 /github/url 返回 enabled:false，按钮隐藏） -->
           <div v-if="githubEnabled" class="oauth-divider" role="separator">或</div>
           <button v-if="githubEnabled" type="button" class="btn-github" @click="startGithubLogin">
@@ -216,6 +219,9 @@
           </button>
           <button v-if="showRetry" type="button" class="btn-retry" @click="handleRegister">
             {{ retryLabel }}
+          </button>
+          <button v-if="wakeState.status === 'probing'" type="button" class="btn-stop-wait" @click="cancelWake">
+            停止等待
           </button>
         </form>
 
@@ -334,7 +340,7 @@ function onForgotPassword() {
 }
 import api, { getErrMessage, isColdStartError } from '../api'
 import { setAuth, clearAuth } from '../auth'
-import { ensureAwake, isBackendKnownReady, prewarmBackend, wakeState } from '../utils/backendWake'
+import { cancelWake, ensureAwake, isBackendKnownReady, prewarmBackend, wakeState } from '../utils/backendWake'
 import { SESSION_EXPIRED_FLAG } from '../utils/sessionGuard'
 import { safeRedirect } from '../utils/safeRedirect'
 import { validatePassword } from '../utils/passwordPolicy'
@@ -414,12 +420,15 @@ const wakeElapsedSec = computed(() => Math.round(wakeState.elapsedMs / 1000))
 const coldStartMessage = computed(() => {
   const waited = wakeElapsedSec.value
   if (wakeState.status === 'failed') {
+    if (wakeState.errorKind === 'ratelimited') {
+      return `请求触发了站点限流/安全验证（已等待 ${waited}s）。请稍候片刻，或刷新页面完成浏览器验证后再试`
+    }
     if (wakeState.errorKind === 'network') {
       return `无法连接后端服务（已等待 ${waited}s），请检查网络后点击「继续等待」`
     }
-    return `后端服务仍在启动中（已等待 ${waited}s）。免费实例冷启动通常 5-6 分钟、最慢可能超过 8 分钟，点击「继续等待」即可，已填内容不会丢失`
+    return `后端服务仍在启动中（已等待 ${waited}s）。免费实例冷启动通常 1–3 分钟、最慢可能超过 8 分钟，点击「继续等待」即可，已填内容不会丢失`
   }
-  return `后端服务正在启动（免费实例冷启动约 1-8 分钟）${
+  return `后端服务正在启动（免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟）${
     waited > 0 ? `，已等待 ${waited}s` : ''
   }，请保持页面打开…`
 })
@@ -548,6 +557,9 @@ async function authWithRetry(url: string, payload: unknown): Promise<unknown> {
 
 /** 唤醒未成功时的文案：区分「网络不通」与「后端还在启动」，后者占绝大多数 */
 function wakeFailureMessage(): string {
+  if (wakeState.errorKind === 'ratelimited') {
+    return '站点限流或安全验证尚未解除，请稍候重试；若浏览器出现验证页，完成验证后刷新即可'
+  }
   if (wakeState.errorKind === 'network') {
     return '无法连接后端服务，请检查网络后点击「继续等待」'
   }
@@ -1160,7 +1172,7 @@ async function handleRegister() {
 }
 
 /* ── 重试按钮 ── */
-.btn-retry {
+.btn-retry, .btn-stop-wait {
   padding: 10px;
   font-size: 14px;
   font-weight: 500;

@@ -36,4 +36,17 @@ public final class PaginationSupport {
         }
         return null;
     }
+
+    /**
+     * 校验 page（v1.113.0，测试报告 P2-05）：此前公开端与管理端都静默把负数页归一到 0，
+     * 调用方分不清「第 -1 页」和「第 0 页」，与 size 的口径也不一致。
+     *
+     * @return 非法时返回面向用户的中文提示；合法返回 {@code null}
+     */
+    public static String validatePage(int page) {
+        if (page < 0) {
+            return "页码需为不小于 0 的整数（page ≥ 0）";
+        }
+        return null;
+    }
 }

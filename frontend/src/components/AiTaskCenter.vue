@@ -8,6 +8,7 @@
         <div class="ai-task-sub">
           <span class="ai-task-elapsed">{{ elapsed(t) }}s</span>
           <span class="ai-task-hint">{{ t.serverTaskId ? '已转为后台任务，完成后可在「我的任务」查看' : '完成后请回到本页查看' }}</span>
+          <button v-if="t.serverTaskId" class="ai-task-link" type="button" @click="openDrawer">打开我的任务</button>
         </div>
       </div>
       <button
@@ -50,6 +51,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { AiTask } from '../utils/aiTasks'
 import { dismissAiTask, doneTasks, elapsedSeconds, pruneDoneTasks, runningTasks } from '../utils/aiTasks'
 import { cancelServerTask } from '../utils/serverTask'
+import { openTaskDrawer } from '../utils/myTasks'
 
 /**
  * 全局 AI 任务中心（N3）
@@ -93,6 +95,11 @@ function dismiss(id: string): void {
 function cancel(t: AiTask): void {
   if (!t.serverTaskId) return
   void cancelServerTask(t.serverTaskId)
+}
+
+/** C-04（v1.113.0）：文案旁直接提供「打开我的任务」按钮，不再要求用户自己找入口 */
+function openDrawer() {
+  openTaskDrawer()
 }
 
 function open(route?: string): void {

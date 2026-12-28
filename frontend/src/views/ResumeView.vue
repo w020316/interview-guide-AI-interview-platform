@@ -224,7 +224,7 @@
           <div class="skeleton skeleton-line" style="width: 52%"></div>
         </div>
       </div>
-      <div class="skeleton-hint">AI 正在分析你的简历 · 首次调用需冷启动，最长约 1-2 分钟</div>
+      <div class="skeleton-hint">AI 正在分析你的简历 · 首次调用需冷启动，通常 1–3 分钟</div>
       <!-- 已用时长 + 停止等待（v1.91.4 · P2-18）：等待超过 8s 才出现按钮，
            低于实测中位（7s）就摆出口等于鼓励误触。 -->
       <AiWaitHint
@@ -385,7 +385,7 @@
         <div v-if="optimizing" class="optimize-loading">
           <div class="loading-spinner"></div>
           <div class="loading-text">AI 正在基于分析建议改写你的简历…</div>
-          <div class="loading-hint">冷启动约 30-60s，请耐心等待</div>
+          <div class="loading-hint">冷启动通常 1–3 分钟，请耐心等待</div>
         </div>
 
         <div v-if="optimizedMarkdown && !optimizing" class="optimize-result">
@@ -539,7 +539,7 @@ const uploadProgressHint = computed(() => {
     return `已上传 ${formatFileSize(uploadState.loaded)}${total}`
   }
   if (uploadState.phase === 'parsing') {
-    return 'AI 正在评分并生成建议；首次调用可能需 1-2 分钟，请勿关闭页面'
+    return 'AI 正在评分并生成建议；首次调用可能需 1–3 分钟，请勿关闭页面'
   }
   return ''
 })

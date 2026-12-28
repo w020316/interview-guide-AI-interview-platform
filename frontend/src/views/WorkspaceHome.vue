@@ -31,13 +31,15 @@
     <div class="desk-grid">
       <section class="desk-card plan">
         <header>
-          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">{{ doneCount }} / {{ plan.length }}</small></h2>
+          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">本机清单 {{ doneCount }} / {{ plan.length }}</small></h2>
           <RouterLink to="/history">面试记录 <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></RouterLink>
         </header>
         <p v-if="todoLoading" role="status">正在整理任务…</p>
         <p v-else-if="todoError" role="alert">{{ todoError }} <button @click="loadTodo">重试</button></p>
         <template v-else>
           <p v-if="todo.failures.length">部分任务未同步 <button @click="loadTodo">重试</button></p>
+          <!-- C-08（v1.113.0）：明确区分「本机清单」与平台真实完成记录 -->
+          <p class="plan-note">勾选仅保存在本机浏览器，用于自我提醒，不代表平台已记录完成；真实完成情况以下方「准备进展」与成长趋势为准。</p>
           <div v-for="task in plan" :key="task.key" class="step" :class="{ checked: completed.includes(task.key) }">
             <button type="button" role="checkbox" :aria-checked="completed.includes(task.key)" :aria-label="task.title + '，标记本机进度'" @click="toggle(task.key)">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path v-if="completed.includes(task.key)" d="m7 12 3 3 7-7"/></svg>
@@ -194,4 +196,11 @@ onMounted(async () => {
 })
 </script>
 
-<style src="../styles/desk.css"></style>
+<style src="../styles/desk.css">
+.plan-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text-tertiary);
+}
+</style>
