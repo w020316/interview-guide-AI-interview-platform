@@ -107,13 +107,13 @@ app:
     # AI 并发闸门排队超时（秒），v1.34.1 P3-8 新增可配置项。
     # 前台许可 5 个、后台许可 2 个（后台=知识自动补充/岗位批量分类等无人在等的任务）。
     # 排队超过该时长即快速失败：前台返回 503「AI 并发闸门排队超时」，后台本次跳过。
-    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=240），否则许可可能长期被占。
-    guard-acquire-timeout-seconds: ${AI_GUARD_ACQUIRE_TIMEOUT_SECONDS:15}
+    # 取值须 < 上游读超时（application.yml 的 app.ai.read-timeout-seconds=25），否则许可可能长期被占。
+    guard-acquire-timeout-seconds: ${AI_GUARD_ACQUIRE_TIMEOUT_SECONDS:10}
     # 单节点读超时（秒，v1.113.3）：240s 会让慢节点挂死并触发 Cloudflare 60s 断连；
     # 40s 足以覆盖正常回复（实测 2-30s），超时立即降级到下一厂商。
-    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:40}
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:25}
     # 整条降级链总预算（秒，v1.113.3）：保证同步 AI 接口在网关窗口内收敛
-    chain-timeout-seconds: ${AI_CHAIN_TIMEOUT_SECONDS:45}
+    chain-timeout-seconds: ${AI_CHAIN_TIMEOUT_SECONDS:30}
     # ── 按用户 AI 配额（P1-4，2026-10-21 质量循环）─────────────────────
     # 与下面的「按厂商 RPM 令牌桶」是两回事：
     #   · 本节管「单个用户能打多少次 AI 请求」（防单账号打满厂商许可 → 全站 503）
@@ -303,7 +303,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.113.3}
+    version: ${APP_INFO_VERSION:1.113.4}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}

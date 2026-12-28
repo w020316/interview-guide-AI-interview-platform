@@ -79,3 +79,12 @@
 - `app.ai.guard-acquire-timeout-seconds` 默认 30 → **15s**；
 - `FallbackChatModel` 新增整条降级链总预算 `app.ai.chain-timeout-seconds` 默认 **45s**，超时立即停止尝试后续节点并返回可读 503；
 - 新增 `chainDeadlineStopsFurtherNodes` 回归测试；后端 1883 项测试通过。
+
+## 五、v1.113.4 追加修复（23:05）：AI 预算与 Cloudflare 60s 窗口对齐
+
+**线上证据**：v1.113.3 日志确认「AI 降级链总耗时已超过 45s，停止尝试后续节点」生效，但
+`guard-acquire-timeout(15s) + chain-timeout(45s) = 60s` 仍恰好顶到 Cloudflare 边缘 60s 断连窗口，
+客户端再次收到 TLS 重置。
+
+**修复**：闸门排队 15→**10s**、单节点读超时 40→**25s**、降级链总预算 45→**30s**，
+总上限 **≤40s**，留出 20s 余量确保响应在网关窗口内返回（成功或可读 503）。

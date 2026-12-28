@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.3'
+export const CURRENT_VERSION = '1.113.4'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.4',
+    date: '2026-12-28',
+    time: '23:05',
+    title: '版本 1.113.4 · AI 网关超时窗口对齐',
+    items: [
+      { text: '进一步收紧 AI 上游等待预算，避免长请求被网关断开且用户看不到明确提示', level: 'user' },
+    ],
+  },
   {
     version: '1.113.3',
     date: '2026-12-28',

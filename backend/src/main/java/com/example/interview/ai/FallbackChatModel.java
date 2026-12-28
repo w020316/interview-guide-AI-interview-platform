@@ -279,8 +279,8 @@ public class FallbackChatModel implements ChatModel {
      * 浏览器收到 TLS 重置而后端仍在空转（实测 /api/job/analyze 每 60s 断连）。
      * 配合单节点读超时 40s，保证任何一次同步 AI 调用都能在网关窗口内收敛并给出可读结果。
      */
-    @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:45}")
-    private long chainTimeoutSeconds = 45;
+    @org.springframework.beans.factory.annotation.Value("${app.ai.chain-timeout-seconds:30}")
+    private long chainTimeoutSeconds = 30;
 
     @Override
     public ChatResponse call(Prompt prompt) {
