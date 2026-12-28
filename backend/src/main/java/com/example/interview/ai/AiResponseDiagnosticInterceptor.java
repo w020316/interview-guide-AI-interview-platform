@@ -71,7 +71,7 @@ public class AiResponseDiagnosticInterceptor implements Interceptor {
      * 后者 WARN 级别（可能自愈）。这个分级让告警规则可以直接按级别配置。
      */
     private static final String[] CONFIG_FAULT_HINTS = {
-            "invalid token", "invalid_api_key", "incorrect api key", "unauthorized",
+            "invalid token", "invalid_api_key", "invalid api key", "incorrect api key", "unauthorized",
             "authentication", "insufficient", "balance", "quota", "model_not_found"
     };
 
@@ -118,7 +118,12 @@ public class AiResponseDiagnosticInterceptor implements Interceptor {
         if (!looksLikeError(text) && !suspiciousStatus) {
             return;
         }
-        if (isConfigFault(text)) {
+        if (status == 429 && isTransientQuotaLimit(text)) {
+            // 免费档当日额度耗尽 / 每 5 分钟限 1 次：属可自愈的限流，
+            // 由 FallbackChatModel 冷却并降级到下一厂商，不该打成「需人工处理」的 ERROR
+            log.warn("AI 上游额度/限流（已自动降级）：url={}, status={}, body={}",
+                    safeUrl(request), status, snippet(text));
+        } else if (isConfigFault(text)) {
             // 配置类故障：不改配置永远好不了，用 ERROR 让告警能直接命中
             log.error("AI 上游返回配置类故障（需人工处理，通常是 API Key 失效/欠费/模型下线）："
                             + "url={}, status={}, body={}",
@@ -156,6 +161,14 @@ public class AiResponseDiagnosticInterceptor implements Interceptor {
             }
         }
         return false;
+    }
+
+    /** 429 且为厂商免费档临时额度限制（区别于密钥失效/欠费等永久配置故障） */
+    static boolean isTransientQuotaLimit(String text) {
+        if (text == null || text.isEmpty()) return false;
+        String lower = text.toLowerCase();
+        return lower.contains("rate_limit_exceeded")
+                || (lower.contains("quota") && (lower.contains("try again after") || lower.contains("limited to")));
     }
 
     /** 是否属于「必须人工改配置」的故障（区别于可自愈的抖动） */

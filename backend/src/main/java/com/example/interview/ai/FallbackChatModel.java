@@ -93,8 +93,21 @@ public class FallbackChatModel implements ChatModel {
     /** 可注入时钟（单测免真实等待） */
     private final LongSupplier clock;
 
-    /** 额度耗尽的识别特征：厂商免费档文案，出现即视为「等一会儿也不会恢复」 */
-    private static final String QUOTA_EXHAUSTED_MARKER = "rate limit for free users";
+    /**
+     * 额度耗尽的识别特征（v1.113.2）：厂商免费档文案，出现即视为「短时等几秒不会恢复」，
+     * 立即冷却该节点并降级到下一厂商，不做 1s/2s 退避重试。
+     *
+     * <p>2026-12-28 线上实测 Agnes 免费档当日额度用尽后改为返回
+     * {@code 429 {"error":{"code":"rate_limit_exceeded","message":"You have used up today's text
+     * quota and are now limited to 1 request every 5 minutes. Try again after HH:MM:SS."}}}，
+     * 旧标记未命中导致每请求白等 3~8s 重试。
+     */
+    private static final String[] QUOTA_EXHAUSTED_MARKERS = {
+            "rate limit for free users",
+            "rate_limit_exceeded",
+            "used up today's text quota",
+            "limited to 1 request every",
+    };
 
     /** 退避等待的可注入抽象（默认 {@link Thread#sleep}） */
     @FunctionalInterface
@@ -408,8 +421,11 @@ public class FallbackChatModel implements ChatModel {
                     return FailureKind.PLATFORM_OVERLOAD;
                 }
                 String lower = msg.toLowerCase();
-                if (lower.contains(QUOTA_EXHAUSTED_MARKER)) {
-                    quotaExhausted = true;
+                for (String marker : QUOTA_EXHAUSTED_MARKERS) {
+                    if (lower.contains(marker)) {
+                        quotaExhausted = true;
+                        break;
+                    }
                 }
                 if (msg.contains("1302")
                         || msg.contains("429")

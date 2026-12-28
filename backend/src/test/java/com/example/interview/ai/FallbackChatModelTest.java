@@ -358,6 +358,10 @@ class FallbackChatModelTest {
         assertThat(FallbackChatModel.classifyFailure(new RuntimeException("wrapped",
                 new IllegalStateException("429 You've reached the API RATE LIMIT FOR FREE USERS"))))
                 .isEqualTo(FallbackChatModel.FailureKind.QUOTA_EXHAUSTED);
+        // v1.113.2：Agnes 免费档当日额度耗尽的 429 rate_limit_exceeded 文案
+        assertThat(FallbackChatModel.classifyFailure(new RuntimeException(
+                "429 {\"error\":{\"message\":\"You have used up today's text quota and are now limited to 1 request every 5 minutes. Try again after 14:01:57.\",\"code\":\"rate_limit_exceeded\"}}")))
+                .isEqualTo(FallbackChatModel.FailureKind.QUOTA_EXHAUSTED);
     }
 
     @Test

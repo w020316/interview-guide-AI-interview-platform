@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.1'
+export const CURRENT_VERSION = '1.113.2'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.2',
+    date: '2026-12-28',
+    time: '22:20',
+    title: '版本 1.113.2 · AI 上游限流识别优化',
+    items: [
+      { text: '识别免费档每日额度耗尽的 429 限流，自动冷却并降级到备用模型，减少无意义重试与误报告警', level: 'tech' },
+    ],
+  },
   {
     version: '1.113.1',
     date: '2026-12-28',

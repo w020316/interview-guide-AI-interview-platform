@@ -235,6 +235,16 @@ class AiResponseDiagnosticInterceptorTest {
     }
 
     @Test
+    @DisplayName("429 免费档临时额度限制：识别为可降级限流，不打成配置类 ERROR")
+    void transientQuotaLimit() {
+        String agnes = "{\"error\":{\"message\":\"You have used up today's text quota and are now limited to 1 request every 5 minutes. Try again after 14:01:57.\",\"code\":\"rate_limit_exceeded\"}}";
+        assertThat(AiResponseDiagnosticInterceptor.isTransientQuotaLimit(agnes)).isTrue();
+        assertThat(AiResponseDiagnosticInterceptor.isConfigFault(
+                "{\"error\":{\"message\":\"Invalid API key\"}}")).isTrue();
+        assertThat(AiResponseDiagnosticInterceptor.isTransientQuotaLimit("Invalid API key")).isFalse();
+    }
+
+    @Test
     @DisplayName("可自愈抖动：限流/临时不可用 → 不判为配置故障（WARN 级别即可）")
     void doesNotClassifyTransientIssuesAsConfigFault() {
         assertThat(AiResponseDiagnosticInterceptor.isConfigFault(

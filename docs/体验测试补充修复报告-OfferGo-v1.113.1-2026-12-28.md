@@ -52,3 +52,17 @@
 - 版本同步：backend `pom.xml`、`application.yml`、frontend `package.json`、`package-lock.json`、`changelog.ts` 均为 **1.113.1**。
 - 数据库增量 DDL：`users.email_verified`、`users.github_only`、`notification_pref` 表，已同时写入 `SchemaInitializer`（PostgreSQL 启动执行）与 `schema.sql`（新库）。
 - 部署：推送 `main` 触发 Render 自动部署与 Cloudflare Pages 构建；验证 `/api/info` 返回 `1.113.1`。
+
+---
+
+## 三、v1.113.2 追加修复（22:20）：AI 免费档额度耗尽误判
+
+**线上证据**：Render 应用日志显示 `Agnes agnes-3.0-flash` 返回
+`429 {"error":{"code":"rate_limit_exceeded","message":"You have used up today's text quota and are now limited to 1 request every 5 minutes. Try again after ..."}}`，
+但被 `AiResponseDiagnosticInterceptor` 打为 ERROR「配置类故障（需人工处理）」，且 `FallbackChatModel`
+仅识别旧文案 `rate limit for free users`，误判为 `ACCOUNT_RATE_LIMIT` 触发 1s/2s 退避重试，叠加放大了 AI 等待耗时（与 P1-03 互相印证）。
+
+**修复**：
+- `FallbackChatModel` 扩展额度耗尽识别标记（`rate_limit_exceeded` / `used up today's text quota` / `limited to 1 request every`），命中即判 `QUOTA_EXHAUSTED` 并立即冷却降级，不做无效重试；
+- `AiResponseDiagnosticInterceptor` 对 429 临时额度限制改记 WARN「已自动降级」，不再误报 ERROR 配置故障；同时补充 `invalid api key` 配置故障特征；
+- `app.ai.rate-limit.quota-cooldown-seconds` 默认 60 → 300 秒，与 Agnes「每 5 分钟限 1 次」口径一致。
