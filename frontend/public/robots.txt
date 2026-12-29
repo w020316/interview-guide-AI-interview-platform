@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /oauth/
 
 Sitemap: https://offergo.pages.dev/sitemap.xml

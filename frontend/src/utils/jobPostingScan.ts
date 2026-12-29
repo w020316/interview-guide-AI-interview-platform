@@ -37,6 +37,8 @@ export interface ScanReport {
   summary: string
 }
 
+import { classifySource } from './jobTrust'
+
 export interface ScanInput {
   title?: string | null
   companyName?: string | null
@@ -44,6 +46,25 @@ export interface ScanInput {
   requirements?: string | null
   salary?: string | null
   applyUrl?: string | null
+  /** 数据源平台名（P3-02：官方接口 + 官方域名白名单下的 http 链接不误报风险） */
+  platform?: string | null
+}
+
+/** P3-02：官方招聘站点域名白名单（仅豁免已确认归属该企业的官网域名 http 协议提醒） */
+const OFFICIAL_TRUSTED_DOMAINS = [
+  'tencent.com', 'amazon.cn', 'amazon.com', 'meituan.com', '163.com', 'netease.com', 'nvidia.com', 'cisco.com',
+]
+
+function isOfficialTrustedHttpLink(url: string, platform?: string | null): boolean {
+  if (classifySource(platform) !== 'official-api' && classifySource(platform) !== 'official-rss') return false
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+    const host = u.hostname.toLowerCase()
+    return OFFICIAL_TRUSTED_DOMAINS.some((d) => host === d || host.endsWith('.' + d))
+  } catch {
+    return false
+  }
 }
 
 const ZERO_WIDTH = '\u200b\u200c\u200d\u2060\u2061\u2062\u2063\u2064'
@@ -337,7 +358,9 @@ export function scanJobPosting(job: ScanInput): ScanReport {
   const url = (job.applyUrl || '').trim()
   if (url) {
     const issue = linkIssue(url)
-    if (issue) {
+    // P3-02：官方接口来源 + 官方域名白名单的 http 链接属于官网历史协议写法，不判为风险告警
+    const officialHttpExempt = issue === '申请链接不是 HTTPS' && isOfficialTrustedHttpLink(url, job.platform)
+    if (issue && !officialHttpExempt) {
       signals.push({
         id: 'link-check',
         severity: 'warn',

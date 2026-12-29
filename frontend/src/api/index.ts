@@ -266,11 +266,11 @@ api.interceptors.response.use(
   (response) => {
     const aiTaskId = (response.config as { __aiTaskId?: string } | undefined)?.__aiTaskId
     const data = response.data
-    // 防御：如果返回的是 HTML（SPA fallback），说明 API 代理未生效
+    // 防御：返回 HTML（SPA fallback / 代理错误页）时按来源区分说明，不一概甩锅「反向代理配置」
     // 注意：data 可能为 null/undefined，需用安全转换
     if (typeof data === 'string' && (data.trim().startsWith('<!DOCTYPE') || data.includes('<html'))) {
-      finishAiTask(aiTaskId, false, 'API 不可达')
-      return Promise.reject(new Error('API 不可达：收到 HTML 响应，请检查反向代理配置或后端部署状态'))
+      finishAiTask(aiTaskId, false, '收到 HTML 响应')
+      return Promise.reject(new Error('服务返回了非 JSON 页面：可能是反向代理回退或网关错误页，请稍后重试；若持续出现请联系管理员'))
     }
     // 后端 Result<T> 结构：{code, message, data}
     if (data && typeof data.code !== 'undefined') {
@@ -279,7 +279,8 @@ api.interceptors.response.use(
         return data.data
       }
       finishAiTask(aiTaskId, false, data.message || '请求失败')
-      return Promise.reject(new Error(data.message || '请求失败'))
+      // 附带 response/code，便于调用方对 HTTP 200 + code=503/400 的旧式响应也能识别真实状态码
+      return Promise.reject(Object.assign(new Error(data.message || '请求失败'), { response, code: data.code }))
     }
     finishAiTask(aiTaskId, true)
     return data
@@ -338,6 +339,24 @@ api.interceptors.response.use(
       }
       finishAiTask(aiTaskId, false, error.message)
       return Promise.reject(error)
+    }
+
+    // P3-06 / C-12（v2.2.0）：非 2xx 返回 HTML 时区分「安全网关/WAF 拦截」与「服务不可用」
+    // 此前 400/406 等 HTML 页会落到通用英文或冷启动文案，误导用户去改输入或怀疑反向代理。
+    const rawErrData = error.response?.data
+    if (error.response?.status !== 429 && typeof rawErrData === 'string' && (rawErrData.trim().startsWith('<!DOCTYPE') || rawErrData.toLowerCase().includes('<html'))) {
+      const st = Number(error.response.status)
+      if (st === 400 || st === 403 || st === 406 || st === 414 || st === 431) {
+        error.message = `请求被安全网关拦截（HTTP ${st}）：请移除输入中的脚本标签、特殊符号或超长参数后重试`
+      } else if (st >= 500) {
+        // 502/503/504 HTML 网关页沿用下方 coldStart 文案
+      } else {
+        error.message = `服务返回异常页面（HTTP ${st}），请稍后重试或换个页面路径访问`
+      }
+      if (!(st >= 500)) {
+        finishAiTask(aiTaskId, false, error.message)
+        return Promise.reject(error)
+      }
     }
 
     // 429 限流（契约 docs/api-error-contract.md §4/§5：429 = 额度/配额耗尽，

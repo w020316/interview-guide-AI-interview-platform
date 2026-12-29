@@ -245,9 +245,12 @@ public class RagSearchService {
             return "[]";
         }
         int safeK = Math.max(1, Math.min(topK, 50));
+        // P3-16（v2.2.0）：先多取候选再按「关键词命中 + 个人知识权重」重排与过滤，
+        // 避免用户刚导入的精确条目在第 topK 之外就被向量初筛挤掉。
+        int candidateK = Math.min(60, Math.max(safeK * 4, 20));
 
-        // P2-09：命中缓存直接返回，避免为一次重复检索唤醒休眠中的 embedding 实例
-        String cacheKey = userId + "|" + safeK + "|" + query.trim();
+        // P2-09：命中缓存直接返回；v2| 前缀使旧版未重排缓存部署后立即失效
+        String cacheKey = "v2|" + userId + "|" + safeK + "|" + query.trim();
         String cached = searchCache.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -258,7 +261,7 @@ public class RagSearchService {
             FilterExpressionBuilder b = new FilterExpressionBuilder();
             SearchRequest.Builder reqBuilder = SearchRequest.builder()
                     .query(query)
-                    .topK(safeK)
+                    .topK(candidateK)
                     .filterExpression(b.or(
                             b.eq(META_USER_ID, userId),
                             b.eq(META_SHARED, "true")
@@ -274,30 +277,55 @@ public class RagSearchService {
                 return "[]";
             }
 
-            List<Map<String, Object>> result = new ArrayList<>(docs.size());
+            String trimmedQuery = query.trim().toLowerCase(java.util.Locale.ROOT);
+            String phraseNorm = trimmedQuery.replaceAll("\\s+", "");
+            List<String> tokens = extractQueryTokens(trimmedQuery);
+
+            record RankedItem(Map<String, Object> item, double score) {}
+            List<RankedItem> ranked = new ArrayList<>(docs.size());
             for (Document doc : docs) {
                 Map<String, Object> item = new HashMap<>();
-                item.put("id", doc.getId());
-                item.put("content", doc.getText() == null ? "" : doc.getText());
-                item.put("category", categoryOf(doc.getMetadata()));
-                // v1.34.1 修复（P2-10）：原字段名为 score 但取值实为向量库的 distance
-                // （余弦距离，**越小越相似**），前端若按「分越高越好」渲染/排序会得到相反语义。
-                // 现补充语义明确的 distance 与 similarity，并保留 score 作为历史契约字段
-                //（语义同 distance，不改变既有前端行为）。
-                // P2-08（2026-10-30 质量循环）：距离缺失时**不能**写成 0.0。
-                // 余弦距离 0 表示「完全相同」，是**最强相关**；而缺失只表示「不知道」。
-                // 此前把两者混为一谈，前端按分数排序时「未知」会被排到最前（最相关），
-                // 与本项目「无数据 ≠ 0」的契约相违背。统一置 null，前端按「—」渲染。
+                String content = doc.getText() == null ? "" : doc.getText();
+                boolean owned = userId != null
+                        && userId.equals(String.valueOf(doc.getMetadata().get(META_USER_ID)));
                 Double distance = extractDistance(doc);
+                Double similarity = distance == null ? null : Math.max(0.0, 1.0 - distance);
+
+                String contentNorm = content.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+                boolean phraseMatch = !phraseNorm.isEmpty() && contentNorm.contains(phraseNorm);
+                int tokenHits = 0;
+                for (String tk : tokens) {
+                    if (contentNorm.contains(tk)) tokenHits++;
+                }
+                double coverage = tokens.isEmpty() ? 0.0 : (double) tokenHits / tokens.size();
+                double baseSim = similarity == null ? 0.0 : similarity;
+
+                // 阈值过滤（distance 为 null 表示无距离信息，按历史契约保留并置后）：
+                // 完整短语命中、≥80% 关键词覆盖、或向量相似度 ≥0.62 才保留；
+                // 个人条目在相似度 ≥0.5 且至少命中 1 个关键词时也保留。
+                boolean keep = distance == null || phraseMatch || coverage >= 0.8
+                        || (similarity != null && similarity >= 0.62)
+                        || (owned && similarity != null && similarity >= 0.5 && tokenHits > 0);
+                if (!keep) continue;
+
+                double effectiveScore = baseSim + (owned ? 0.08 : 0.0)
+                        + (phraseMatch ? 0.25 : 0.15 * coverage);
+
+                item.put("id", doc.getId());
+                item.put("content", content);
+                item.put("category", categoryOf(doc.getMetadata()));
                 item.put("score", distance);   // 历史契约字段（语义同 distance）
                 item.put("distance", distance); // 余弦距离：越小越相似
-                item.put("similarity", distance == null ? null
-                        : Math.max(0.0, 1.0 - distance)); // 归一化相似度：越大越相似
-                // G-01：标出「这条是我自己导入的」——前端据此提供删除入口。
-                // 共享知识（无 userId 元数据）不显示删除按钮，避免用户误删系统预置内容。
-                item.put("owned", userId != null
-                        && userId.equals(String.valueOf(doc.getMetadata().get(META_USER_ID))));
-                result.add(item);
+                item.put("similarity", similarity); // 向量余弦相似度
+                item.put("owned", owned);
+                item.put("source", owned ? "个人知识" : "共享知识");
+                ranked.add(new RankedItem(item, effectiveScore));
+            }
+            // 稳定排序：分数相同保持向量初筛原顺序
+            ranked.sort((x, y) -> Double.compare(y.score(), x.score()));
+            List<Map<String, Object>> result = new ArrayList<>(Math.min(safeK, ranked.size()));
+            for (int i = 0; i < ranked.size() && i < safeK; i++) {
+                result.add(ranked.get(i).item());
             }
             String json = objectMapper.writeValueAsString(result);
             searchCache.put(cacheKey, json, SEARCH_CACHE_TTL_MS);
@@ -311,6 +339,18 @@ public class RagSearchService {
             throw new com.example.interview.common.BusinessException(
                     "知识库检索服务暂时不可用（向量服务可能正在冷启动或网络波动），请点击「重试」；也可稍后再试", e);
         }
+    }
+
+    /** 提取检索词中的英文/数字词与连续中文词段（小写），用于关键词重合度计算 */
+    static List<String> extractQueryTokens(String lowerQuery) {
+        List<String> tokens = new ArrayList<>();
+        if (lowerQuery == null || lowerQuery.isBlank()) return tokens;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[a-z0-9+#.]+|[\\u4e00-\\u9fa5]+").matcher(lowerQuery);
+        while (m.find()) {
+            String t = m.group().trim();
+            if (!t.isEmpty() && !tokens.contains(t)) tokens.add(t);
+        }
+        return tokens;
     }
 
     /**

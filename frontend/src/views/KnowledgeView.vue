@@ -72,7 +72,7 @@
           :disabled="searchLoading" @click="searchKnowledge">
           {{ searchLoading ? '检索中…' : '检索' }}
         </BaseButton>
-        <span class="search-hint">只在知识库里找相似片段，不生成回答 —— 不消耗 AI 额度。</span>
+        <span class="search-hint">只在知识库里找相似片段，不生成回答 —— 不消耗 AI 额度。个人导入条目优先排序，低于相关度门槛的噪声片段已自动过滤。</span>
       </div>
       <p v-if="searchEmptyInput" class="search-input-err" role="alert">{{ searchEmptyInput }}</p>
 
@@ -108,6 +108,7 @@
             </label>
             <span class="search-rank">#{{ i + 1 }}</span>
             <span class="cat-badge">{{ h.category || '通用' }}</span>
+            <span class="source-badge" :class="{ mine: h.owned }">{{ h.sourceLabel }}</span>
             <span class="search-sim">相似度 {{ formatSimilarity(h.similarity) }}</span>
             <!-- G-01：只有本人导入的条目才可编辑/删除（共享知识不可改） -->
             <button v-if="h.owned && h.id" class="link-btn" type="button" @click="openEditItem(h)">编辑</button>
@@ -935,6 +936,8 @@ function formatTime(t?: string) {
 .batch-check, .head-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .head-check input, .batch-check input { accent-color: var(--brand-primary); cursor: pointer; }
 .cat-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-full); background: var(--c-bg-alt); color: var(--c-text-secondary); font-size: 12px; }
+.source-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-full); background: var(--c-bg-alt); color: var(--c-text-tertiary); font-size: 12px; border: 1px solid var(--c-border); }
+.source-badge.mine { background: var(--brand-primary-50); color: var(--brand-primary); border-color: transparent; font-weight: 600; }
 .search-item-head { flex-wrap: wrap; }
 .manage-section { padding: 20px; border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); background: var(--c-surface); }
 .manage-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }

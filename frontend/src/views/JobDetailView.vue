@@ -191,6 +191,7 @@ const detailScan = computed(() => (job.value
       requirements: job.value.requirements ?? null,
       salary: job.value.salary ?? null,
       applyUrl: job.value.applyUrl ?? null,
+      platform: job.value.platform ?? null,
     })
   : null))
 const safeApplyUrl = computed(() => (job.value ? safeExternalUrl(job.value.applyUrl) : null))

@@ -55,7 +55,8 @@ describe('elapsedTicker 秒表心跳', () => {
       const ticks: number[] = []
       const stop = startElapsedTicker((t) => ticks.push(t), 1000)
       expect(instances).toHaveLength(1)
-      expect(posted).toContain('start')
+      expect(instances[0].url).toBe('/heartbeat-worker.js')
+      expect(posted).toContainEqual({ cmd: 'start', ms: 1000 })
       instances[0].onmessage?.({ data: 123456 })
       expect(ticks).toContain(123456)
       stop()

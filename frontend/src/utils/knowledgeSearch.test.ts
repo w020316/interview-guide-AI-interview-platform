@@ -9,7 +9,7 @@ describe('parseSearchHits', () => {
   it('解析后端原样返回的 JSON 字符串', () => {
     const raw = '[{"id":"a1","content":"HashMap 底层是数组+链表","distance":0.2,"similarity":0.8}]'
     expect(parseSearchHits(raw)).toEqual([
-      { id: 'a1', content: 'HashMap 底层是数组+链表', similarity: 0.8, owned: false, category: '通用' },
+      { id: 'a1', content: 'HashMap 底层是数组+链表', similarity: 0.8, owned: false, category: '通用', sourceLabel: '共享知识' },
     ])
   })
 
@@ -30,7 +30,7 @@ describe('parseSearchHits', () => {
   it('已经是数组时直接归一（上层可能先 parse 过）', () => {
     const arr = [{ id: 1, content: '  Spring 事务  ', similarity: 0.5 }]
     expect(parseSearchHits(arr)).toEqual([
-      { id: '1', content: '  Spring 事务  ', similarity: 0.5, owned: false, category: '通用' },
+      { id: '1', content: '  Spring 事务  ', similarity: 0.5, owned: false, category: '通用', sourceLabel: '共享知识' },
     ])
   })
 
@@ -83,5 +83,13 @@ describe('formatSimilarity', () => {
   it('越界值被钳到 0~100%', () => {
     expect(formatSimilarity(-1)).toBe('0%')
     expect(formatSimilarity(2)).toBe('100%')
+  })
+})
+
+describe('P3-16 来源标注', () => {
+  it('owned=true 标注个人知识，owned=false 标注共享知识', () => {
+    const hits = parseSearchHits('[{"id":"1","content":"Redis 持久化","owned":true},{"id":"2","content":"消息队列","owned":false}]')
+    expect(hits[0].sourceLabel).toBe('个人知识')
+    expect(hits[1].sourceLabel).toBe('共享知识')
   })
 })

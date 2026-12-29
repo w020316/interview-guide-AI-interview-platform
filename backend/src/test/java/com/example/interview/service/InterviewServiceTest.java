@@ -65,6 +65,7 @@ class InterviewServiceTest {
     @Mock private Counter questionCounter;
     @Mock private Counter evaluateCounter;
     @Mock private Timer aiCallTimer;
+    @Mock private InterviewImageVisionService imageVisionService;
 
     @InjectMocks
     private InterviewService service;
@@ -111,6 +112,8 @@ class InterviewServiceTest {
         // ChatClient 同步调用链：prompt() → user() → call() → content()
         when(chatClient.prompt()).thenReturn(chatClientRequestSpec);
         when(chatClientRequestSpec.user(anyString())).thenReturn(chatClientRequestSpec);
+        org.mockito.Mockito.lenient().when(imageVisionService.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.lenient().when(imageVisionService.describeImage(anyString())).thenReturn("图片中提取的代码与文字描述");
         // v1.30.0 多模态：.user(Consumer<PromptUserSpec>) 重载（需要 ObjectMapper 与 Media 打开检测，用 any）
         when(chatClientRequestSpec.user(any(java.util.function.Consumer.class))).thenReturn(chatClientRequestSpec);
         when(chatClientRequestSpec.call()).thenReturn(callResponseSpec);
@@ -450,15 +453,46 @@ class InterviewServiceTest {
         }
 
         @Test
-        @DisplayName("evaluateAnswerWithImage: 携带 imageUrl 时走多模态 user 调用")
-        void evaluateAnswerWithImage_withImageUrl_usesMedia() {
+        @DisplayName("P2-05：携带 imageUrl 时先经视觉服务识别描述，再拼入文本评估 prompt")
+        void evaluateAnswerWithImage_withImageUrl_usesVisionDescription() {
             when(callResponseSpec.content()).thenReturn(EVAL_RAW_RESPONSE);
 
             String result = service.evaluateAnswerWithImage("什么是多态", "多态...", "参考", "https://x.example/pic.png");
 
             assertThat(result).isEqualTo(EVAL_RAW_RESPONSE);
-            verify(chatClient).prompt();
+            verify(imageVisionService).describeImage("https://x.example/pic.png");
+            org.mockito.ArgumentCaptor<String> cap = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(chatClientRequestSpec).user(cap.capture());
+            assertThat(cap.getValue()).contains("作答附图识别内容").contains("图片中提取的代码与文字描述");
             verify(evaluateCounter).increment();
+        }
+
+        @Test
+        @DisplayName("P2-05：视觉识别异常时自动降级纯文字评估并返回 imageNote，不再抛 503")
+        void evaluateAnswerWithImage_visionFailure_degradesToTextWithNote() {
+            org.mockito.Mockito.when(imageVisionService.describeImage(anyString()))
+                    .thenThrow(new IllegalStateException("视觉模型超时"));
+            when(callResponseSpec.content()).thenReturn(EVAL_RAW_RESPONSE);
+
+            String result = service.evaluateAnswerWithImage("什么是多态", "多态...", "参考", "https://x.example/pic.png");
+
+            org.assertj.core.api.Assertions.assertThat(result).contains("\"imageNote\"").contains("自动降级");
+            assertThat(result).contains("overallScore");
+        }
+
+        @Test
+        @DisplayName("P3-15：中文默认提示词强制简体中文约束，en 参数输出英文规则且缓存键隔离")
+        void generateQuestions_languageConstraintInPrompt() {
+            when(callResponseSpec.content()).thenReturn("[]");
+
+            service.generateQuestions(USER_ID, RESUME, JOB, COUNT, "", "", true, "zh-CN");
+            org.mockito.ArgumentCaptor<String> cap = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(chatClientRequestSpec, org.mockito.Mockito.atLeastOnce()).user(cap.capture());
+            assertThat(cap.getAllValues().get(0)).contains("必须全部使用简体中文书写");
+
+            service.generateQuestions(USER_ID, RESUME, JOB, COUNT, "", "", true, "en");
+            verify(chatClientRequestSpec, org.mockito.Mockito.atLeast(2)).user(cap.capture());
+            assertThat(cap.getAllValues().get(cap.getAllValues().size() - 1)).contains("必须使用英文书写");
         }
 
         @Test

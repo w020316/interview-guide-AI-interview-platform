@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.1.0'
+export const CURRENT_VERSION = '2.2.0'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,28 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.0',
+    date: '2026-12-29',
+    time: '19:08',
+    title: '语音与心跳策略修复、带图评估稳定闭环与全站体验收口',
+    tag: '问题修复',
+    summary: '一次性修复第三轮全站体验审计发现的 22 项问题：恢复语音作答与后台计时心跳、修复带附图评估 503 并支持一键纯文字降级、中文出题与知识检索排序优化，补齐游客反馈、健康检查与后台数据治理能力。',
+    items: [
+      { text: '恢复模拟面试语音作答权限，并补齐 CSP Worker 白名单：语音作答可用、后台标签页计时不再被节流回退且控制台不再报 CSP 错误', level: 'user' },
+      { text: '修复模拟面试上传附图后评分持续 503/超时：附图先由免费视觉模型识别为文字描述再参与评分，识别异常自动降级纯文字评估并明确标注，附一键「移除图片仅按文字评估」入口', level: 'user' },
+      { text: '修复中文岗位下模拟面试生成英文题干：提示词强制简体中文输出与中文评语，新增「出题与评语语言」可选简体中文或 English', level: 'user' },
+      { text: '修复目标岗位可输入无意义文字与 87 天僵尸「进行中」会话残留：岗位名称做长度与占位词校验，超过 72 小时未完成的会话自动标记为「已过期」', level: 'user' },
+      { text: '意见反馈支持游客免登录提交：页脚与 404 页可直接打开反馈表单并自动附带页面路径（按 IP 限流），不再强制跳转登录', level: 'user' },
+      { text: '修正用户协议、隐私政策与帮助 FAQ：同步已上线的邮箱验证找回、个人中心自助注销能力，以及「历史记录」仅含面试复盘的真实入口；历史页顶部新增简历分析记录直达', level: 'user' },
+      { text: '新增公开服务健康自查端点 /health 与 /api/health（返回 UP），收敛 /actuator/info 匿名访问，FAQ 提供服务状态自查入口', level: 'user' },
+      { text: '统一接口参数校验 HTTP 400 与越权 HTTP 403 状态码，岗位分页 size 超上限明确返回 sizeClamped/sizeNote 提示，前端区分 WAF 安全拦截 HTML 与网关异常页', level: 'user' },
+      { text: '知识库快速检索新增个人条目优先与关键词重排、低相关片段过滤与「个人知识/共享知识」来源标注，精确导入条目不再被弱相关片段淹没', level: 'user' },
+      { text: '招聘广场：官方来源域名白名单豁免 http 误报；海外远程视图说明不按国内类型计数口径；登录后完整恢复筛选与页码；离线时禁用搜索刷新并在恢复网络后自动重试；V2EX 岗位清洗换行、去重与来源标注', level: 'user' },
+      { text: '移动端底部导航改为不透明背景并修正主内容底部安全区留白；成长趋势无已评分数据时均分/最高/最新显示「—」而非 0 分', level: 'user' },
+      { text: '管理后台：数据源异常显示运营可读文案并去掉内部配置键；支持删除测试/垃圾账号（输入用户名二次确认）并在用户与 AI 用量中默认排除测试账号；系统指标标明「自本实例启动以来」口径并一键跳转持久化 AI 用量', level: 'user' },
+    ],
+  },
   {
     version: '2.1.0',
     date: '2026-12-29',

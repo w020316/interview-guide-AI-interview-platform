@@ -31,7 +31,7 @@
       <p class="nf-help">链接可能已失效或输入有误。如果认为这是故障，欢迎直达反馈：
         <a :href="feedbackMailHref">邮件反馈问题 →</a>
         <span class="nf-sep">·</span>
-        <router-link :to="{ path: '/profile', query: { section: 'feedback' } }">站内意见反馈</router-link>
+        <button type="button" class="nf-link-btn" @click="openFeedbackDialog">站内意见反馈（免登录可提交）</button>
       </p>
     </div>
   </div>
@@ -42,6 +42,7 @@ import JourneyArt from '../components/JourneyArt.vue'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BaseButton } from '../components'
+import { openFeedbackDialog } from '../utils/feedbackDialog'
 
 const router = useRouter()
 const route = useRoute()
@@ -66,6 +67,8 @@ function goBack() {
 </script>
 
 <style scoped>
+.nf-link-btn { background:none; border:none; padding:0; font:inherit; color:var(--brand-primary); text-decoration:underline; cursor:pointer; }
+
 .not-found {
   display: flex;
   align-items: center;

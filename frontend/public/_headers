@@ -5,22 +5,21 @@
 #    Cloudflare 对这种写法会静默忽略整块，不报错、不告警。
 # 2) 同一个路径模式（如 `/*`）**只写一个区块**。此前 `/*` 出现两次（安全头 + HSTS 各一块），
 #    实测两个区块的 header 都没有下发；已合并为单块验证。
-# 3) SPA 回退（_redirects 的 `/* /index.html 200`）命中的路径**不会**应用 _headers ——
-#    实测 `/`（被回退改写）拿不到任何自定义头，而真实存在的文件
-#    （/favicon.svg、/assets/*、/index.html）都能正常拿到。
-#    因此若 `/*` 仍不生效，说明全站安全头无法用 _headers 落地
-#    （pages.dev 不是用户可管的 zone，控制台加不了响应头规则），
-#    只能通过绑定自有域名后用 zone 级规则解决——该限制需明确记录，避免误以为已生效。
+# 3) 2026-12-29 线上实测（OfferGo v2.1.0 全站审计）：`/*` 区块下发的
+#    Content-Security-Policy 与 Permissions-Policy 在含 SPA 路由（30 条路由）在内的
+#    所有页面响应头中均已生效（当前生产行为以此实测为准）。
+# 4) P1-01 / P2-01（v2.2.0）：microphone=(self) 恢复模拟面试语音作答能力；
+#    CSP 增加 worker-src 'self' blob:，同时前端心跳改用同源 /heartbeat-worker.js。
 
 # 全站响应头（安全 + HSTS，合并为单一区块）
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Permissions-Policy: geolocation=(), microphone=(self), camera=()
   X-XSS-Protection: 0
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://interview-guide-backend.onrender.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://interview-guide-backend.onrender.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # favicon 强缓存（内容不变，1 年）
 /favicon.svg

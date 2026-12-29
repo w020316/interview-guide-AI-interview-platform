@@ -151,6 +151,18 @@ describe('联系方式与链接', () => {
     expect(r.signals.find((x) => x.id === 'link-check')!.evidence).toContain('HTTPS')
   })
 
+  it('P3-02：官方接口来源且属官方域名白名单的 http 链接不告警（如 careers.tencent.com）', () => {
+    const r = scanJobPosting({ ...CLEAN, platform: '腾讯招聘', applyUrl: 'http://careers.tencent.com/jobdesc.html?postId=20805' })
+    expect(r.signals.find((x) => x.id === 'link-check')).toBeUndefined()
+  })
+
+  it('P3-02：非官方来源或非白名单域名的 http 链接仍保留告警', () => {
+    const r1 = scanJobPosting({ ...CLEAN, platform: 'V2EX 酷工作', applyUrl: 'http://careers.tencent.com/1' })
+    expect(r1.signals.find((x) => x.id === 'link-check')).toBeDefined()
+    const r2 = scanJobPosting({ ...CLEAN, platform: '腾讯招聘', applyUrl: 'http://evil.example.com/1' })
+    expect(r2.signals.find((x) => x.id === 'link-check')).toBeDefined()
+  })
+
   it('IP 地址入口 → warn', () => {
     const r = scanJobPosting({ ...CLEAN, applyUrl: 'https://192.168.1.10/apply' })
     expect(r.signals.find((x) => x.id === 'link-check')!.evidence).toContain('IP')

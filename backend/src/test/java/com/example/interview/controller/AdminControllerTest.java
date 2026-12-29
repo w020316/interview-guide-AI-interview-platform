@@ -236,7 +236,7 @@ class AdminControllerTest {
         loginAsAdmin();
         var view = new AdminService.UserView(7L, "alice", "a@x.com", null, true);
         when(adminService.listUsers(any(), org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt()))
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(view)));
 
         mockMvc.perform(authed(get("/api/admin/users")))

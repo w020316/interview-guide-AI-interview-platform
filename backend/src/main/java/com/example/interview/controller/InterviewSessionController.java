@@ -100,7 +100,12 @@ public class InterviewSessionController {
         if (jobDesc == null || jobDesc.isBlank()) {
             return Result.error(400, "jobDescription 不能为空");
         }
-        return Result.success(sessionService.createSession(userId, jobDesc, resumeId));
+        // P3-13 / C-17（v2.2.0）：拦截「正常字符串」等无意义占位文本与超长描述，避免污染历史与 AI 出题
+        String jobErr = com.example.interview.util.JobTargetValidator.validateError(jobDesc);
+        if (jobErr != null) {
+            return Result.error(400, jobErr);
+        }
+        return Result.success(sessionService.createSession(userId, jobDesc.trim(), resumeId));
     }
 
     /**
@@ -109,7 +114,14 @@ public class InterviewSessionController {
      * userId 自动从 token 提取
      */
     @GetMapping("/list")
-    public Result<List<InterviewSessionEntity>> listSessions() {
+    public Result<List<InterviewSessionEntity>> listSessions(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Integer page) {
+        if (page != null) {
+            String pageErr = com.example.interview.util.PaginationSupport.validatePage(page);
+            if (pageErr != null) {
+                throw new com.example.interview.common.BusinessException(400, pageErr);
+            }
+        }
         return Result.success(sessionService.listByUser(currentUserId()));
     }
 
@@ -123,7 +135,7 @@ public class InterviewSessionController {
         // （v1.48.0 更正：此前注释写「统一返回 400」，与实现不符）
         InterviewSessionEntity session = sessionService.getBySessionId(sessionId);
         if (!currentUserId().equals(session.getUserId())) {
-            return Result.error(403, "无权访问该会话");
+            throw new com.example.interview.common.BusinessException(403, "无权访问该会话");
         }
         return Result.success(session);
     }
@@ -137,7 +149,7 @@ public class InterviewSessionController {
         // controller 层校验用于返回友好 403；service 层再做一次归属校验（纵深防御，B-17）
         InterviewSessionEntity session = sessionService.getBySessionId(sessionId);
         if (!currentUserId().equals(session.getUserId())) {
-            return Result.error(403, "无权操作该会话");
+            throw new com.example.interview.common.BusinessException(403, "无权操作该会话");
         }
         return Result.success(sessionService.finishSession(sessionId, currentUserId()));
     }
@@ -157,7 +169,7 @@ public class InterviewSessionController {
         // 与 finish / listQuestions 同一范式：controller 层给友好 403，service 层再校验一次（纵深防御）
         InterviewSessionEntity session = sessionService.getBySessionId(sessionId);
         if (!currentUserId().equals(session.getUserId())) {
-            return Result.error(403, "无权删除该会话");
+            throw new com.example.interview.common.BusinessException(403, "无权删除该会话");
         }
         long deletedQuestions = sessionService.deleteSession(sessionId, currentUserId());
         Map<String, Object> data = new java.util.LinkedHashMap<>();
@@ -208,7 +220,7 @@ public class InterviewSessionController {
     public Result<List<InterviewQuestionEntity>> listQuestions(@PathVariable String sessionId) {
         InterviewSessionEntity session = sessionService.getBySessionId(sessionId);
         if (!currentUserId().equals(session.getUserId())) {
-            return Result.error(403, "无权访问该会话");
+            throw new com.example.interview.common.BusinessException(403, "无权访问该会话");
         }
         return Result.success(sessionService.listQuestions(sessionId));
     }
@@ -229,7 +241,7 @@ public class InterviewSessionController {
                                                                 @RequestBody List<Map<String, Object>> questions) {
         InterviewSessionEntity session = sessionService.getBySessionId(sessionId);
         if (!currentUserId().equals(session.getUserId())) {
-            return Result.error(403, "无权操作该会话");
+            throw new com.example.interview.common.BusinessException(403, "无权操作该会话");
         }
         if (questions == null || questions.isEmpty()) {
             return Result.error(400, "题目列表不能为空");

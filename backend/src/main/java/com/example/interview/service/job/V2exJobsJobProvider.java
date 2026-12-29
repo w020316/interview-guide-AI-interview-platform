@@ -111,6 +111,7 @@ public class V2exJobsJobProvider extends AbstractOpenApiJobProvider {
         if (root == null || !root.isArray()) {
             return result;
         }
+        java.util.Set<String> seenNormalizedTitles = new java.util.HashSet<>();
         for (JsonNode node : root) {
             String id = text(node, "id");
             String title = text(node, "title");
@@ -126,18 +127,25 @@ public class V2exJobsJobProvider extends AbstractOpenApiJobProvider {
             }
             // 帖子正文优先用渲染后的 HTML（内容更完整），清洗成纯文本
             String body = text(node, "content_rendered", "content");
+            // P3-07（v2.2.0）：标题换行/制表符归一为单空格，避免列表卡片出现原始换行断行；
+            // 同一批内归一化标题完全相同（不同 topic id 重复发帖）只保留第一条。
+            String cleanTitle = cleanTitle(title);
+            String titleKey = cleanTitle.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\s\\p{Punct}：，、；]+", "");
+            if (titleKey.isEmpty() || !seenNormalizedTitles.add(titleKey)) {
+                continue;
+            }
 
             result.add(new JobDto(
                     clip("v2ex-" + id, LEN_EXTERNAL_ID),
-                    clip(title, LEN_TITLE),
-                    clip(companyOf(title), LEN_COMPANY),
+                    clip(cleanTitle, LEN_TITLE),
+                    clip(companyOf(cleanTitle), LEN_COMPANY),
                     "互联网",
-                    jobTypeOf(title),
-                    clip(locationOf(title), LEN_LOCATION),
-                    clip(salaryOf(title), LEN_SALARY),
+                    jobTypeOf(cleanTitle),
+                    clip(locationOf(cleanTitle), LEN_LOCATION),
+                    clip(salaryOf(cleanTitle), LEN_SALARY),
                     "不限",
                     "不限",
-                    recruitTypeOf(title),
+                    recruitTypeOf(cleanTitle),
                     null,   // 上游无截止信息 → 留空
                     clip(url, LEN_URL),
                     body == null ? null : plainText(body, DESC_MAX_LEN),
@@ -172,6 +180,13 @@ public class V2exJobsJobProvider extends AbstractOpenApiJobProvider {
      * <p>抽不到就返回「见岗位详情」——**不编造公司名**。
      * 常见形态：{@code [北京] 某某科技 招聘 后端}、{@code 某某科技 - 招聘 Java}。
      */
+    /** 将 \r\n / 多空格压缩为单个空格，去掉「招聘： 」冒号后多余空格 */
+    static String cleanTitle(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("[\\r\\n\\t]+", " ").replaceAll("\\s+", " ")
+                .replaceFirst("^(招聘|诚招|急招)[:：]\\s+", "$1：").trim();
+    }
+
     private static String companyOf(String title) {
         // 去掉开头的地区标记：[北京] 【上海】（深圳）(杭州)
         String t = title.replaceFirst("^\\s*[\\[【(（][^\\]】)）]{1,12}[\\]】)）]\\s*", "");
@@ -184,7 +199,8 @@ public class V2exJobsJobProvider extends AbstractOpenApiJobProvider {
                 }
             }
         }
-        return "见岗位详情";
+        // P3-07：不再把占位说明当成「公司名」，明确标注为社区发帖未署名公司
+        return "社区发帖（未署名公司）";
     }
 
     /** 从标题里抽取城市；抽不到返回「不限」 */

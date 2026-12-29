@@ -102,12 +102,18 @@ public class InterviewTaskController {
         count = Math.max(InterviewQuestionTaskHandler.MIN_COUNT,
                 Math.min(InterviewQuestionTaskHandler.MAX_COUNT, count));
         String difficulty = request.get("difficulty") == null ? "" : request.get("difficulty").toString();
+        String jobTopicErr = com.example.interview.util.JobTargetValidator.validateTopicError(jobDescription);
+        if (jobTopicErr != null) {
+            return Result.error(400, jobTopicErr);
+        }
         String focusCategories = request.get("focusCategories") == null
                 ? "" : request.get("focusCategories").toString();
         if (focusCategories.length() > InterviewQuestionTaskHandler.MAX_FOCUS_LEN) {
             return Result.error(400, "聚焦分类过长（最多 "
                     + InterviewQuestionTaskHandler.MAX_FOCUS_LEN + " 字符）");
         }
+        String language = com.example.interview.service.InterviewService.normalizeQuestionLanguage(
+                request.get("language") == null ? null : request.get("language").toString());
 
         String userId = currentUserId();
         requireRateLimit(userId);
@@ -118,6 +124,7 @@ public class InterviewTaskController {
         payload.put("count", count);
         payload.put("difficulty", difficulty);
         payload.put("focusCategories", focusCategories);
+        payload.put("language", language);
         // 幂等键按内容派生：同样的简历+岗位+数量+自适应参数只跑一次（连点不重复计费）。
         // P1-3（2026-10-31）：显式「重新生成」时掺一个随机量，绕过最长 7 天的复用窗口 ——
         // 否则用户拿着同一份简历永远只能拿到同一批题，且界面没有任何提示。
@@ -127,6 +134,7 @@ public class InterviewTaskController {
         payload.put("regenerate", regenerate);
         String key = "q:" + HashUtil.sha256Short(resumeText + "|" + jobDescription + "|" + count
                 + "|d=" + difficulty.trim().toUpperCase() + "|f=" + focusCategories.trim()
+                + "|l=" + language
                 + (regenerate ? "|r=" + java.util.UUID.randomUUID() : ""));
         return createTask(userId, AiTaskTypes.INTERVIEW_QUESTIONS, key, payload);
     }

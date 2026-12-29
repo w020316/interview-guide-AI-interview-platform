@@ -135,6 +135,10 @@ public class InterviewController {
         if (resumeText == null || jobDescription == null) {
             return Result.error(400, "简历和岗位描述不能为空");
         }
+        String jobTopicErr = com.example.interview.util.JobTargetValidator.validateTopicError(jobDescription);
+        if (jobTopicErr != null) {
+            return Result.error(400, jobTopicErr);
+        }
 
         // v1.31.4（B-10）：AI 出题接口按用户限流，防自动化刷额度
         if (!aiLimiter.allow(currentUserId())) {
@@ -144,12 +148,13 @@ public class InterviewController {
         // 跨场自适应：难度偏置 + 弱项聚焦（可选，空则走默认）
         String difficulty = request.get("difficulty") == null ? "" : request.get("difficulty").toString();
         String focusCategories = request.get("focusCategories") == null ? "" : request.get("focusCategories").toString();
+        String language = request.get("language") == null ? "zh-CN" : request.get("language").toString();
 
         String userId = currentUserId();
         // P1-3：显式「重新生成」必须跳过 InterviewService 的内容缓存，否则同步链路照样返回旧题
         String result = interviewService.generateQuestions(
                 userId, resumeText, jobDescription, count, difficulty, focusCategories,
-                RequestFieldUtil.isTrue(request, "regenerate"));
+                RequestFieldUtil.isTrue(request, "regenerate"), language);
         return Result.success(result);
     }
 

@@ -40,7 +40,7 @@ public class InterviewSessionEntity {
     @Column(name = "job_description", columnDefinition = "TEXT")
     private String jobDescription;
 
-    /** 会话状态：ONGOING / FINISHED / CANCELLED */
+    /** 会话状态：ONGOING / FINISHED / CANCELLED / EXPIRED（超过 72 小时未完成的僵尸会话自动收敛） */
     @Column(name = "status", length = 20)
     @Builder.Default
     private String status = "ONGOING";

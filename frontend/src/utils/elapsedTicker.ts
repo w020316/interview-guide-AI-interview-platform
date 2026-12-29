@@ -43,19 +43,32 @@ export function startElapsedTicker(
     if (!stopped) onTick(Number.isFinite(t) ? t : Date.now())
   }
 
+  // P2-01（v2.2.0）：优先加载同源独立 Worker 脚本（不依赖 blob:，即使 CSP 未放行 blob: 也不报错）；
+  // 若部署环境同源脚本缺失或抛错，再回退 blob: Worker，最后回退 setInterval。
   try {
-    if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
-      const src = WORKER_SOURCE.replace('${ms}', String(intervalMs))
-      objectUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
-      worker = new Worker(objectUrl)
+    if (typeof Worker !== 'undefined') {
+      worker = new Worker('/heartbeat-worker.js')
       worker.onmessage = (e: MessageEvent) => safeEmit(Number(e.data))
-      worker.postMessage('start')
-      // 脚本已读入 worker，原始 object URL 即可释放
-      URL.revokeObjectURL(objectUrl)
-      objectUrl = null
+      worker.postMessage({ cmd: 'start', ms: intervalMs })
     }
   } catch {
     worker = null
+  }
+
+  if (!worker) {
+    try {
+      if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
+        const src = WORKER_SOURCE.replace('${ms}', String(intervalMs))
+        objectUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))
+        worker = new Worker(objectUrl)
+        worker.onmessage = (e: MessageEvent) => safeEmit(Number(e.data))
+        worker.postMessage('start')
+        URL.revokeObjectURL(objectUrl)
+        objectUrl = null
+      }
+    } catch {
+      worker = null
+    }
   }
 
   if (!worker) {

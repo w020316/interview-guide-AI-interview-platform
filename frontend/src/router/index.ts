@@ -124,6 +124,16 @@ router.afterEach((to) => {
       || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
   // 品牌统一（v1.94.0）：站名统一为 OfferGo，副标语保留在 title 中
   document.title = title ? `${title} - OfferGo · AI 智能面试辅助平台` : 'OfferGo · AI 智能面试辅助平台'
+
+  // P3-09（v2.2.0）：OAuth 回调页与 404 页不允许被搜索引擎收录（sitemap 同步剔除回调页）
+  const robotsContent = (to.path === '/oauth/github' || to.name === 'NotFound') ? 'noindex,nofollow' : 'index,follow'
+  let meta = document.head.querySelector('meta[name="robots"]') as HTMLMetaElement | null
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'robots'
+    document.head.appendChild(meta)
+  }
+  meta.content = robotsContent
 })
 
 export default router

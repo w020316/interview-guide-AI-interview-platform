@@ -2,6 +2,7 @@ package com.example.interview.config;
 
 import com.example.interview.common.Result;
 import com.example.interview.controller.HealthController;
+import com.example.interview.controller.RootHealthController;
 import com.example.interview.interceptor.RateLimitInterceptor;
 import com.example.interview.security.JwtAuthFilter;
 import com.example.interview.security.JwtUtil;
@@ -35,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>验证 Spring Security 过滤器链的 URL 鉴权规则：
  * <ul>
  *   <li>/api/info 公开访问（permitAll）</li>
- *   <li>/actuator/health、/actuator/info 公开（permitAll）</li>
+ *   <li>/actuator/health 公开（permitAll，供 Render 健康检查）；/actuator/info 自 v2.2.0 起需认证</li>
  *   <li>/actuator/metrics 需 <b>ROLE_ADMIN</b>（v1.66.1 起；此前只需认证），
  *       其余 /actuator/** 需认证</li>
  *   <li>其余 /api/** 需认证，未认证返回 401 + JSON（自定义 authenticationEntryPoint）</li>
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>通过 @Import 加载 SecurityConfig + JwtAuthFilter（@WebMvcTest 默认不扫描 @Configuration），
  * @MockitoBean JwtUtil 控制 token 验证结果，TestSecureController 提供受保护端点载体。
  */
-@WebMvcTest(controllers = {HealthController.class, SecurityConfigTest.TestSecureController.class},
+@WebMvcTest(controllers = {HealthController.class, RootHealthController.class, SecurityConfigTest.TestSecureController.class},
         properties = "app.cors.allowed-origins=http://localhost:5173")
 @Import({SecurityConfig.class, JwtAuthFilter.class})
 @DisplayName("SecurityConfig 鉴权策略集成测试")
@@ -141,14 +142,17 @@ class SecurityConfigTest {
         }
 
         @Test
-        @DisplayName("未认证 GET /actuator/info 不返回 401（permitAll 放行）")
-        void actuatorInfo_withoutToken_not401() throws Exception {
-            mockMvc.perform(get("/actuator/info"))
-                    .andExpect(result -> {
-                        if (result.getResponse().getStatus() == 401) {
-                            throw new AssertionError("/actuator/info 应 permitAll，不应返回 401");
-                        }
-                    });
+        @DisplayName("P3-05（v2.2.0）：未认证 GET /actuator/info 返回 401（收敛暴露面）")
+        void actuatorInfo_withoutToken_401() throws Exception {
+            mockMvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("P3-05（v2.2.0）：公开根路径 /health 返回 200 轻量状态")
+        void rootHealth_withoutToken_200() throws Exception {
+            mockMvc.perform(get("/health"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("UP"));
         }
 
         @Test

@@ -81,7 +81,7 @@ class V2exJobsJobProviderTest {
     }
 
     @Test
-    @DisplayName("公司名抽不到时回退为「见岗位详情」，不编造")
+    @DisplayName("P3-07：公司名抽不到时标注为社区发帖未署名公司，不再用「见岗位详情」占位")
     void companyFallback_notFabricated() throws Exception {
         String json = """
                 [{"id":7,"title":"招聘 资深 Rust 工程师（远程）","url":"https://www.v2ex.com/t/7","created":1790000000}]
@@ -89,7 +89,7 @@ class V2exJobsJobProviderTest {
 
         var job = parse(json).get(0);
 
-        assertThat(job.companyName()).isEqualTo("见岗位详情");
+        assertThat(job.companyName()).isEqualTo("社区发帖（未署名公司）");
         assertThat(job.location()).isEqualTo("远程");
     }
 

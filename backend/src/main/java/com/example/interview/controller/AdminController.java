@@ -200,7 +200,8 @@ public class AdminController {
     public Result<Map<String, Object>> listUsers(
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "true") boolean excludeTest) {
         // P3-04：size < 1 此前被静默钳成 1，返回条数与预期不符且无从察觉
         String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
         if (pageError != null) {
@@ -210,12 +211,14 @@ public class AdminController {
         if (sizeError != null) {
             return Result.error(400, sizeError);
         }
-        Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size);
+        Page<AdminService.UserView> result = adminService.listUsers(keyword, page, size, excludeTest);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("total", result.getTotalElements());
         body.put("page", result.getNumber());
         body.put("size", result.getSize());
         body.put("items", result.getContent());
+        body.put("excludeTest", excludeTest);
+        body.put("excludedTestCount", excludeTest ? adminService.countTestUsers() : 0L);
         return Result.success(body);
     }
 
@@ -236,6 +239,15 @@ public class AdminController {
         return Result.success(null);
     }
 
+    @Operation(summary = "删除测试/垃圾账号及其全部关联数据（需输入用户名二次确认）")
+    @org.springframework.web.bind.annotation.DeleteMapping("/users/{id}")
+    public Result<Map<String, Object>> deleteUser(
+            @PathVariable Long id,
+            @RequestParam(required = false) String confirmUsername) {
+        audit("user.delete", String.valueOf(id));
+        return Result.success(adminService.deleteUserByAdmin(id, currentUserId(), confirmUsername));
+    }
+
     @Operation(summary = "系统指标")
     @GetMapping("/metrics")
     public Result<Map<String, Object>> metrics() {
@@ -250,13 +262,14 @@ public class AdminController {
     @Operation(summary = "AI 用量统计（请求数/成功率/token/排行榜/趋势）")
     @GetMapping("/ai-usage")
     public Result<Map<String, Object>> aiUsage(
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "30") int days) {
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "30") int days,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "true") boolean excludeTest) {
         // v1.113.0（P2-05）：此前 days=0/-1 被静默钳成 1 天、9999 钳成 90 天，
         // 调用方拿到「不是自己请求的窗口」却毫无提示；改为明确 400。
         if (days < 1 || days > 90) {
             return Result.error(400, "统计天数需为 1–90 之间的整数（days 默认 30）");
         }
-        return Result.success(adminService.aiUsage(days));
+        return Result.success(adminService.aiUsage(days, excludeTest));
     }
 
     /**

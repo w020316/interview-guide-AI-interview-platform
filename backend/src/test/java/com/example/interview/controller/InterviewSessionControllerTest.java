@@ -230,7 +230,7 @@ class InterviewSessionControllerTest {
                     .thenReturn(s);
 
             mockMvc.perform(get("/api/session/s1"))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value(403))
                     .andExpect(jsonPath("$.message").value("无权访问该会话"));
         }
@@ -279,7 +279,7 @@ class InterviewSessionControllerTest {
             when(sessionService.getBySessionId("s1")).thenReturn(s);
 
             mockMvc.perform(put("/api/session/s1/finish"))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value(403))
                     .andExpect(jsonPath("$.message").value("无权操作该会话"));
         }
@@ -313,7 +313,7 @@ class InterviewSessionControllerTest {
             when(sessionService.getBySessionId("s1")).thenReturn(s);
 
             mockMvc.perform(get("/api/session/s1/questions"))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value(403));
         }
     }
@@ -433,7 +433,7 @@ class InterviewSessionControllerTest {
             mockMvc.perform(post("/api/session/s1/questions")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value(403));
         }
     }

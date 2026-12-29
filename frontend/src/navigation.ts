@@ -69,7 +69,7 @@ export const toolNav: NavItem[] = [
     desc: '学习日历 · 错题 · 收藏 · 进度',
     match: ['/learning', '/calendar', '/wrong-book', '/favorites', '/progress'],
   },
-  { to: '/history', label: '历史记录', icon: 'clock', desc: '简历与面试复盘' },
+  { to: '/history', label: '历史记录', icon: 'clock', desc: '面试复盘与导出' },
   { to: '/knowledge', label: '知识库', icon: 'book', desc: 'RAG 八股文问答' },
 ]
 

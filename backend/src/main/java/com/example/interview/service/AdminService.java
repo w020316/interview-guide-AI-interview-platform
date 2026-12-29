@@ -101,6 +101,9 @@ public class AdminService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.example.interview.repository.AiUsageLogRepository aiUsageLogRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.interview.service.AccountDeletionService accountDeletionService;
+
     // ── 数据总览 ──
 
     /**
@@ -123,7 +126,7 @@ public class AdminService {
         result.put("trend", buildTrend(TREND_DAYS));
         // v1.38.0：数据源拉取失败的告警列表——某个源被上游停用/网络不可达时，
         // 此前只能靠「岗位总数慢慢变少」察觉，现在总览直接给出待处理的源
-        result.put("sourceAlerts", jobAgentService.sourceAlerts());
+        result.put("sourceAlerts", sanitizeHealthList(jobAgentService.sourceAlerts()));
         return result;
     }
 
@@ -252,7 +255,7 @@ public class AdminService {
             row.put("builtin", true);
             row.put("overseas", a.get("overseas"));
             // v1.38.0：最近一次拉取的健康快照（成败/条数/耗时/错误摘要/连续失败次数）
-            row.put("health", a.get("health"));
+            row.put("health", sanitizeHealth(a.get("health")));
             // v1.107.0：熔断/隔离状态（自动停用的源不再每轮重试，只能人工重置或等冷却结束）
             row.put("autoDisabled", a.get("autoDisabled"));
             row.put("circuitOpen", a.get("circuitOpen"));
@@ -421,7 +424,14 @@ public class AdminService {
 
     /** 用户分页列表（脱敏：不含 passwordHash） */
     public Page<UserView> listUsers(String keyword, int page, int size) {
+        return listUsers(keyword, page, size, false);
+    }
+
+    public Page<UserView> listUsers(String keyword, int page, int size, boolean excludeTest) {
         var spec = (org.springframework.data.jpa.domain.Specification<UserEntity>) (root, query, cb) -> cb.conjunction();
+        if (excludeTest) {
+            spec = spec.and((root, query, cb) -> cb.not(cb.or(testPrefixLikes(root, cb))));
+        }
         if (keyword != null && !keyword.isBlank()) {
             String kw = keyword.trim().toLowerCase();
             String pattern = "%" + kw + "%";
@@ -486,6 +496,84 @@ public class AdminService {
     }
 
     /** 校验用户存在并返回实体（封禁前需要 username 判定目标是否为管理员） */
+    /** P3-11：疑似测试账号判定与数量（用于后台提示已排除多少测试账号） */
+    public long countTestUsers() {
+        return userRepository.count(testOnlySpec());
+    }
+
+    private org.springframework.data.jpa.domain.Specification<UserEntity> testOnlySpec() {
+        return (root, query, cb) -> cb.or(testPrefixLikes(root, cb));
+    }
+
+    private jakarta.persistence.criteria.Predicate[] testPrefixLikes(
+            jakarta.persistence.criteria.Root<UserEntity> root,
+            jakarta.persistence.criteria.CriteriaBuilder cb) {
+        List<String> prefixes = com.example.interview.util.TestAccountMatcher.PREFIXES;
+        jakarta.persistence.criteria.Predicate[] arr = new jakarta.persistence.criteria.Predicate[prefixes.size()];
+        for (int i = 0; i < prefixes.size(); i++) {
+            arr[i] = cb.like(cb.lower(root.get("username")), prefixes.get(i) + "%");
+        }
+        return arr;
+    }
+
+    private List<String> testAccountIdsAsStrings() {
+        List<String> ids = new ArrayList<>();
+        for (UserEntity u : userRepository.findAll(testOnlySpec())) {
+            if (u.getId() != null) ids.add(String.valueOf(u.getId()));
+        }
+        return ids.isEmpty() ? List.of("__none__") : ids;
+    }
+
+    private static Object sanitizeHealth(Object h) {
+        if (!(h instanceof com.example.interview.service.job.JobSourceHealthRegistry.Health rec)) return h;
+        return new com.example.interview.service.job.JobSourceHealthRegistry.Health(
+                rec.platform(), rec.lastAttemptAt(), rec.lastSuccessAt(), rec.healthy(),
+                rec.lastCount(), rec.lastElapsedMs(),
+                rec.healthy() ? null : com.example.interview.service.job.SourceErrorFormatter.toReadable(rec.lastError()),
+                rec.consecutiveFailures());
+    }
+
+    private static List<com.example.interview.service.job.JobSourceHealthRegistry.Health> sanitizeHealthList(
+            List<com.example.interview.service.job.JobSourceHealthRegistry.Health> list) {
+        if (list == null) return List.of();
+        List<com.example.interview.service.job.JobSourceHealthRegistry.Health> out = new ArrayList<>(list.size());
+        for (var h : list) {
+            if (h == null) continue;
+            out.add((com.example.interview.service.job.JobSourceHealthRegistry.Health) sanitizeHealth(h));
+        }
+        return out;
+    }
+
+    /**
+     * P3-11 / M-09（v2.2.0）：管理员删除测试/垃圾账号及其全部关联数据。
+     * 防护：不能删自己、不能删管理员名单内账号、必须输入完全一致的 confirmUsername 二次确认。
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> deleteUserByAdmin(Long id, Long currentAdminId, String confirmUsername) {
+        UserEntity target = requireUser(id);
+        if (currentAdminId != null && currentAdminId.equals(id)) {
+            throw new IllegalArgumentException("不能删除当前登录的管理员账号");
+        }
+        if (isConfiguredAdmin(target.getUsername())) {
+            throw new IllegalArgumentException("管理员名单内账号不支持删除，请先从 APP_ADMIN_USERNAMES 中移除");
+        }
+        if (confirmUsername == null || !confirmUsername.trim().equals(target.getUsername())) {
+            throw new IllegalArgumentException("确认用户名与目标账号不一致，已取消删除");
+        }
+        if (accountDeletionService == null) {
+            throw new IllegalStateException("账号清理服务不可用");
+        }
+        if (aiUsageLogRepository != null) {
+            aiUsageLogRepository.deleteByUserId(String.valueOf(id));
+        }
+        Map<String, Object> counts = accountDeletionService.deleteAccount(String.valueOf(id));
+        if (tokenVersionCache != null) {
+            tokenVersionCache.invalidate(id);
+        }
+        log.warn("管理员删除账号 id={} username={} 已清理关联数据并删除账号", id, target.getUsername());
+        return counts;
+    }
+
     private UserEntity requireUser(Long id) {
         if (id == null) {
             // P3-01 例外：这里 id 来自 @PathVariable Long（Spring 已把非数字值拦成
@@ -540,7 +628,12 @@ public class AdminService {
      * 类型维度沿用既有全局 Micrometer 计数（系统指标 tab），不在本表。
      */
     public Map<String, Object> aiUsage(int days) {
+        return aiUsage(days, false);
+    }
+
+    public Map<String, Object> aiUsage(int days, boolean excludeTest) {
         Map<String, Object> result = new LinkedHashMap<>();
+        result.put("excludeTest", excludeTest);
         int safeDays = Math.max(1, Math.min(days, 90));
         result.put("days", safeDays);
         if (aiUsageLogRepository == null) {
@@ -554,8 +647,13 @@ public class AdminService {
         LocalDate from = LocalDate.now().minusDays(safeDays - 1L);
         LocalDateTime since = from.atStartOfDay();
 
-        // 汇总
-        Object[] s = aiUsageLogRepository.summary(since).stream().findFirst().orElse(null);
+        List<String> excludeIds = excludeTest ? testAccountIdsAsStrings() : List.of("__none__");
+        result.put("excludedTestAccounts", excludeTest ? countTestUsers() : 0L);
+
+        // 汇总（排除测试账号时走带 NOT IN 的持久化查询）
+        Object[] s = (excludeTest
+                ? aiUsageLogRepository.summaryExcluding(since, excludeIds)
+                : aiUsageLogRepository.summary(since)).stream().findFirst().orElse(null);
         long total = s == null ? 0 : toLong(s[0]);
         long success = s == null ? 0 : toLong(s[1]);
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -571,7 +669,10 @@ public class AdminService {
 
         // 用户排行榜（top 20，按请求数）
         List<Map<String, Object>> board = new ArrayList<>();
-        for (Object[] row : aiUsageLogRepository.leaderboard(since, PageRequest.of(0, 20))) {
+        List<Object[]> boardRowsRaw = excludeTest
+                ? aiUsageLogRepository.leaderboardExcluding(since, excludeIds, PageRequest.of(0, 20))
+                : aiUsageLogRepository.leaderboard(since, PageRequest.of(0, 20));
+        for (Object[] row : boardRowsRaw) {
             String userId = String.valueOf(row[0]);
             long requests = toLong(row[1]);
             long ok = toLong(row[2]);
@@ -588,7 +689,10 @@ public class AdminService {
 
         // 近 N 天趋势（Java 侧归组，方言无关）
         Map<LocalDate, long[]> byDay = new HashMap<>();
-        for (Object[] row : aiUsageLogRepository.rowsForTrend(since)) {
+        List<Object[]> trendRowsRaw = excludeTest
+                ? aiUsageLogRepository.rowsForTrendExcluding(since, excludeIds)
+                : aiUsageLogRepository.rowsForTrend(since);
+        for (Object[] row : trendRowsRaw) {
             if (!(row[0] instanceof LocalDateTime ts)) {
                 continue;
             }
@@ -643,6 +747,11 @@ public class AdminService {
         result.put("cache", cacheSummary());
         result.put("sse", sseSummary());
         result.put("jvm", jvmSummary());
+        // P3-12 / C-18（v2.2.0）：标明进程内指标口径，消除与 30 天持久化「AI 用量」的冲突误解
+        long startMs = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+        result.put("startedAt", java.time.Instant.ofEpochMilli(startMs).toString());
+        result.put("uptimeSeconds", Math.max(0L, (System.currentTimeMillis() - startMs) / 1000L));
+        result.put("scopeNote", "自本实例启动以来的进程内实时指标（实例重启后清零）；「AI 用量」页签为数据库持久化的近 N 天审计记录，两者统计窗口不同。");
         return result;
     }
 

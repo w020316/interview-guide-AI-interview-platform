@@ -89,7 +89,7 @@ class SessionDeleteControllerTest {
         when(sessionService.getBySessionId("s2")).thenReturn(owned("s2", "someone-else"));
 
         mockMvc.perform(delete("/api/session/s2"))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("无权删除该会话"));
 

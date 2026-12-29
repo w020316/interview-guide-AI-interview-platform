@@ -19,6 +19,15 @@
       <div class="form-grid">
         <div class="field-row">
           <TargetJobPicker v-model="jobDesc" />
+          <div class="count-hint" data-target-job-hint>填写真实岗位名称（2–120 字，如「Java 后端开发工程师」），默认按简体中文出题</div>
+        </div>
+        <div class="field-row">
+          <label for="interview-lang">出题与评语语言</label>
+          <select id="interview-lang" v-model="languagePref" class="lang-select" data-interview-lang>
+            <option value="zh-CN">简体中文（默认）</option>
+            <option value="en">English（英文出题）</option>
+          </select>
+          <div class="count-hint">中文岗位默认强制简体中文题干与评语；如需英文面试练习可切换为 English。</div>
         </div>
         <div class="field-row">
           <label for="practice-resume">简历摘要 <span class="optional">（可选）</span></label>
@@ -190,7 +199,7 @@
               {{ imageUrl ? '重新上传截图' : (imageUploading ? '上传中…' : '上传附图（截图/草图/证书）') }}
             </BaseButton>
             <input ref="imageInputEl" type="file" accept="image/*" hidden @change="onImageSelected" />
-            <span v-if="imageUrl" class="attach-hint">已附加 1 张图片</span>
+            <span v-if="imageUrl" class="attach-hint" title="附图将先由视觉模型识别为文字描述，再结合文字作答一起评估">已附加 1 张图片（识别后参与评估）</span>
             <template v-if="imageUrl">
               <img :src="imageSignedUrl" class="attach-preview" alt="作答附图" />
               <button class="attach-remove" aria-label="移除附图" :title="'移除附图'" @click="removeImage">×</button>
@@ -211,7 +220,12 @@
           <!-- E-09：评分失败 → 页面内一条提示 + 原地重试（答案与附图已保留，无需重录） -->
           <div v-if="evalFailed && !evalLoading" class="eval-failed" role="alert">
             <span class="eval-failed-text">评分失败：{{ evalFailMsg }}</span>
-            <BaseButton variant="gradient" size="sm" @click="submitAnswer">重试评估</BaseButton>
+            <div class="eval-failed-actions">
+              <BaseButton variant="gradient" size="sm" @click="submitAnswer">重试评估</BaseButton>
+              <BaseButton v-if="imageUrl" variant="ghost" size="sm" data-retry-text-only @click="retryWithoutImage">
+                移除图片仅按文字评估
+              </BaseButton>
+            </div>
           </div>
 
           <!-- 评分等待反馈（P2-21）：让用户看得出是在评估，而不是卡死了 -->
@@ -231,6 +245,7 @@
       <!-- 评估结果卡片 -->
       <div v-if="evalResult" class="eval-card fade-in-up">
         <p style="font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 8px;">AI 生成，仅供辅助参考</p>
+        <p v-if="evalResult.imageNote" class="image-note-tip" role="status" data-image-note>{{ evalResult.imageNote }}</p>
         <div class="eval-head">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M3 3v18h18 M7 14l4-4 4 4 5-5" stroke="var(--brand-primary)" stroke-width="2"
@@ -385,6 +400,8 @@ interface EvalResult {
   accuracy?: number
   expression?: number
   improvements?: string[]
+  /** P2-05：附图识别降级时后端返回的说明（本次按文字作答评估） */
+  imageNote?: string
 }
 
 const jobDesc = ref(routeJob)
@@ -404,6 +421,8 @@ try {
 
 const count = ref(!Number.isNaN(routeCount) ? Math.min(10, Math.max(3, routeCount)) : 5)
 const difficultyPref = ref(routeDiff && DIFF_OPTIONS.some((o) => o.value === routeDiff) ? routeDiff : '')
+const languagePref = ref<'zh-CN' | 'en'>('zh-CN')
+const targetJobErr = ref('')
 const loading = ref(false)
 
 // ── 生成分步进度（v1.23.2 优化①）──
@@ -1084,6 +1103,7 @@ async function recoverFromTask(taskId: number, regenerate = false) {
       count?: number
       difficulty?: string
       focusCategories?: string
+      language?: string
     }>(task?.payload ?? '', {})
     const jobDescription = snapshot.jobDescription ?? ''
 
@@ -1096,6 +1116,7 @@ async function recoverFromTask(taskId: number, regenerate = false) {
         count: snapshot.count ?? 5,
         difficulty: snapshot.difficulty ?? '',
         focusCategories: snapshot.focusCategories ?? '',
+        language: snapshot.language ?? languagePref.value,
       }
       qs = await runServerTask({
         createPath: '/api/tasks/interview/questions',
@@ -1134,7 +1155,13 @@ async function recoverFromTask(taskId: number, regenerate = false) {
 
 async function startInterview() {
   requestCloseTargetJobPicker()
-  if (!jobDesc.value.trim()) return ElMessage.warning('请填写目标岗位')
+  const jobTrim = jobDesc.value.trim()
+  if (!jobTrim) return ElMessage.warning('请填写目标岗位')
+  if (jobTrim.length < 2) return ElMessage.warning('目标岗位名称至少 2 个字（如「Java 后端开发工程师」）')
+  if (jobTrim.length > 120) return ElMessage.warning('目标岗位名称最长 120 字，请填写岗位名称而非大段描述')
+  if (['正常字符串', '字符串', '测试字符串', 'placeholder'].includes(jobTrim.toLowerCase())) {
+    return ElMessage.warning('请填写真实的岗位名称，不要填写占位或测试文字')
+  }
   if (loading.value) return // 防止重复点击
   loading.value = true
   genError.value = ''
@@ -1148,12 +1175,12 @@ async function startInterview() {
     // M3：优先走异步任务中心（可离开页面）；任务中心关闭时 runServerTask 自动回退同步接口
     const qs = await runServerTask({
       createPath: '/api/tasks/interview/questions',
-      body: { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories },
+      body: { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories, language: languagePref.value },
       label: 'AI 出题',
       route: '/interview',
       onProgress: trackServerTaskProgress,
       fallback: () => api.post('/api/interview/questions',
-        { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories },
+        { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories, language: languagePref.value },
         { timeout: AI_TIMEOUT }) as unknown as Promise<string>,
     })
     genStep.value = 4
@@ -1346,8 +1373,9 @@ async function submitAnswer() {
       data = await execEval()
     } catch (firstErr: unknown) {
       const status = (firstErr as { response?: { status?: number } })?.response?.status
+      const code = (firstErr as { code?: number })?.code
       const msg = getErrMessage(firstErr, '')
-      const is503 = status === 503 || msg.includes('503') || msg.includes('暂时不可用')
+      const is503 = status === 503 || code === 503 || msg.includes('503') || msg.includes('暂时不可用')
       if (!is503) throw firstErr
       await new Promise((r) => setTimeout(r, 1500))
       data = await execEval()
@@ -1406,8 +1434,12 @@ async function submitAnswer() {
     // 答案与附图保留在输入框里，重试直接复用，无需重新录入。
     evalFailed.value = true
     const status = (e as { response?: { status?: number } })?.response?.status
+    const code = (e as { code?: number })?.code
     const rawMsg = getErrMessage(e, '评分失败')
-    if (status === 503 || rawMsg.includes('503') || rawMsg.includes('暂时不可用')) {
+    if (answeredImageUrl) {
+      // P2-05 / C-19：带图失败明确指出附图可能诱因，并提供一键「移除图片仅按文字评估」降级入口
+      evalFailMsg.value = `带附图评估未成功${status || code === 503 ? '（503）' : ''}：可能是附图识别服务繁忙、超时或图片过大。您的作答与附图均已保留，可点击「重试评估」，或直接点「移除图片仅按文字评估」立即完成评分`
+    } else if (status === 503 || code === 503 || rawMsg.includes('503') || rawMsg.includes('暂时不可用')) {
       evalFailMsg.value = 'AI 评估服务暂时繁忙（503），您的作答内容已保留，请稍后点击「重试评估」'
     } else {
       evalFailMsg.value = rawMsg
@@ -1416,6 +1448,13 @@ async function submitAnswer() {
     stopEvalTimer()
     evalLoading.value = false
   }
+}
+
+/** P2-05：带图评估失败时一键移除附图并立即按文字评估（作答文字保留） */
+function retryWithoutImage() {
+  imageUrl.value = ''
+  imageSignedUrl.value = ''
+  void submitAnswer()
 }
 
 function nextQuestion() {
@@ -1450,7 +1489,8 @@ async function loadFavoriteIds() {
     const ids = await api.get('/api/favorite/ids') as unknown as number[]
     favoritedQIds.value = new Set(Array.isArray(ids) ? ids : [])
   } catch {
-    // 收藏状态是附加信息：失败时保持空集合，不影响答题
+    // C-14（v2.2.0）：收藏状态加载失败不再完全静默，给出轻量提示，不阻断答题
+    ElMessage.info('已收藏标记暂未加载成功，可稍后刷新页面或直接进入收藏夹查看')
   }
 }
 
@@ -1710,6 +1750,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+
+.lang-select { min-height:44px; padding:0 12px; border:1px solid var(--c-border); border-radius:var(--radius-md); background:var(--c-surface); color:var(--c-text); font:inherit; }
+.eval-failed-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex-shrink:0; }
+.image-note-tip { margin:0 0 12px; padding:8px 10px; border-radius:var(--radius-md); background:var(--brand-primary-50); color:var(--brand-primary); font-size:12px; line-height:1.5; }
+
 .interview-page {
   max-width: 900px;
   margin: 0 auto;

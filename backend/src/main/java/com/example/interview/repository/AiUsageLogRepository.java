@@ -50,4 +50,29 @@ public interface AiUsageLogRepository extends JpaRepository<AiUsageLogEntity, Lo
     @Modifying
     @Query("delete from AiUsageLogEntity u where u.createdAt < :before")
     int deleteByCreatedAtBefore(@Param("before") LocalDateTime before);
+    /** P3-11：排除指定测试用户集合后的全站汇总（excludeIds 不可为空列表，空时传 "__none__"） */
+    @Query("select count(u), sum(case when u.success = true then 1 else 0 end), "
+            + "sum(coalesce(u.promptTokens, 0) + coalesce(u.completionTokens, 0)), avg(u.durationMs), "
+            + "count(distinct u.userId) from AiUsageLogEntity u "
+            + "where u.createdAt >= :since and u.userId not in :excludeIds")
+    List<Object[]> summaryExcluding(@Param("since") LocalDateTime since,
+                                    @Param("excludeIds") java.util.Collection<String> excludeIds);
+
+    @Query("select u.userId, count(u), sum(case when u.success = true then 1 else 0 end), "
+            + "sum(coalesce(u.promptTokens, 0) + coalesce(u.completionTokens, 0)), avg(u.durationMs) "
+            + "from AiUsageLogEntity u "
+            + "where u.createdAt >= :since and u.userId is not null and u.userId not in :excludeIds "
+            + "group by u.userId order by count(u) desc")
+    List<Object[]> leaderboardExcluding(@Param("since") LocalDateTime since,
+                                        @Param("excludeIds") java.util.Collection<String> excludeIds,
+                                        Pageable pageable);
+
+    @Query("select u.createdAt, coalesce(u.promptTokens, 0) + coalesce(u.completionTokens, 0) "
+            + "from AiUsageLogEntity u where u.createdAt >= :since and u.userId not in :excludeIds")
+    List<Object[]> rowsForTrendExcluding(@Param("since") LocalDateTime since,
+                                         @Param("excludeIds") java.util.Collection<String> excludeIds);
+
+    @Modifying
+    @Query("delete from AiUsageLogEntity u where u.userId = :userId")
+    int deleteByUserId(@Param("userId") String userId);
 }

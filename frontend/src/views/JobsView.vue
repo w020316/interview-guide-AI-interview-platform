@@ -18,8 +18,12 @@
         @click="switchTab(t.value)"
       >
         {{ t.label }}
-        <span v-if="tabCount(t.value)" class="tab-count">{{ tabCount(t.value) }}</span>
+        <span v-if="tabCount(t.value) && !(recruitType === 'OVERSEAS' && t.value !== 'OVERSEAS' && t.value !== 'FAVORITE')" class="tab-count">{{ tabCount(t.value) }}</span>
       </button>
+      <!-- P3-03 / C-09（v2.2.0）：海外视图下国内招聘类型计数口径不适用，明确说明而非只剩「社招 2228」误导 -->
+      <p v-if="recruitType === 'OVERSEAS'" class="overseas-type-note" role="note">
+        口径说明：海外岗位来自海外数据源（含远程全职、实习、兼职等），未按国内「秋招/社招/实习」维度拆分计数，故此处不显示国内类型角标；可点击上方国内标签切回对应分类。
+      </p>
     </div>
 
     <!-- 收藏岗位截止提醒横幅（v1.23.3：收藏岗位 7 天内截止时站内提醒） -->
@@ -51,8 +55,8 @@
         />
         <!-- P1-12：此前清空搜索只能手动删字再点搜索 -->
         <button v-if="keyword" type="button" class="search-clear" @click="clearKeyword">清除</button>
-        <BaseButton variant="gradient" :loading="loading" :disabled="loading" @click="applyFilters">
-          搜索
+        <BaseButton variant="gradient" :loading="loading" :disabled="loading || !isOnline" :title="!isOnline ? '当前处于离线状态，恢复网络后可搜索' : ''" @click="applyFilters">
+          {{ !isOnline ? '离线不可搜索' : '搜索' }}
         </BaseButton>
         <button
           type="button"
@@ -64,13 +68,13 @@
           <span>{{ advFilterOpen ? '收起筛选' : '高级筛选' }}</span>
           <span v-if="activeAdvFilterCount > 0" class="adv-count">{{ activeAdvFilterCount }}</span>
         </button>
-        <BaseButton variant="ghost" @click="toggleMatchPanel">
+        <BaseButton variant="ghost" :disabled="!isOnline" title="匹配推荐需要联网调用 AI" @click="toggleMatchPanel">
           {{ matchOpen ? '收起匹配' : '简历匹配推荐' }}
         </BaseButton>
         <span class="update-hint" v-if="meta.lastUpdatedAt">
           更新于 {{ formatTime(meta.lastUpdatedAt) }}
         </span>
-        <button class="refresh-btn" :disabled="refreshing" @click="refreshData">
+        <button class="refresh-btn" :disabled="refreshing || !isOnline" :title="!isOnline ? '当前离线，恢复网络后可刷新' : ''" @click="refreshData">
           {{ refreshing ? `刷新中 ${refreshElapsedLabel}` : '刷新数据' }}
         </button>
       </div>
@@ -132,7 +136,7 @@
       </div>
 
       <div v-if="advFilterOpen" class="adv-apply-bar">
-        <BaseButton variant="gradient" size="sm" :disabled="loading" @click="applyAdvFilters">应用筛选</BaseButton>
+        <BaseButton variant="gradient" size="sm" :disabled="loading || !isOnline" @click="applyAdvFilters">应用筛选</BaseButton>
         <BaseButton variant="ghost" size="sm" :disabled="loading" @click="resetAdvFilters">重置筛选</BaseButton>
         <span class="adv-apply-status" :class="{ 'is-pending': hasUnappliedAdv }" role="status">
           {{ hasUnappliedAdv ? '筛选条件已修改、尚未生效：请点击「应用筛选」或上方「搜索」' : '当前筛选条件已生效' }}
@@ -159,6 +163,9 @@
         <textarea v-model="matchResume" rows="3" class="filter-input ta"
           placeholder="粘贴简历核心内容（技能/项目/技术栈），自动为你推荐最吻合的岗位"></textarea>
         <p v-if="matchPrefillNote" class="field-hint" role="status" aria-live="polite">{{ matchPrefillNote }}</p>
+        <p v-if="!isLoggedIn()" class="field-hint">
+          <button type="button" class="link-btn" @click="goLogin">登录后自动带入最近简历，登录回来将恢复当前搜索与筛选条件 →</button>
+        </p>
         <!-- P1-8：没有简历内容时必须告诉用户下一步，而不是静默无反应 -->
         <p v-if="!matchResume.trim() && !matchPrefilling" class="field-hint">
           在上方粘贴简历核心内容即可开始匹配；也可以先到
@@ -197,7 +204,7 @@
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <p>岗位数据加载失败，可能是后端正在冷启动，请稍后重试</p>
+      <p>{{ !isOnline ? '当前处于离线状态，无法加载岗位数据；恢复网络后页面会自动重新加载' : '岗位数据加载失败，可能是后端正在冷启动，请稍后重试' }}</p>
       <BaseButton variant="gradient" @click="fetchJobs">重新加载</BaseButton>
     </div>
 
@@ -576,6 +583,7 @@ import { createLatestGuard } from '../utils/latestRequest'
 // P1-04：applyUrl 来自第三方岗位源，渲染前必须过协议白名单
 import { safeExternalUrl } from '../utils/safeLink'
 import { isLoggedIn } from '../auth'
+import { isOnline } from '../utils/onlineStatus'
 
 /**
  * 招聘信息广场
@@ -998,9 +1006,73 @@ async function loadFavorites() {
   }
 }
 
+const JOBS_SNAPSHOT_KEY = 'offergo_jobs_filter_snapshot_v1'
+
+/** P3-04（v2.2.0）：跳登录前持久化当前筛选快照，并在 redirect 里携带完整 query，登录回来完整恢复 */
 function goLogin() {
-  router.push({ path: '/login', query: { redirect: route.fullPath || '/jobs' } })
+  try {
+    sessionStorage.setItem(JOBS_SNAPSHOT_KEY, JSON.stringify({
+      keyword: keyword.value,
+      recruitType: recruitType.value,
+      industry: industry.value,
+      jobType: jobType.value,
+      location: location.value,
+      source: source.value,
+      degree: degree.value,
+      experience: experience.value,
+      hideExpired: hideExpired.value,
+      page: page.value,
+      matchOpen: matchOpen.value,
+    }))
+  } catch { /* 隐私模式下 sessionStorage 不可用则仅靠 redirect query */ }
+  const params = new URLSearchParams()
+  if (keyword.value) params.set('q', keyword.value)
+  if (recruitType.value !== 'AUTUMN') params.set('tab', recruitType.value)
+  if (industry.value) params.set('industry', industry.value)
+  if (jobType.value) params.set('jobType', jobType.value)
+  if (location.value) params.set('location', location.value)
+  if (source.value) params.set('source', source.value)
+  if (degree.value) params.set('degree', degree.value)
+  if (experience.value) params.set('experience', experience.value)
+  const qs = params.toString()
+  const redirectTo = '/jobs' + (qs ? `?${qs}` : '')
+  router.push({ path: '/login', query: { redirect: redirectTo } })
 }
+
+function restoreSnapshotIfAny(): boolean {
+  try {
+    const raw = sessionStorage.getItem(JOBS_SNAPSHOT_KEY)
+    if (!raw) return false
+    sessionStorage.removeItem(JOBS_SNAPSHOT_KEY)
+    const s = JSON.parse(raw)
+    if (typeof s.keyword === 'string') keyword.value = s.keyword
+    if (typeof s.recruitType === 'string') recruitType.value = s.recruitType
+    if (typeof s.industry === 'string') industry.value = s.industry
+    if (typeof s.jobType === 'string') jobType.value = s.jobType
+    if (typeof s.location === 'string') location.value = s.location
+    if (typeof s.source === 'string') source.value = s.source
+    if (typeof s.degree === 'string') degree.value = s.degree
+    if (typeof s.experience === 'string') experience.value = s.experience
+    if (typeof s.hideExpired === 'boolean') hideExpired.value = s.hideExpired
+    if (typeof s.page === 'number' && Number.isFinite(s.page)) page.value = Math.max(0, s.page)
+    if (s.matchOpen === true) matchOpen.value = true
+    appliedKeyword.value = keyword.value
+    draftSource.value = source.value
+    draftIndustry.value = industry.value
+    draftJobType.value = jobType.value
+    draftLocation.value = location.value
+    draftDegree.value = degree.value
+    draftExperience.value = experience.value
+    return true
+  } catch { return false }
+}
+
+// P3-08（M-06）：网络从离线恢复时，若上次加载因失败/离线未成功，自动重试一次岗位请求
+watch(isOnline, (now, prev) => {
+  if (now && !prev && loadError.value) {
+    void fetchJobs()
+  }
+})
 
 /** 未登录点击收藏/加入投递计划时给出清晰指引并一键去登录（不发匿名 401 请求） */
 function promptLoginFor(action: string): Promise<boolean> {
@@ -1157,6 +1229,10 @@ function dedupeJobs(list: JobPosting[]): JobPosting[] {
 }
 
 async function fetchJobs() {
+  if (!isOnline.value) {
+    loadError.value = true
+    return
+  }
   // P2-04：关键词校验必须发生在**发请求之前**——含注入特征的查询串会在到达应用之前
   // 就被 Render 边缘 WAF 拦掉（返回不带 CORS 头的 403），后端入口校验根本没机会执行。
   // 放在这里（而非只放在回车事件上）是为了覆盖「改了输入框后直接点分页/切分栏」的路径。
@@ -1463,6 +1539,9 @@ function formatTime(iso: string): string {
 }
 
 onMounted(() => {
+  // P3-04：登录后回到 /jobs 时优先恢复登录前的筛选与页码
+  const restored = restoreSnapshotIfAny()
+  if (!restored && typeof route.query.tab === 'string') recruitType.value = route.query.tab
   fetchJobs()
   fetchMeta()
   // 收藏数据用于提醒横幅与 Tab 计数（失败静默，不阻断岗位列表）
@@ -1477,6 +1556,7 @@ onMounted(() => {
   padding: 32px 20px 60px;
 }
 
+.overseas-type-note { flex-basis: 100%; width: 100%; margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--c-text-secondary); }
 .filter-chips {
   display: flex;
   gap: 8px;

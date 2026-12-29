@@ -136,9 +136,9 @@ describe('api/index 响应拦截器（fulfilled）', () => {
     const res: any = { data: { code: 500, message: '服务异常' } }
     await expect(resFulfilled(res)).rejects.toThrow('服务异常')
   })
-  it('收到 HTML 响应时 reject（API 代理失效提示）', async () => {
+  it('收到 HTML 响应时 reject（提示非 JSON 页面而非甩锅部署）', async () => {
     const res: any = { data: '<!DOCTYPE html><html><body>404</body></html>' }
-    await expect(resFulfilled(res)).rejects.toThrow('API 不可达')
+    await expect(resFulfilled(res)).rejects.toThrow('非 JSON 页面')
   })
   it('无 code 字段的普通数据原样返回', () => {
     const res: any = { data: { foo: 'bar' } }
@@ -314,9 +314,15 @@ describe('api/index 响应拦截器（rejected）', () => {
     await expect(resRejected(err)).rejects.toMatchObject({ message: expect.stringContaining('请求超时') })
   })
 
-  it('HTML 内容响应提示后端未响应', async () => {
-    const err: any = { config: { url: '/api/x', method: 'post' }, response: { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, data: '<html>404</html>' } }
+  it('HTML 内容响应提示异常页面（P3-06 区分来源）', async () => {
+    const err: any = { config: { url: '/api/x', method: 'post' }, response: { status: 502, headers: { 'content-type': 'text/html; charset=utf-8' }, data: '<html>Bad Gateway</html>' } }
     await expect(resRejected(err)).rejects.toMatchObject({ message: expect.stringContaining('后端服务未响应') })
+  })
+  it('P3-06 / C-12：HTTP 400 HTML 页识别为 WAF 安全网关拦截，不重放也不误报反向代理', async () => {
+    const cfg: any = { url: '/api/jobs', method: 'get' }
+    const err: any = { config: cfg, response: { status: 400, headers: { 'content-type': 'text/html' }, data: '<html><title>Blocked</title></html>' } }
+    await expect(resRejected(err)).rejects.toMatchObject({ message: expect.stringContaining('安全网关拦截') })
+    expect(ensureAwakeMock).not.toHaveBeenCalled()
   })
 
   it('纯 Network Error 给出中性文案（不再误报后端冷启动，P2-04）', async () => {

@@ -148,7 +148,10 @@ public class SecurityConfig {
                 // 认证接口公开
                 .requestMatchers("/api/auth/**").permitAll()
                 // 系统信息公开（轻量探活；深度体检在 /api/health/detail，走 anyRequest 认证）
-                .requestMatchers("/api/info", "/api/health").permitAll()
+                // P3-05（v2.2.0）：统一公开精简健康端点 /health 与 /api/health 均可匿名访问
+                .requestMatchers("/api/info", "/api/health", "/health").permitAll()
+                // P2-04（v2.2.0）：游客匿名反馈入口（按 IP 限流），必须先于 anyRequest 声明
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/feedback/public").permitAll()
                 // 招聘广场只读浏览公开（个人收藏列表仍需认证）
                 .requestMatchers("/api/jobs/favorite", "/api/jobs/favorite/**").authenticated()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
@@ -157,8 +160,10 @@ public class SecurityConfig {
                     "/swagger-ui.html", "/swagger-ui/**",
                     "/v3/api-docs/**", "/v3/api-docs"
                 ).permitAll()
-                // Actuator 健康检查公开（info 轻量；其余需认证）
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                // Actuator 健康检查保持公开供 Render 平台 healthCheckPath 探测（不返回敏感明细）；
+                // P3-05（v2.2.0）：/actuator/info 收敛为需登录访问，公开自查统一走 /api/health 或 /health
+                .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/actuator/info").authenticated()
                 // R10-F02（v1.66.1）：/actuator/metrics 暴露 JVM / HTTP / 缓存 / SSE 水位等
                 // **运营内部指标**，只对管理员开放。此前是 authenticated() —— 任何已登录的
                 // 普通用户都能读到这些数据（对终端用户无任何价值，只增加信息暴露面）。

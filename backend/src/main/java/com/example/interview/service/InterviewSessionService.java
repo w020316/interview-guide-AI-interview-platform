@@ -58,11 +58,33 @@ public class InterviewSessionService {
         return sessionRepository.save(session);
     }
 
+    /** P3-13（v2.2.0）：ONGOING 会话超过 72 小时未结束自动收敛为 EXPIRED（已过期） */
+    public static final long ONGOING_TTL_HOURS = 72L;
+
     /**
-     * 查询指定用户的历史会话列表
+     * 查询指定用户的历史会话列表（顺带惰性收敛超时未完成的「僵尸会话」）
      */
+    @Transactional
     public List<InterviewSessionEntity> listByUser(String userId) {
-        return sessionRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<InterviewSessionEntity> list = sessionRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        convergeStaleSessions(list);
+        return list;
+    }
+
+    private void convergeStaleSessions(List<InterviewSessionEntity> list) {
+        if (list == null || list.isEmpty()) return;
+        java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusHours(ONGOING_TTL_HOURS);
+        List<InterviewSessionEntity> stale = new java.util.ArrayList<>();
+        for (InterviewSessionEntity s : list) {
+            if (s != null && "ONGOING".equals(s.getStatus())
+                    && s.getCreatedAt() != null && s.getCreatedAt().isBefore(cutoff)) {
+                s.setStatus("EXPIRED");
+                stale.add(s);
+            }
+        }
+        if (!stale.isEmpty()) {
+            sessionRepository.saveAll(stale);
+        }
     }
 
     /**
@@ -84,9 +106,12 @@ public class InterviewSessionService {
     /**
      * 通过 sessionId 获取会话详情
      */
+    @Transactional
     public InterviewSessionEntity getBySessionId(String sessionId) {
-        return sessionRepository.findBySessionId(sessionId)
+        InterviewSessionEntity s = sessionRepository.findBySessionId(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("会话不存在：" + sessionId));
+        convergeStaleSessions(List.of(s));
+        return s;
     }
 
     /**

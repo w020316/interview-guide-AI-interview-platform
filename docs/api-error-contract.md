@@ -39,6 +39,15 @@
 > `AiRateLimitFilter` 是 Servlet 过滤器（无法进入 `@ControllerAdvice`），
 > `JobAgentController#refresh` 需按分支给出不同的 `Retry-After`。
 
+### 2.2 v2.2.0（2026-12-29，P3-06）契约收口增量
+
+在保持历史契约整体兼容的前提下，本轮收口了本轮审计点名的不一致点：
+
+- **`GET /api/jobs` 参数校验失败**：关键词白名单/超长、非法页码、非法分页大小、非法 `recruitType` 统一改为抛 `BusinessException(400)`，返回 **HTTP 400 + body `code=400`**（不再混用 HTTP 200）。`size` 超上限仍钳制为 50 返回 200，但响应 `data` 新增 `sizeClamped: true` 与 `sizeNote` 说明字段（实际生效分页大小仍看 `data.size`）。
+- **会话越权（IDOR）**：`/api/session/{id}`、`/{id}/questions`（GET/POST）、`/finish`、`DELETE` 越权访问他人会话时抛 `BusinessException(403)`，统一返回 **HTTP 403 + code 403 + message 原样文案**（不再 HTTP 200 + code 403）。
+- **`GET /api/session/list`**：显式传入非法 `page`（如 `page=-1`）返回 **HTTP 400**；不传 `page` 仍返回全量列表（向后兼容）。`/api/application/list` 与 `/api/resume/history` 本身为非分页接口，不读取 `page` 参数。
+- **前端 HTML 响应分流**：HTTP 200 + HTML 提示「非 JSON 页面（代理回退或网关错误页）」；非 2xx HTML 中 400/403/406/414/431 提示「安全网关拦截（HTTP 状态码）」且不重放；5xx HTML 走冷启动/服务不可用文案；**429 无论是否为 HTML 一律先走 429 分支**（不重放、解析 `Retry-After`）。前端对 `HTTP 200 + code!=200` 拒绝出的 Error 附加 `response` 与 `code` 字段，调用方可同时读取状态码与业务码。
+
 ### 2.1 为什么不做成单一形态
 
 统一为「HTTP 状态码即语义码」需要改动所有控制器返回点与前端拦截器，并会破坏既有 700+ 后端测试与 280+ 前端测试的断言；统一为「全部 HTTP 200」则会丢失网关/监控层对 5xx 的告警能力（`5xx 告警`是现网可用性观测的重要信号）。因此**保持现状并把规则显式化**，作为契约而非歧义。

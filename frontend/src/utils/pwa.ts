@@ -31,7 +31,8 @@ export const needRefresh = ref(false)
 /** 应用已可离线使用（首次成功预缓存 app shell 后置真） */
 export const offlineReady = ref(false)
 /** 当前网络是否在线（navigator.onLine 的响应式镜像） */
-export const isOnline = ref(true)
+export { isOnline } from './onlineStatus'
+import { isOnline } from './onlineStatus'
 
 /** 由 useRegisterSW 注入的刷新函数；未注册（SSR/测试）时为 null */
 let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null

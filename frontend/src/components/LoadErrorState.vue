@@ -19,14 +19,15 @@
         <path d="M12 7.5v5.5 M12 16.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
     </div>
-    <p class="le-title">{{ title }}</p>
-    <p class="le-desc">{{ description }}</p>
+    <p class="le-title">{{ !isOnline ? '当前处于离线状态' : title }}</p>
+    <p class="le-desc">{{ !isOnline ? '网络已断开，暂时无法请求服务器；这不是没有数据。请检查网络连接，恢复后点击重新加载。' : description }}</p>
     <BaseButton v-if="retryable" variant="primary" size="sm" @click="$emit('retry')">重新加载</BaseButton>
   </div>
 </template>
 
 <script setup lang="ts">
 import BaseButton from './BaseButton.vue'
+import { isOnline } from '../utils/onlineStatus'
 
 withDefaults(defineProps<{
   /** 主文案（默认「加载失败」） */

@@ -137,22 +137,22 @@ public class JobAgentController {
         // P2-04：先做关键词白名单校验，避免请求被边缘 WAF 拦下后前端拿不到任何可解释信息
         String keywordError = validateKeyword(keyword);
         if (keywordError != null) {
-            return Result.error(400, keywordError);
+            throw new com.example.interview.common.BusinessException(400, keywordError);
         }
         // P3-04（2026-09-26）：size < 1 此前被静默钳成 1，返回条数与预期不符且无从察觉
         String pageError = com.example.interview.util.PaginationSupport.validatePage(page);
         if (pageError != null) {
-            return Result.error(400, pageError);
+            throw new com.example.interview.common.BusinessException(400, pageError);
         }
         String sizeError = com.example.interview.util.PaginationSupport.validateSize(size);
         if (sizeError != null) {
-            return Result.error(400, sizeError);
+            throw new com.example.interview.common.BusinessException(400, sizeError);
         }
         // P3-03（2026-09-26）：非法招聘类型此前静默返回 total=0，用户会以为「真的没有岗位」。
         // 取值清单见 RecruitType（后端单一来源）；空值=「不限」，放行。
         String recruitTypeError = com.example.interview.service.job.RecruitType.validationError(recruitType);
         if (recruitTypeError != null) {
-            return Result.error(400, recruitTypeError);
+            throw new com.example.interview.common.BusinessException(400, recruitTypeError);
         }
         // 收口①（v1.44.0）：校验是大小写不敏感放行（如 spring），但底层查询用 cb.equal 是
         // 大小写敏感的——若不归一，spring 会被判「合法」却查不到（total=0），正是 P3-03 要
@@ -168,6 +168,11 @@ public class JobAgentController {
         data.put("total", result.getTotalElements());
         data.put("page", result.getNumber());
         data.put("size", result.getSize());
+        // P3-06（v2.2.0）：size 超上限被钳制时显式告知请求方，不再静默
+        if (size != result.getSize()) {
+            data.put("sizeClamped", true);
+            data.put("sizeNote", "每页返回上限为 50 条，本次请求 size=" + size + " 已按 size=" + result.getSize() + " 处理");
+        }
         data.put("items", result.getContent());
         return Result.success(data);
     }

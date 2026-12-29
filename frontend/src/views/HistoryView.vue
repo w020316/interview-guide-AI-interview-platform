@@ -3,6 +3,18 @@
     <WorkspaceLead chapter="面试训练" title="面试记录" scene="voice"
       summary="回看每轮面试的题目、回答和评分，挑一道题再练一次。" />
 
+    <!-- P2-02 / M-02（v2.2.0）：统一历史入口说明与简历历史直达卡片，消除「简历复盘在历史记录里找不到」 -->
+    <div class="history-cross-link" role="navigation" aria-label="历史记录分类">
+      <div class="hc-left">
+        <strong>历史记录分类</strong>
+        <span>当前为「模拟面试」记录；简历分析报告与多版本对比在「简历历史」中查看。</span>
+      </div>
+      <div class="hc-tabs">
+        <span class="hc-tab active" aria-current="page">面试记录</span>
+        <router-link to="/resume/history" class="hc-tab link">简历分析记录 →</router-link>
+      </div>
+    </div>
+
     <!-- 加载骨架 -->
     <div v-if="loading" class="session-list">
       <div v-for="i in 3" :key="i" class="session-card skeleton-card">
@@ -477,6 +489,8 @@ function statusText(status: string) {
     IN_PROGRESS: '进行中',
     ACTIVE: '进行中',
     ONGOING: '进行中', // U3：ONGOING 此前回显英文原文，与全中文界面不一致
+    EXPIRED: '已过期',
+    CANCELLED: '已取消',
     FAILED: '生成失败',
     GENERATION_FAILED: '生成失败',
   }
@@ -485,6 +499,16 @@ function statusText(status: string) {
 </script>
 
 <style scoped>
+
+/* P2-02：历史记录分类切换条 */
+.history-cross-link { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin:14px 0 20px; padding:12px 16px; border:1px solid var(--c-border); border-radius:var(--radius-md); background:var(--c-surface); }
+.hc-left { display:flex; flex-direction:column; gap:4px; color:var(--c-text); font-size:14px; }
+.hc-left span { font-size:12px; color:var(--c-text-secondary); }
+.hc-tabs { display:flex; gap:8px; align-items:center; }
+.hc-tab { padding:6px 12px; border-radius:var(--radius-md); font-size:13px; text-decoration:none; color:var(--c-text-secondary); }
+.hc-tab.active { background:var(--brand-primary-50); color:var(--brand-primary); font-weight:600; }
+.hc-tab.link { border:1px solid var(--c-border); background:var(--c-bg-alt); color:var(--brand-primary); font-weight:600; }
+
 .history-page {
   max-width: 900px;
   margin: 0 auto;

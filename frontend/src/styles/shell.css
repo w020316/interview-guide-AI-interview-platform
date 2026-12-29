@@ -100,6 +100,9 @@
 }
 @media (max-width:1023px) {
   .app-wrapper .app-footer { padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
+  /* P3-01（v2.2.0）：覆盖上方 .app-wrapper .main-content 的 36px 底部留白，
+     为 64px 固定底栏 + 安全区预留充足空间，避免正文与导航叠印 */
+  .app-wrapper .main-content { padding-bottom:calc(80px + env(safe-area-inset-bottom)); }
   .app-wrapper .main-content > .auth-page { padding-inline:16px; }
   .navbar .mobile-drawer { max-height:calc(100dvh - 140px); overflow:auto; }
 }

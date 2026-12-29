@@ -73,8 +73,7 @@
             </li>
           </ul>
           <p class="alert-hint">
-            海外公开 API 偶发超时会自动重试；若持续失败，可在
-            <code>app.job-agent.open-api-enabled=false</code> 关闭海外源，或检查网络出口。
+            上方异常已映射为运营可读原因（原始堆栈仅记录在服务端日志）。系统会按退避策略自动重试，也可切到「数据源」页点击「立即重试」手动恢复或解除熔断。
           </p>
         </div>
         <button class="alert-action" @click="switchTab('sources')">查看数据源</button>
@@ -281,6 +280,10 @@
         <input v-model="userKeyword" class="search-input" placeholder="搜索用户名 / 邮箱" @keyup.enter="searchUsers" />
         <button class="ghost-btn" @click="searchUsers">搜索</button>
         <span class="tip">禁用会持久保存（重启后仍生效），用于长期封禁</span>
+        <label class="tip test-filter-check">
+          <input type="checkbox" v-model="excludeTestUsers" data-exclude-test-users @change="userPage = 0; fetchUsers()" />
+          隐藏疑似测试账号<template v-if="excludeTestUsers && excludedTestCount > 0">（已隐藏 {{ excludedTestCount }} 个）</template>
+        </label>
       </div>
       <div class="table-wrap">
         <table class="data-table" v-loading="usersLoading">
@@ -290,7 +293,7 @@
           <tbody>
             <tr v-for="u in users" :key="u.id">
               <td class="mono">{{ u.id }}</td>
-              <td class="strong">{{ u.username }}</td>
+              <td class="strong">{{ u.username }} <span v-if="isTestUsername(u.username)" class="test-tag" title="命名符合自动化测试账号特征">测试</span></td>
               <td>{{ u.email || '—' }}</td>
               <td class="mono">{{ fmtDate(u.createdAt) }}</td>
               <td><span :class="u.banned ? 'badge-off' : 'badge-ok'">{{ u.banned ? '已禁用' : '正常' }}</span></td>
@@ -298,6 +301,9 @@
                 <!-- P2-07：当前登录账号不给「禁用」入口——误点会立刻把自己锁在外面 -->
                 <span v-if="isSelf(u)" class="tip" title="不能禁用当前登录的管理员账号">当前账号</span>
                 <button v-else class="mini-btn" :class="{ danger: !u.banned }" @click="toggleBan(u)">{{ u.banned ? '解禁' : '禁用' }}</button>
+                <button v-if="!isSelf(u)" class="mini-btn danger" :disabled="deletingUserId === u.id" @click="deleteTestUser(u)">
+                  {{ deletingUserId === u.id ? '删除中…' : '删除' }}
+                </button>
               </td>
             </tr>
             <tr v-if="!users.length"><td colspan="6" class="empty-cell">暂无用户</td></tr>
@@ -313,6 +319,13 @@
 
     <!-- ══════════ 系统指标 ══════════ -->
     <section v-show="activeTab === 'metrics'" class="panel">
+      <div class="metrics-scope-banner" role="note" data-metrics-scope-banner>
+        <div>
+          <strong>统计口径说明：</strong>本页「AI 调用次数 / 缓存命中」为<strong>自本实例启动以来的进程内实时计数</strong>（实例重启即清零，<template v-if="metrics?.startedAt">启动于 {{ fmtDate(metrics.startedAt) }}，已运行 {{ uptimeText }}；</template>不含重启前的历史累计）。
+          下方「AI 用量」页签为数据库持久化的近 7/30/90 天审计记录，两者统计窗口不同因此数值可不一致。
+        </div>
+        <button type="button" class="ghost-btn" data-goto-ai-usage @click="switchTab('aiUsage')">查看持久化 AI 用量 →</button>
+      </div>
       <div class="metrics-grid" v-if="metrics">
         <div class="metric-block">
           <h3>AI 调用次数</h3>
@@ -359,6 +372,11 @@
           </select>
         </label>
         <button class="ghost-btn" :disabled="aiUsageLoading" @click="fetchAiUsage">刷新</button>
+        <label class="usage-days test-filter-check">
+          <input type="checkbox" v-model="excludeTestUsage" data-ai-usage-exclude-test @change="fetchAiUsage" />
+          排除测试账号（默认）
+        </label>
+        <span class="tip">持久化审计记录（数据库累计，不受实例重启清零影响）<template v-if="excludeTestUsage && aiUsage?.excludedTestAccounts">；本次已排除 {{ aiUsage.excludedTestAccounts }} 个测试账号</template></span>
       </div>
 
       <LoadErrorState
@@ -562,6 +580,9 @@ interface Metrics {
   cache: { hits: number; misses: number; searchCache?: { hits: number; misses: number } }
   sse: { maxConcurrent: number; activeCount: number }
   jvm: { usedMb: number; freeMb: number; totalMb: number; maxMb: number }
+  startedAt?: string
+  uptimeSeconds?: number
+  scopeNote?: string
 }
 
 type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage' | 'feedback'
@@ -657,6 +678,9 @@ const userPage = ref(0)
 const userSize = 10
 const userKeyword = ref('')
 const usersLoading = ref(false)
+const excludeTestUsers = ref(true)
+const excludedTestCount = ref(0)
+const deletingUserId = ref<number | null>(null)
 
 /** 指标空态：结构必须**完整** —— 模板里直接读 metrics.cache.hits / metrics.jvm.usedMb，
  *  任何一个嵌套对象缺失都会抛 "Cannot read properties of undefined"，整页落到错误边界。
@@ -673,6 +697,9 @@ function normalizeMetrics(raw: unknown): Metrics {
   const o = asObject<Partial<Metrics>>(raw, EMPTY_METRICS)
   const cache = asObject(o.cache, EMPTY_METRICS.cache)
   return {
+    startedAt: typeof o.startedAt === 'string' ? o.startedAt : undefined,
+    uptimeSeconds: asFiniteNumber(o.uptimeSeconds, 0),
+    scopeNote: typeof o.scopeNote === 'string' ? o.scopeNote : undefined,
     aiCalls: asObject(o.aiCalls, {}),
     cache: {
       ...EMPTY_METRICS.cache,
@@ -722,6 +749,12 @@ const sourceDist = computed<SourceDist[]>(() => overview.value?.sourceDist || []
 const trend = computed<TrendPoint[]>(() => overview.value?.trend || [])
 const recruitDist = computed(() => overview.value?.recruitDist || {})
 const aiCalls = computed(() => metrics.value?.aiCalls || {})
+const uptimeText = computed(() => {
+  const sec = metrics.value?.uptimeSeconds ?? 0
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  return h > 0 ? `${h} 小时 ${m} 分钟` : `${m} 分钟`
+})
 
 const activeJobsTotal = computed(() => overview.value?.activeJobs ?? 0)
 const enabledCount = computed(() => sources.value.filter((s) => s.enabled).length)
@@ -774,6 +807,7 @@ interface AiUsageData {
   summary: AiUsageSummary
   leaderboard: AiUsageRow[]
   trend: { date: string; label: string; requests: number; tokens: number }[]
+  excludedTestAccounts?: number
 }
 
 const EMPTY_AI_USAGE_SUMMARY: AiUsageSummary = {
@@ -783,6 +817,7 @@ const EMPTY_AI_USAGE_SUMMARY: AiUsageSummary = {
 
 const aiUsage = ref<AiUsageData | null>(null)
 const aiUsageDays = ref(30)
+const excludeTestUsage = ref(true)
 const aiUsageLoading = ref(false)
 const aiUsageError = ref(false)
 const aiUsageSlow = ref(false)
@@ -803,12 +838,13 @@ async function fetchAiUsage() {
   usageTick = setInterval(() => { aiUsageElapsed.value += 1 }, 1000)
   usageSlowTimer = setTimeout(() => { aiUsageSlow.value = true }, 6000)
   try {
-    const res = (await api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}`)) as unknown as AiUsageData
+    const res = (await api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}&excludeTest=${excludeTestUsage.value}`)) as unknown as AiUsageData
     aiUsage.value = {
       days: asFiniteNumber(res?.days, aiUsageDays.value),
       summary: asObject(res?.summary, EMPTY_AI_USAGE_SUMMARY),
       leaderboard: asArray<AiUsageRow>(res?.leaderboard),
       trend: asArray<AiUsageData['trend'][number]>(res?.trend),
+      excludedTestAccounts: asFiniteNumber(res?.excludedTestAccounts, 0),
     }
   } catch (e) {
     aiUsageError.value = true
@@ -1153,7 +1189,9 @@ async function fetchUsers() {
   try {
     const params = new URLSearchParams({ page: String(userPage.value), size: String(userSize) })
     if (userKeyword.value.trim()) params.set('keyword', userKeyword.value.trim())
-    const data = (await api.get(`/api/admin/users?${params.toString()}`)) as unknown as { total: number; items: UserRow[] }
+    params.set('excludeTest', String(excludeTestUsers.value))
+    const data = (await api.get(`/api/admin/users?${params.toString()}`)) as unknown as { total: number; items: UserRow[]; excludedTestCount?: number }
+    excludedTestCount.value = asFiniteNumber(data?.excludedTestCount, 0)
     usersTotal.value = asFiniteNumber(data?.total)
     users.value = asArray<UserRow>(data?.items)
   } catch (e) {
@@ -1171,6 +1209,37 @@ function searchUsers() {
 /** 是否为当前登录账号（用于隐藏「禁用」入口，P2-07） */
 function isSelf(u: UserRow): boolean {
   return !!authState.username && authState.username === u.username
+}
+
+const TEST_NAME_PREFIXES = ['uxaudit_', 'qa_', 'e2e_', 'audit_', 'testuser_', 'diagtest', 'ux_full_', 'probe_', 'test_', 'qa_offergo_']
+function isTestUsername(username: string | null | undefined): boolean {
+  const u = (username || '').toLowerCase()
+  return TEST_NAME_PREFIXES.some((p) => u.startsWith(p))
+}
+
+async function deleteTestUser(u: UserRow) {
+  try {
+    const { value } = await ElMessageBox.prompt(
+      `删除将永久清除账号「${u.username}」及其简历、面试记录、投递、知识库与 AI 用量记录，不可恢复。请输入完整用户名确认删除：`,
+      '删除账号（二次确认）',
+      {
+        confirmButtonText: '永久删除',
+        cancelButtonText: '取消',
+        inputPlaceholder: `请输入：${u.username}`,
+        inputValidator: (v: string) => (v || '').trim() === u.username || '输入的用户名与目标账号不一致',
+      },
+    )
+    deletingUserId.value = u.id
+    await api.delete(`/api/admin/users/${u.id}`, { params: { confirmUsername: String(value).trim() } })
+    ElMessage.success(`已删除账号「${u.username}」及其全部关联数据`)
+    await fetchUsers()
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') {
+      ElMessage.error(getErrMessage(e, '删除失败'))
+    }
+  } finally {
+    deletingUserId.value = null
+  }
 }
 
 async function toggleBan(u: UserRow) {
@@ -1239,6 +1308,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
+
+.metrics-scope-banner { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:12px 16px; margin-bottom:16px; border:1px solid var(--c-border); border-radius:var(--radius-md); background:var(--c-bg-alt); color:var(--c-text-secondary); font-size:13px; line-height:1.6; }
+.test-filter-check { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; color:var(--c-text-secondary); }
+.test-tag { display:inline-block; padding:1px 6px; margin-left:4px; font-size:11px; border-radius:var(--radius-sm); background:var(--brand-primary-50); color:var(--brand-primary); }
+.ops { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+
 .admin-page {
   max-width: 1080px;
   margin: 0 auto;

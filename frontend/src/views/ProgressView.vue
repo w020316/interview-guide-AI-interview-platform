@@ -96,17 +96,17 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">平均得分</div>
-        <div class="stat-value num-display">{{ stats.average }}</div>
-        <div class="stat-sub">已评分场次综合均分</div>
+        <div class="stat-value num-display">{{ stats.count > 0 ? stats.average : '—' }}</div>
+        <div class="stat-sub">{{ stats.count > 0 ? '已评分场次综合均分' : '暂无已评分场次（不是 0 分）' }}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">历史最高</div>
-        <div class="stat-value num-display">{{ stats.max }}</div>
+        <div class="stat-value num-display">{{ stats.count > 0 ? stats.max : '—' }}</div>
         <div class="stat-sub">单次最佳表现</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">最新一次</div>
-        <div class="stat-value num-display">{{ stats.latest }}</div>
+        <div class="stat-value num-display">{{ stats.count > 0 ? stats.latest : '—' }}</div>
         <div
           class="stat-sub trend"
           :class="delta > 0 ? 'trend-up' : delta < 0 ? 'trend-down' : ''"

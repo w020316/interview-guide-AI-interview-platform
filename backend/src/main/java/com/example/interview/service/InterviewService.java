@@ -9,7 +9,6 @@ import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.content.Media;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -17,9 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.util.MimeType;
 
-import java.net.URI;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -35,6 +32,10 @@ public class InterviewService {
 
     @Autowired
     private ChatClient chatClient;
+
+    /** P2-05（v2.2.0）：附图先经视觉模型识别为文字描述，再交给文本评估链，失败自动降级纯文本 */
+    @Autowired(required = false)
+    private InterviewImageVisionService imageVisionService;
 
     @Autowired
     private VectorStore vectorStore;
@@ -107,12 +108,21 @@ public class InterviewService {
      */
     public String generateQuestions(String userId, String resumeText, String jobDescription, int count,
                                     String difficulty, String focusCategories, boolean regenerate) {
+        return generateQuestions(userId, resumeText, jobDescription, count, difficulty, focusCategories, regenerate, "zh-CN");
+    }
+
+    /**
+     * 生成面试题（v2.2.0 P3-15：支持输出语言参数，默认简体中文，并纳入缓存 key）。
+     */
+    public String generateQuestions(String userId, String resumeText, String jobDescription, int count,
+                                    String difficulty, String focusCategories, boolean regenerate, String language) {
         long start = System.nanoTime();
         boolean cacheHit = false;
+        String lang = normalizeQuestionLanguage(language);
         try {
-            // 1. 缓存命中（key 包含 userId 防跨用户串扰；难度/聚焦项纳入 key，保证不同自适应产出不同题目）
+            // 1. 缓存命中（key 包含 userId 防跨用户串扰；难度/聚焦项/语言纳入 key，保证不同参数产出不同题目）
             String cacheKey = QUESTION_CACHE + userId + ":" + HashUtil.sha256Short(
-                    resumeText + jobDescription + count + "|d=" + difficulty + "|f=" + focusCategories);
+                    resumeText + jobDescription + count + "|d=" + difficulty + "|f=" + focusCategories + "|lang=" + lang);
             if (!regenerate) {
                 try {
                     Object cached = redisTemplate.opsForValue().get(cacheKey);
@@ -191,12 +201,13 @@ public class InterviewService {
                     .append("1. 题目与岗位高度相关，覆盖核心技能、项目经验、行为与场景\n")
                     .append("1.1 题目必须贴合该岗位的真实职能，避免“万金油”通用题；至少 1 道贴近真实工作场景的开放场景题\n")
                     .append("1.2 题目应聚焦考察生成答案的关键能力，不要出与岗位无关、敷衍凑数的题目\n")
+                    .append(buildLanguageRule(lang))
                     .append(buildDifficultyRule(safeDiff))
                     .append(buildFocusRule(safeFocus))
                     .append("3. 每道题须标注唯一的 difficulty（EASY/MEDIUM/HARD）与 category，并给出贴合岗位的关键考察点 keyPoints\n\n")
                     .append("【输出要求（务必严格遵守）】\n")
                     .append("1. 直接输出 JSON 数组，不要 Markdown 代码块、不要 ```json 标记\n")
-                    .append("2. 字符串必须用 ASCII 双引号 \"，禁止单引号或中文引号\n")
+                    .append("2. 字符串值用 ASCII 双引号 \" 包裹，字符串值内部禁止出现英文双引号或单引号\n")
                     .append("3. 字符串值内禁止裸换行符、回车符、制表符\n")
                     .append("3.1 referenceAnswer 与 keyPoints 在前端是按纯文本原样展示的，必须保持纯文本：不要出现任何 Markdown 语法（星号加粗、井号标题、短横线列表、反引号代码、竖线表格等）；需要分点时用分号或「1）2）」这类纯文本写法\n")
                     .append("4. 不要输出注释、解释、前后缀文字\n")
@@ -264,15 +275,29 @@ public class InterviewService {
      * 评估用户回答
      */
     public String evaluateAnswer(String question, String userAnswer, String referenceAnswer) {
+        return doEvaluate(question, userAnswer, referenceAnswer, null, null);
+    }
+
+    /**
+     * 统一的文本评估实现（P2-05）：附图内容已先转成文字描述时拼入 prompt；
+     * 若附图解析失败走降级，则通过 imageNote 字段如实告知用户「本次按文字作答评估」。
+     */
+    private String doEvaluate(String question, String userAnswer, String referenceAnswer,
+                              String imageDescription, String imageNote) {
         long start = System.nanoTime();
         try {
-            // 用户输入经 PromptSanitizer 消毒，避免 prompt 注入
-            String prompt = new StringBuilder()
+            StringBuilder sb = new StringBuilder()
                     .append("你是一位面试官，请评估以下回答。\n\n")
                     .append("【面试题】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(question, MAX_EVAL_QUESTION_LEN))).append("\n\n")
                     .append("【参考答案】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(referenceAnswer == null ? "" : referenceAnswer, MAX_EVAL_REFERENCE_LEN))).append("\n\n")
-                    .append("【用户回答】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(userAnswer, MAX_EVAL_ANSWER_LEN))).append("\n\n")
+                    .append("【用户回答】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(userAnswer, MAX_EVAL_ANSWER_LEN))).append("\n\n");
+            if (imageDescription != null && !imageDescription.isBlank()) {
+                sb.append("【作答附图识别内容】\n").append(PromptSanitizer.sanitize(imageDescription)).append("\n\n")
+                        .append("【附图评估要求】上方「作答附图识别内容」由视觉模型从候选人附图（代码截图/草图/证书）中提取，请把它视为候选人回答的一部分一并核对评估；若与题目无关请在 improvements 中指出。\n\n");
+            }
+            String prompt = sb
                     .append("请从完整性（30%）、准确性（40%）、表达能力（30%）三个维度评分，并给出改进建议。\n\n")
+                    .append("【语言要求】strengths、weaknesses、improvements 等全部评语必须使用简体中文书写（技术专有名词可保留英文原名）。\n\n")
                     .append("【评分注意事项】\n")
                     .append("1. 先判断回答是否贴合问题：若答非所问或与题目无关，准确性应显著低分并如实说明\n")
                     .append("2. 评分须结合【参考答案】要点逐项核对，杜绝凭印象给分；分数与评语必须一致\n")
@@ -302,15 +327,36 @@ public class InterviewService {
                 throw new com.example.interview.common.BusinessException("AI 返回内容为空，请稍后重试");
             }
 
-            return validateOrRetry(response, "interview-evaluate", () ->
+            String validated = validateOrRetry(response, "interview-evaluate", () ->
                     com.example.interview.ai.AiConcurrencyGuard.call(() ->
                             chatClient.prompt()
                                     .user(prompt)
                                     .call()
                                     .content()));
+            return attachImageNote(validated, imageNote);
         } finally {
             evaluateCounter.increment();
             aiCallTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+        }
+    }
+
+    /** 题库/参考答案语言归一化：仅支持 zh-CN 与 en，默认简体中文 */
+    public static String normalizeQuestionLanguage(String language) {
+        if (language == null) return "zh-CN";
+        String s = language.trim().toLowerCase();
+        if (s.startsWith("en")) return "en";
+        return "zh-CN";
+    }
+
+    private static String attachImageNote(String json, String imageNote) {
+        if (imageNote == null || imageNote.isBlank()) return json;
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode node =
+                    (com.fasterxml.jackson.databind.node.ObjectNode) EVAL_MAPPER.readTree(json);
+            node.put("imageNote", imageNote);
+            return EVAL_MAPPER.writeValueAsString(node);
+        } catch (Exception e) {
+            return json;
         }
     }
 
@@ -323,51 +369,18 @@ public class InterviewService {
         if (imageUrl == null || imageUrl.isBlank()) {
             return evaluateAnswer(question, userAnswer, referenceAnswer);
         }
-        long start = System.nanoTime();
+        if (imageVisionService == null || !imageVisionService.isEnabled()) {
+            log.warn("附图视觉服务未启用，降级为纯文字评估");
+            return doEvaluate(question, userAnswer, referenceAnswer, null,
+                    "当前附图识别服务暂不可用，本次已按你的文字作答完成评估（未计入图片内容）");
+        }
         try {
-            String prompt = new StringBuilder()
-                    .append("你是一位面试官，请结合用户随回答附带的图片评估以下回答。\n\n")
-                    .append("【面试题】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(question, MAX_EVAL_QUESTION_LEN))).append("\n\n")
-                    .append("【参考答案】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(referenceAnswer == null ? "" : referenceAnswer, MAX_EVAL_REFERENCE_LEN))).append("\n\n")
-                    .append("【用户回答】\n").append(PromptSanitizer.sanitize(TextUtil.truncate(userAnswer, MAX_EVAL_ANSWER_LEN))).append("\n\n")
-                    .append("【图片说明】\n图片为用户作答时的附图（如代码截图/草图/证书），请结合图片内容与文字作答综合评估。\n\n")
-                    .append("请从完整性（30%）、准确性（40%）、表达能力（30%）三个维度评分，并给出改进建议。\n\n")
-                    .append("【评分注意事项】\n")
-                    .append("1. 若图片与回答无关或无法解读，需在 improvements 中如实指出\n")
-                    .append("2. 评分须结合【参考答案】要点逐项核对，杜绝凭印象给分；分数与评语必须一致\n")
-                    .append("3. 若附图是代码，请检查代码正确性并针对性点评\n")
-                    .append("4. 需要引用用户原话时，一律用书名号《》包裹，严禁使用英文双引号（会破坏 JSON 结构）\n\n")
-                    .append("【输出要求（务必严格遵守）】\n")
-                    .append("1. 直接输出 JSON，不要任何 Markdown 代码块、不要 ```json 标记\n")
-                    .append("2. 所有字符串必须使用 ASCII 双引号 \"，禁止使用单引号 ' 或中文引号\n")
-                    .append("3. 字符串值内部禁止出现英文双引号 \" 与单引号 '：引用用户原话请用书名号《》包裹，\n")
-                    .append("   这是硬性要求，违反会导致整段评分无法解析\n")
-                    .append("4. 不要输出任何注释、解释、前后缀文字\n")
-                    .append("5. 输出格式：\n")
-                    .append("{\"overallScore\":75,\"completeness\":70,\"accuracy\":80,\"expression\":75,\"strengths\":[\"优点1\"],\"weaknesses\":[\"不足1\"],\"improvements\":[\"建议1\"]}")
-                    .toString();
-
-            // 组装图片 Media：AGNES-2.5-flash 支持 image_url 视觉理解
-            Media media = new Media(detectMimeType(imageUrl), URI.create(imageUrl));
-            String response = com.example.interview.ai.AiConcurrencyGuard.call(() ->
-                    chatClient.prompt()
-                            .user((userSpec) -> userSpec.text(prompt).media(media))
-                            .call()
-                            .content());
-
-            if (response == null || response.isBlank()) {
-                throw new com.example.interview.common.BusinessException("AI 返回内容为空，请稍后重试");
-            }
-
-            return validateOrRetry(response, "interview-evaluate-image", () ->
-                    com.example.interview.ai.AiConcurrencyGuard.call(() ->
-                            chatClient.prompt()
-                                    .user((userSpec) -> userSpec.text(prompt).media(media))
-                                    .call()
-                                    .content()));
-        } finally {
-            evaluateCounter.increment();
-            aiCallTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+            String imageDescription = imageVisionService.describeImage(imageUrl);
+            return doEvaluate(question, userAnswer, referenceAnswer, imageDescription, null);
+        } catch (Exception e) {
+            log.warn("附图视觉识别失败，自动降级为纯文字评估：{}", e.getMessage());
+            return doEvaluate(question, userAnswer, referenceAnswer, null,
+                    "附图解析失败，本次已自动降级为仅按文字作答评估（可移除图片直接练习，或稍后重试图文评估）");
         }
     }
 
@@ -479,18 +492,14 @@ public class InterviewService {
         }
     }
 
-    /** 依据图片 URL 后缀推断 MIME 类型，未知默认 image/png */
-    private MimeType detectMimeType(String imageUrl) {        String lower = imageUrl.toLowerCase();
-        if (lower.endsWith(".jpeg") || lower.endsWith(".jpg")) {
-            return MimeType.valueOf("image/jpeg");
+    /** P3-15：显式语言约束，防止中文岗位下模型惯性输出英文题干 */
+    private String buildLanguageRule(String lang) {
+        if ("en".equals(lang)) {
+            return "1.3 输出语言（最高优先级）：question、category、keyPoints、referenceAnswer 必须使用英文书写；仅 difficulty 字段保持 EASY/MEDIUM/HARD 枚举值。\n";
         }
-        if (lower.endsWith(".gif")) {
-            return MimeType.valueOf("image/gif");
-        }
-        if (lower.endsWith(".webp")) {
-            return MimeType.valueOf("image/webp");
-        }
-        return MimeType.valueOf("image/png");
+        return "1.3 输出语言（最高优先级，必须严格遵守）：question（题干）、category、keyPoints、referenceAnswer 必须全部使用简体中文书写！"
+                + "技术专有名词（如 Java、Redis、ThreadPool、HashMap）可保留英文原名，但题干句子和解释说明必须是中文，严禁出现整句英文题干或英文段落；"
+                + "仅 difficulty 字段保持 EASY/MEDIUM/HARD 枚举值不变。\n";
     }
 
     /**

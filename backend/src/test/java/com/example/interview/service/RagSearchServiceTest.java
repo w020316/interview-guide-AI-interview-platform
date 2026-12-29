@@ -219,14 +219,14 @@ class RagSearchServiceTest {
 
     @Test
     @DisplayName("search: topK 超过 50 应夹紧为 50，并按 userId+shared 过滤")
-    void search_topKClampedTo50_andUsesUserFilter() {
+    void search_topKClampedTo50_andUsesUserFilter_overFetch60ThenCap() {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 
         service.search("test", 200, USER_ID);
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(captor.capture());
-        assertThat(captor.getValue().getTopK()).isEqualTo(50);
+        assertThat(captor.getValue().getTopK()).isEqualTo(60);
         assertThat(captor.getValue().getFilterExpression()).isNotNull();
     }
 
@@ -556,5 +556,45 @@ class RagSearchServiceTest {
         assertThat(misses).as("首次查询应记 1 次未命中").isEqualTo(1.0);
         assertThat(hits).as("重复查询应记 1 次命中").isEqualTo(1.0);
     }
+
+    @Test
+    @DisplayName("P3-16：个人精确命中排在首位，低相关无关键词重合片段被过滤并标注来源")
+    void search_p3_16_reranksPersonalExactAndFiltersNoise() throws Exception {
+        Document personal = Document.builder().id("p1")
+                .text("Redis 持久化：RDB 是定时快照，AOF 记录写命令")
+                .metadata(Map.of("distance", 0.40, "userId", USER_ID)).build();
+        Document noise1 = Document.builder().id("n1")
+                .text("【中间件】分布式 ID：TinyId/雪花算法/Redis INCR 生成方案")
+                .metadata(Map.of("distance", 0.45, "shared", "true")).build();
+        Document noise2 = Document.builder().id("n2")
+                .text("【中间件】消息队列如何保证不丢消息")
+                .metadata(Map.of("distance", 0.45, "shared", "true")).build();
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(noise1, noise2, personal));
+
+        String result = service.search("Redis 持久化", 5, USER_ID);
+        JsonNode arr = new ObjectMapper().readTree(result);
+
+        assertThat(arr).hasSize(1);
+        assertThat(arr.get(0).get("id").asText()).isEqualTo("p1");
+        assertThat(arr.get(0).get("owned").asBoolean()).isTrue();
+        assertThat(arr.get(0).get("source").asText()).isEqualTo("个人知识");
+    }
+
+    @Test
+    @DisplayName("P3-16：个人非精确但含部分关键词的条目在次位保留，共享标注来源")
+    void search_p3_16_keepsPersonalPartialAboveUnrelatedShared() throws Exception {
+        Document sharedHigh = Document.builder().id("s1")
+                .text("Redis 持久化机制详解")
+                .metadata(Map.of("distance", 0.30, "shared", "true")).build();
+        Document sharedLowSim = Document.builder().id("s2")
+                .text("Redis 缓存淘汰策略")
+                .metadata(Map.of("distance", 0.44, "shared", "true")).build();
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(sharedHigh, sharedLowSim));
+
+        JsonNode arr = new ObjectMapper().readTree(service.search("Redis", 5, USER_ID));
+        assertThat(arr).hasSize(2);
+        assertThat(arr.get(0).get("source").asText()).isEqualTo("共享知识");
+    }
 }
+
 

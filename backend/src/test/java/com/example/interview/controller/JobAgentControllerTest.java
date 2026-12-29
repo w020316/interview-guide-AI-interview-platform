@@ -158,7 +158,7 @@ class JobAgentControllerTest {
         // 避免把「MockMvc 里通过了」误读成「线上也受保护」。
         for (String kw : List.of("a;b", "100%", "a<b")) {
             mockMvc.perform(get("/api/jobs").param("keyword", kw))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(400))
                     .andExpect(jsonPath("$.message").value(
                             org.hamcrest.Matchers.containsString("不支持的字符")));
@@ -172,7 +172,7 @@ class JobAgentControllerTest {
     @DisplayName("GET /api/jobs: 超长关键词被拒（避免超长查询串触发网关规则）")
     void list_rejectsTooLongKeyword() throws Exception {
         mockMvc.perform(get("/api/jobs").param("keyword", "a".repeat(51)))
-                .andExpect(status().isOk())
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value(
                         org.hamcrest.Matchers.containsString("过长")));
@@ -182,7 +182,7 @@ class JobAgentControllerTest {
     @DisplayName("GET /api/jobs: 非法 recruitType 返回 400 并给出可选值（P3-03）")
     void list_rejectsUnknownRecruitType() throws Exception {
         mockMvc.perform(get("/api/jobs").param("recruitType", "ZZZ"))
-                .andExpect(status().isOk())
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value(
                         org.hamcrest.Matchers.containsString("招聘类型取值无效")))
@@ -245,7 +245,7 @@ class JobAgentControllerTest {
     void list_rejectsNonPositiveSize() throws Exception {
         for (String bad : new String[]{"-5", "0"}) {
             mockMvc.perform(get("/api/jobs").param("size", bad))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(400))
                     .andExpect(jsonPath("$.message").value(
                             org.hamcrest.Matchers.containsString("size ≥ 1")));

@@ -122,7 +122,7 @@
   --wb-glass-border: rgba(255, 255, 255, .78);
   --wb-glass-soft: rgba(255, 255, 255, .62);
   --wb-shadow: rgba(55, 43, 32, .055);
-  --wb-tabbar: rgba(255, 255, 255, .92);
+  --wb-tabbar: var(--c-surface);
   --wb-tabbar-shadow: rgba(57, 41, 30, .08);
 
   /* ── 阴影系统：更克制，避免浮夸 ── */
@@ -577,7 +577,7 @@ p {
   --wb-glass-border: rgba(255, 255, 255, .09);
   --wb-glass-soft: rgba(255, 255, 255, .04);
   --wb-shadow: rgba(0, 0, 0, .22);
-  --wb-tabbar: rgba(29, 32, 29, .94);
+  --wb-tabbar: var(--c-surface);
   --wb-tabbar-shadow: rgba(0, 0, 0, .22);
   /* 品牌色：提亮以便在深底上保持可读 */
   --brand-primary: #ff9566;

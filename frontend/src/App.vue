@@ -475,6 +475,8 @@
 
       <!-- 版本更新弹窗 -->
       <ChangelogDialog v-model:visible="showChangelog" @unread-change="hasUnreadChangelog = $event" />
+      <!-- 全局意见反馈弹窗（P2-04，v2.2.0）：支持游客免登录提交 -->
+      <FeedbackDialog v-model:visible="feedbackDialogVisible" />
 
       <!-- 全局 AI 任务中心（N3）：进行中 / 完成通知，常驻右下角，视图零改动 -->
       <AiTaskCenter />
@@ -494,6 +496,8 @@ import { authState, clearAuth, isAdmin } from './auth'
 import { logoutRequestConfig } from './utils/logout'
 import api from './api'
 import ChangelogDialog from './components/ChangelogDialog.vue'
+import FeedbackDialog from './components/FeedbackDialog.vue'
+import { feedbackDialogVisible, openFeedbackDialog } from './utils/feedbackDialog'
 import AiTaskCenter from './components/AiTaskCenter.vue'
 import MyTasksDrawer from './components/MyTasksDrawer.vue'
 import RouteErrorBoundary from './components/RouteErrorBoundary.vue'
@@ -501,7 +505,8 @@ import { CURRENT_VERSION } from './changelog'
 import { theme, toggleTheme as toggle } from './theme'
 import { ICONS, primaryNav, toolNav, buildMobileGroups } from './navigation'
 import type { NavItem } from './navigation'
-import { needRefresh, isOnline, applyUpdate, dismissUpdate } from './utils/pwa'
+import { needRefresh, applyUpdate, dismissUpdate } from './utils/pwa'
+import { isOnline } from './utils/onlineStatus'
 import { isWeakNetworkInfo, type ConnectionLike } from './utils/networkQuality'
 import { startTaskBadgeWatcher, taskBadgeCount } from './utils/taskBadge'
 import { openTaskDrawer } from './utils/myTasks'
@@ -814,11 +819,11 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
   terms: {
     title: '用户协议',
     html: `
-      <p class="legal-meta">版本 v1.0 · 生效日期 2026-12-12</p>
+      <p class="legal-meta">版本 v1.1 · 生效日期 2026-12-29</p>
       <h4>一、服务性质</h4>
       <p>OfferGo（AI 智能面试辅助平台，下称"本平台"）提供简历分析、JD 拆解、模拟面试、投递跟踪等辅助工具。所有 AI 生成内容仅供参考，不构成录用承诺、职业建议或法律意见。</p>
       <h4>二、账号与安全</h4>
-      <p>请妥善保管账号与密码。当前注册邮箱未经验证流程，请勿将其作为唯一的找回凭据；连续输错密码会触发临时锁定保护。平台可在账号违规时限制或终止服务。</p>
+      <p>请妥善保管账号与密码。平台已支持在个人中心绑定并验证邮箱；完成邮箱验证后，可通过「忘记密码 → 邮箱验证码」自助重置密码，也可使用「备用方式」凭用户名与绑定邮箱重置。连续输错密码会触发临时锁定保护。平台可在账号违规时限制或终止服务。</p>
       <h4>三、用户行为规范</h4>
       <p>请勿上传涉密、虚假或违法违规信息；不得利用平台进行自动化刷量、恶意请求或其他破坏服务的行为。</p>
       <h4>四、知识产权</h4>
@@ -834,7 +839,7 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
   privacy: {
     title: '隐私政策',
     html: `
-      <p class="legal-meta">版本 v1.0 · 生效日期 2026-12-12</p>
+      <p class="legal-meta">版本 v1.1 · 生效日期 2026-12-29</p>
       <h4>一、我们收集的信息</h4>
       <p>账号信息（用户名、可选邮箱）、简历文本、面试作答与评分记录、投递记录、必要的使用日志。</p>
       <h4>二、数据用途</h4>
@@ -844,7 +849,7 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
       <h4>四、数据存储</h4>
       <p>数据存储于平台数据库。上传的简历文件仅用于解析，解析完成后不保留原文件；「导出体检」只在本站服务端解析，不调用 AI、不保存文件。</p>
       <h4>五、数据保留与删除</h4>
-      <p>简历、面试记录、投递记录可随时在站内对应页面删除；导出备份请在「个人中心 → 数据与备份」操作。注销账号与全面清理请联系邮箱。</p>
+      <p>简历、面试记录、投递记录可随时在站内对应页面删除；导出备份请在「个人中心 → 数据与备份」操作。如需注销账号，可在「个人中心 → 危险区」自助注销（需密码与完整用户名二次确认），注销后账号与关联数据将被删除并清除登录状态。</p>
       <h4>六、Cookie 与本地存储</h4>
       <p>仅保存登录令牌与偏好设置（主题、记住用户名等），不用于跨站跟踪。</p>
       <h4>七、未成年人</h4>
@@ -857,19 +862,19 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
     title: '帮助中心 / FAQ',
     html: `
       <h4>1. 首次使用 AI 功能很慢？</h4>
-      <p>免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟。等待时页面会显示已用时长，可随时点「停止等待」稍后再试，已填内容不会丢失。</p>
+      <p>免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟。等待时页面会显示已用时长，可随时点「停止等待」稍后再试，已填内容不会丢失。服务状态可随时通过公开自检接口 <a href="https://interview-guide-backend.onrender.com/api/health" target="_blank" rel="noopener noreferrer">/api/health</a> 或 <a href="https://interview-guide-backend.onrender.com/health" target="_blank" rel="noopener noreferrer">/health</a> 自助查询（返回 status:UP 即后端正在运行）。</p>
       <h4>2. 免费额度有多少？</h4>
       <p>免费档有速率限制：常规 AI 接口每分钟 60 次、智能体对话每分钟 20 次，超限会提示稍后再试并给出建议等待秒数；个人中心可查看当前窗口剩余次数与重置时间。也可以在「个人中心 → AI 设置」配置自持 Key 提高稳定性。</p>
       <h4>3. 我的简历和数据存在哪里？</h4>
       <p>保存在平台数据库。简历文件解析后不保留原文件；可随时在站内删除，或在「个人中心」导出 JSON 备份。</p>
       <h4>4. 忘记密码怎么办？</h4>
-      <p>登录页 →「忘记密码？」，用注册用户名 + 邮箱自助重置。注册邮箱未经验证，请务必记牢密码；连续输错会临时锁定。</p>
+      <p>登录页 →「忘记密码？」默认使用邮箱验证码重置：输入用户名与已验证邮箱获取验证码后设置新密码；也可切换「备用方式」凭用户名 + 绑定邮箱重置。建议先在个人中心完成邮箱验证；连续输错密码会临时锁定保护。</p>
       <h4>5. 常见报错怎么处理？</h4>
       <p>提示"操作过于频繁"= 触发限流（全站 API 共用网关速率限制，不只是 AI 接口），页面会显示建议等待秒数，倒计时结束后再试；若出现「请完成安全验证」类页面，刷新浏览器完成验证即可。"AI 服务暂时不可用"或请求超时 = 后端冷启动或上游节点波动，通常 1–3 分钟内恢复；AI 长耗时操作超时后表单内会保留失败说明与「重试」按钮，也可到个人中心配置自持 Key。</p>
       <h4>6. 平台会替我投递简历吗？</h4>
       <p>不会。「投递助手」只整理定制要点、话术与检查清单，实际投递请点击官方申请入口自行完成。</p>
       <h4>7. 历史记录在哪里看？</h4>
-      <p>简历分析与模拟面试结果在「历史记录」页查看与删除；学习相关数据在「学习中心」。</p>
+      <p>模拟面试记录与复盘在「历史记录」（/history）页查看、导出与删除；简历分析结果与多版本对比请在「历史记录」页顶部的「简历分析记录」入口（/resume/history）查看。学习相关数据在「学习中心」。</p>
     `,
   },
   feedback: {
@@ -886,16 +891,9 @@ const LEGAL_HTML: Record<'terms' | 'privacy' | 'faq' | 'feedback' | 'about', { t
 
 function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about') {
   const map = LEGAL_HTML[type]
-  // C-07（v1.113.0）：意见反馈弹窗增加直达站内反馈表单的按钮，不再只给邮箱
+  // P2-04（v2.2.0）：意见反馈直接打开可提交的表单弹窗；游客免登录可提交，不再强制导向登录页
   if (type === 'feedback') {
-    ElMessageBox.confirm(map.html, map.title, {
-      confirmButtonText: '前往站内提交反馈',
-      cancelButtonText: '关闭',
-      dangerouslyUseHTMLString: true,
-      customClass: 'legal-dialog',
-    }).then(() => {
-      router.push({ path: '/profile', query: { section: 'feedback' } })
-    }).catch(() => {})
+    openFeedbackDialog()
     return
   }
   // ESC / 点遮罩关闭时 ElMessageBox 会 reject('cancel')，这里吞掉，
