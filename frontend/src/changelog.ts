@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.0'
+export const CURRENT_VERSION = '2.2.1'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,18 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.1',
+    date: '2026-12-29',
+    time: '19:43',
+    title: '带图评分 JSON 容错增强与出题数量约束修正',
+    tag: '问题修复',
+    summary: '修复附图识别成功但评分评语含代码英文引号时 JSON 解析易失败并误报「附图解析失败」的问题；强化多题出题数量硬约束。',
+    items: [
+      { text: '修复带图评分评语含英文双引号（如代码标识符）打断 JSON 时误判为「附图解析失败」：附图失败才降级纯文字；评分 JSON 增加字段级容错恢复，四个分数完整时免重试直接出分', level: 'user' },
+      { text: '修复模型照搬示例只返回 1 道题导致题目数量少于设定的问题：出题提示词明确数组长度必须严格等于所选题目数量', level: 'user' },
+    ],
+  },
   {
     version: '2.2.0',
     date: '2026-12-29',

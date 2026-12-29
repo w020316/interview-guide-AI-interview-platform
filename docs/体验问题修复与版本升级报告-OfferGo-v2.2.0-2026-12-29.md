@@ -49,3 +49,24 @@
    - `/progress` 空态显示 `0 / — / — / —`；
    - 海外远程不显示误导社招计数并显示口径说明；离线禁用搜索/刷新、恢复在线重新可用；
    - 模拟面试默认 `language=zh-CN` 透传出题、上传 PNG → 带图 503 显示诱因文案与降级按钮 → 点击「移除图片仅按文字评估」立即出 76 分且保留原作答文字。截图留存 `D:/xm/e2e/shots-220/`。
+
+---
+
+## 五、线上部署与真机/接口复验记录（v2.2.0 → v2.2.1）
+
+- 首次推送 commit `4307aa8`：CI 5 项 check runs 全部 `success`（Backend Maven Test、Frontend Vitest+Build 含覆盖率与 npm audit、Keepalive Guard、Cloudflare Pages、Supabase Preview）。Cloudflare Pages 部署后线上 `/` 响应头实测为 `permissions-policy: geolocation=(), microphone=(self), camera=()`、`content-security-policy: ... worker-src 'self' blob: ...`。
+- 线上前端真机 Chrome 直连复验（`offergo.pages.dev`，2/2 通过）：`document.featurePolicy.allowsFeature('microphone') === true`；`/`、`/jobs`、`/login` 全程 0 条 CSP 错误；`/heartbeat-worker.js` 在真实线上 CSP 下 Worker 正常回传心跳；FAQ v1.1 新条款与 `/api/health` 自查链接、历史页简历直达链接生效；游客反馈弹窗在视口顶层 `elementFromPoint` 命中验证通过（截图 `D:/xm/e2e/shots-live-220/`）；`scripts/verify-release.mjs --live` 确认线上入口 chunk 含 `2.2.0`。
+- 后端 Render deployment `8929350491` 于 19:39:26 状态 `success`，随后 `/api/info` 返回 `version=2.2.0`。线上后端行为指纹复验 **7/7 通过**：
+  1. `/api/info` `version=2.2.0`；
+  2. 匿名 `GET /health` 200 UP、`/api/health` 200 UP、`/actuator/info` 匿名 401（`size=0`/`page=-1` 真 HTTP 400）；
+  3. `GET /api/jobs?size=1000` 返回 `size=50`、`sizeClamped=true` 与中文 `sizeNote`；
+  4. `/api/admin/metrics` 返回 `scopeNote`/`startedAt`/`uptimeSeconds`；`/api/admin/users?excludeTest=true` 默认隐藏 **78 个**疑似测试账号且当前页 0 漏网；`/api/admin/ai-usage?excludeTest=true` 排行榜不再被测试账号占据；`/api/admin/sources` 返回的数据源异常文案 0 处原始 `I/O error`/内部域名泄漏；
+  5. `POST /api/session/create` 传「正常字符串」返回 `code=400`「请填写真实的岗位名称…」且会话总数保持不变（4→4，不产生僵尸会话）；
+  6. 中文岗位真实 AI 出题 5.75s 返回题干全中文（100% 含简体中文字符）；
+  7. 上传真实 PNG 代码截图后带图评估：**18.1s 返回 HTTP 200，综合分 76（不再是 503）**。
+- **线上深验发现并立即修复（v2.2.1）**：第 7 项首次返回时 `degradedNote` 显示「附图解析失败」。用无界面 Edge 只读拉取 Render 服务端日志核实：视觉 `glm-4v-flash` 实际**已成功识别出代码中的 `Integer.MAX_VALUE - b`**，失败发生在随后的文本评分输出——模型给 `"Integer.MAX_VALUE"` 加了内层英文双引号打断 JSON 数组，修复与重试均失败后，被同块 try/catch 误标成「附图解析失败」并降级重评。针对性修复（v2.2.1）：
+  1. `evaluateAnswerWithImage` 将 `describeImage` 的 try/catch 与 `doEvaluate` 分离，只有视觉本身失败才降级并写 `imageNote`；
+  2. `validateOrRetry` 增加评分专用 `tryRecoverEvaluationFields` 字段级容错恢复（四个数值分齐全且合法时直接重建标准 JSON 并走加权归一化，免重试），提示词明确「代码标识符用《》或直接写文本，严禁内层英文双引号」；
+  3. 出题提示词补数量硬约束「数组恰好包含 count 个题目对象」（解决模型照搬 1 个对象的示例导致少出题）。
+  v2.2.1 版本号四处同步，本地后端全量 `clean test` 全绿且 JaCoCo 通过，前端 `verify-release.mjs` 全过。
+- **P2-04 游客反馈线上写入+管理闭环**：旧 `POST /api/feedback` 匿名仍 401；新 `POST /api/feedback/public` 匿名返回 200 且落库 `userId=null`、`[游客反馈 · 页面 ...]` 前缀正确（记录 id=2）；管理员接口随即标记为 `RESOLVED` 并附说明，后台无遗留待办测试工单。

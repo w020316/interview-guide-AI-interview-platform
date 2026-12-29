@@ -211,7 +211,9 @@ public class InterviewService {
                     .append("3. 字符串值内禁止裸换行符、回车符、制表符\n")
                     .append("3.1 referenceAnswer 与 keyPoints 在前端是按纯文本原样展示的，必须保持纯文本：不要出现任何 Markdown 语法（星号加粗、井号标题、短横线列表、反引号代码、竖线表格等）；需要分点时用分号或「1）2）」这类纯文本写法\n")
                     .append("4. 不要输出注释、解释、前后缀文字\n")
-                    .append("5. 输出格式：\n")
+                    .append("4.1 数量硬约束：JSON 数组长度必须严格等于 ").append(count)
+                    .append("（必须包含恰好 ").append(count).append(" 个题目对象，一个都不能少）\n")
+                    .append("5. 输出格式（仅为单题结构示例，实际数组必须按第 4.1 条放入 ").append(count).append(" 个对象）：\n")
                     .append("[{\"question\":\"请介绍你的项目架构\",\"category\":\"项目深挖\",\"difficulty\":\"MEDIUM\",\"keyPoints\":[\"考察点1\"],\"referenceAnswer\":\"参考答案要点\"}]")
                     .toString();
 
@@ -308,9 +310,9 @@ public class InterviewService {
                     .append("   严禁使用英文双引号 —— 它会破坏 JSON 结构，导致整段评分无法解析\n\n")
                     .append("【输出要求（务必严格遵守）】\n")
                     .append("1. 直接输出 JSON，不要任何 Markdown 代码块、不要 ```json 标记\n")
-                    .append("2. 所有字符串必须使用 ASCII 双引号 \"，禁止使用单引号 ' 或中文引号\n")
-                    .append("3. 字符串值内部禁止出现英文双引号 \" 与单引号 '：引用用户原话请用书名号《》包裹，\n")
-                    .append("   这是硬性要求，违反会导致整段评分无法解析\n")
+                    .append("2. JSON 结构只用最外层 ASCII 双引号包裹字段名与字符串值；字符串值内容内部严禁出现任何英文双引号或单引号\n")
+                    .append("3. 引用用户原话或代码标识符（如 Integer.MAX_VALUE、volatile）请直接写出或用书名号《》包裹（例如：《Integer.MAX_VALUE》），\n")
+                    .append("   绝对不要给标识符再加英文双引号——这是最常见的 JSON 破坏原因\n")
                     .append("4. 不要输出任何注释、解释、前后缀文字\n")
                     .append("5. 输出格式：\n")
                     .append("{\"overallScore\":75,\"completeness\":70,\"accuracy\":80,\"expression\":75,\"strengths\":[\"优点1\"],\"weaknesses\":[\"不足1\"],\"improvements\":[\"建议1\"]}")
@@ -374,14 +376,17 @@ public class InterviewService {
             return doEvaluate(question, userAnswer, referenceAnswer, null,
                     "当前附图识别服务暂不可用，本次已按你的文字作答完成评估（未计入图片内容）");
         }
+        String imageDescription;
         try {
-            String imageDescription = imageVisionService.describeImage(imageUrl);
-            return doEvaluate(question, userAnswer, referenceAnswer, imageDescription, null);
+            imageDescription = imageVisionService.describeImage(imageUrl);
         } catch (Exception e) {
+            // 只对「视觉识别本身失败」降级纯文字评估；后续文本评分若失败须如实暴露或走评分自身修复，
+            // 不得把评分异常误标成「附图解析失败」。
             log.warn("附图视觉识别失败，自动降级为纯文字评估：{}", e.getMessage());
             return doEvaluate(question, userAnswer, referenceAnswer, null,
                     "附图解析失败，本次已自动降级为仅按文字作答评估（可移除图片直接练习，或稍后重试图文评估）");
         }
+        return doEvaluate(question, userAnswer, referenceAnswer, imageDescription, null);
     }
 
     /** 评分 JSON 校验用（字段少、结构固定，独立实例足够，避免与全局 ObjectMapper 配置耦合） */
@@ -433,6 +438,13 @@ public class InterviewService {
         if (isValidEvaluation(repaired)) {
             return normalizeOverallScore(repaired);
         }
+        // v2.2.1：代码标识符带内层英文引号（如 "...\"Integer.MAX_VALUE\"..."）打断数组字符串时，
+        // 四个数值分数通常完好——先做字段级宽容恢复，避免白烧一次重试或误判 503。
+        String recoveredFirst = tryRecoverEvaluationFields(repaired);
+        if (recoveredFirst != null) {
+            log.warn("{} 标准 JSON 修复未通过，已从字段级恢复四个分数与评语（免重试）", context);
+            return normalizeOverallScore(recoveredFirst);
+        }
         log.warn("{} 输出非法 JSON（已尝试修复），重试一次。原文前 200 字：{}",
                 context, TextUtil.truncate(raw, 200));
 
@@ -447,9 +459,63 @@ public class InterviewService {
         if (isValidEvaluation(retryRepaired)) {
             return normalizeOverallScore(retryRepaired);
         }
+        String recoveredRetry = tryRecoverEvaluationFields(retryRepaired);
+        if (recoveredRetry != null) {
+            log.warn("{} 重试后 JSON 仍破损，已从字段级恢复四个分数与评语", context);
+            return normalizeOverallScore(recoveredRetry);
+        }
         log.error("{} 重试后仍非法，放弃本次评分。原文前 200 字：{}",
                 context, TextUtil.truncate(retryRaw, 200));
         throw new com.example.interview.common.BusinessException("AI 评分结果格式异常，请稍后重试");
+    }
+
+    private static final java.util.regex.Pattern NUM_SCORE_CACHE = java.util.regex.Pattern.compile(
+            "\"(overallScore|completeness|accuracy|expression)\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+
+    /**
+     * 字段级宽容恢复（仅限评分结构）：四个分数字段都能提取到数值时重建标准 JSON；
+     * 评语数组按引号片段提取可读文本段，无法提取时给空数组（不伪造评语）。失败返回 null。
+     */
+    static String tryRecoverEvaluationFields(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        java.util.Map<String, Integer> scores = new java.util.HashMap<>();
+        java.util.regex.Matcher m = NUM_SCORE_CACHE.matcher(raw);
+        while (m.find()) {
+            double v = Double.parseDouble(m.group(2));
+            if (v < 0 || v > 100) return null;
+            scores.put(m.group(1), (int) Math.round(v));
+        }
+        for (String f : EVAL_NUMERIC_FIELDS) {
+            if (!scores.containsKey(f)) return null;
+        }
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode node = EVAL_MAPPER.createObjectNode();
+            node.put("overallScore", scores.get("overallScore"));
+            node.put("completeness", scores.get("completeness"));
+            node.put("accuracy", scores.get("accuracy"));
+            node.put("expression", scores.get("expression"));
+            for (String arrField : new String[]{"strengths", "weaknesses", "improvements"}) {
+                com.fasterxml.jackson.databind.node.ArrayNode arr = node.putArray(arrField);
+                int idx = raw.indexOf("\"" + arrField + "\"");
+                if (idx < 0) continue;
+                int lb = raw.indexOf('[', idx);
+                int rb = lb >= 0 ? raw.indexOf(']', lb) : -1;
+                if (lb < 0 || rb < 0 || rb <= lb) continue;
+                String seg = raw.substring(lb + 1, rb);
+                java.util.regex.Matcher sm = java.util.regex.Pattern.compile("\"([^\"]{4,})\"?").matcher(seg);
+                int added = 0;
+                while (sm.find() && added < 5) {
+                    String item = sm.group(1).replaceAll("^[\\s,，;；]+|[\\s,，;；]+$", "").trim();
+                    if (item.length() >= 4) {
+                        arr.add(item);
+                        added++;
+                    }
+                }
+            }
+            return EVAL_MAPPER.writeValueAsString(node);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 提示词声明的三维权重：完整性 30% / 准确性 40% / 表达能力 30% */

@@ -523,6 +523,54 @@ class InterviewServiceTest {
     }
 
     @Nested
+    @DisplayName("v2.2.1 评分 JSON 内层引号容错恢复与视觉归因边界")
+    class EvaluationJsonRecovery {
+
+        @Test
+        @DisplayName("评语数组里标识符带内层英文引号打断 JSON 时，字段级恢复直接出分且免重试、不误挂 imageNote")
+        void brokenInnerQuoteJson_recoversWithoutRetryOrWrongImageNote() {
+            // 真实线上复现形状："Integer 前被提前闭合引号 → expecting comma at 'I'
+            String broken = "{\"overallScore\":75,\"completeness\":70,\"accuracy\":80,\"expression\":75,"
+                    + "\"strengths\":[\"能意识到整数溢出边界 \"Integer.MAX_VALUE\" 的判断\"],"
+                    + "\"weaknesses\":[\"注释补充不够\"],\"improvements\":[\"建议补充说明\"]}";
+            when(callResponseSpec.content()).thenReturn(broken);
+
+            String result = service.evaluateAnswerWithImage("整数相加边界", "做了溢出判断", "参考", "https://x/pic.png");
+
+            assertThat(result).isNotNull();
+            com.fasterxml.jackson.databind.JsonNode node = JsonRepairUtilTestMapper.read(result);
+            assertThat(node.get("overallScore").asInt()).isEqualTo(76); // 70*0.3+80*0.4+75*0.3=75.5 按既有加权规则四舍五入为 76
+            assertThat(node.get("imageNote")).isNull(); // 视觉识别本身成功，不得误标为附图失败
+            verify(imageVisionService).describeImage("https://x/pic.png");
+            verify(chatClient, times(1)).prompt(); // 免掉第二次重试调用
+        }
+
+        @Test
+        @DisplayName("非评分字段或分数缺失时不强行恢复，仍走重试/报错逻辑")
+        void missingNumericFields_noLenientRecovery() {
+            assertThat(InterviewService.tryRecoverEvaluationFields("{\"overallScore\":80}")).isNull();
+            assertThat(InterviewService.tryRecoverEvaluationFields("{\"overallScore\":80,\"completeness\":70,\"accuracy\":80,\"expression\":75}")).isNotNull();
+        }
+
+        @Test
+        @DisplayName("出题提示词包含严格数量约束（数组恰好 count 个对象）")
+        void questionPrompt_hasStrictCountRule() {
+            when(callResponseSpec.content()).thenReturn("[]");
+            service.generateQuestions(USER_ID, RESUME, JOB, 3, "", "", true, "zh-CN");
+            org.mockito.ArgumentCaptor<String> cap = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(chatClientRequestSpec).user(cap.capture());
+            assertThat(cap.getValue()).contains("恰好 3 个题目对象");
+        }
+    }
+
+    private static final class JsonRepairUtilTestMapper {
+        static com.fasterxml.jackson.databind.JsonNode read(String s) {
+            try { return new com.fasterxml.jackson.databind.ObjectMapper().readTree(s); }
+            catch (Exception e) { throw new AssertionError(e); }
+        }
+    }
+
+    @Nested
     @DisplayName("generateFollowUp 针对性追问")
     class GenerateFollowUp {
 
