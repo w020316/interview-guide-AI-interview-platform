@@ -3,7 +3,7 @@
     <section class="summit" aria-labelledby="welcome">
       <img src="../assets/summit.webp" alt="" fetchpriority="high" width="2400" height="640">
       <div class="welcome">
-        <h1 id="welcome">{{ greeting }}，{{ username }}<svg viewBox="0 0 44 42" aria-hidden="true">
+        <h1 id="welcome"><span class="greet-prefix">{{ greeting }}，</span><span class="welcome-name" :title="username">{{ username }}</span><svg viewBox="0 0 44 42" aria-hidden="true">
           <path d="M7 19 10 4M18 23 32 9M23 34l16-5" fill="none" stroke="var(--sun)" stroke-width="5" stroke-linecap="round"/>
         </svg></h1>
         <p>每一次认真准备，都让你离理想的 Offer 更近一步。</p>

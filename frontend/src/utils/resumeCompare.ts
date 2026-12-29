@@ -9,6 +9,8 @@ export interface ResumeVersion {
   createdAt?: string | null
   overallScore: number
   dimensions: Array<{ name: string; score: number }>
+  /** 修改建议列表（analysisResult.improvements），可选 */
+  improvements?: string[]
 }
 
 export interface DimDiff {
@@ -23,10 +25,35 @@ export interface DimDiff {
   better: 'a' | 'b' | 'tie' | 'none'
 }
 
+export interface ImprovementChanges {
+  /** 版本 B 相比版本 A 新增的建议 */
+  added: string[]
+  /** 版本 A 有、版本 B 已不再出现的建议（可能已解决或表达调整） */
+  removed: string[]
+  /** 两个版本是否都提供了建议列表数据 */
+  hasSuggestionData: boolean
+}
+
 export interface CompareResult {
   /** 综合分差异 B - A，四舍五入取整 */
   overallDiff: number
   rows: DimDiff[]
+  /** 修改建议的差异（副标题承诺「对比评分和建议」） */
+  improvementChanges: ImprovementChanges
+}
+
+function normList(list?: string[]): string[] {
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of list) {
+    const s = typeof item === 'string' ? item.trim() : ''
+    if (s && !seen.has(s)) {
+      seen.add(s)
+      out.push(s)
+    }
+  }
+  return out
 }
 
 /** 维度对齐 + 差异计算：A 为基线（较早），B 为对比（较晚） */
@@ -54,5 +81,13 @@ export function compareResume(a: ResumeVersion, b: ResumeVersion): CompareResult
     return { name, a: v.a ?? null, b: v.b ?? null, diff, better }
   })
 
-  return { overallDiff, rows }
+  const aImp = normList(a.improvements)
+  const bImp = normList(b.improvements)
+  const improvementChanges: ImprovementChanges = {
+    added: bImp.filter((s) => !aImp.includes(s)),
+    removed: aImp.filter((s) => !bImp.includes(s)),
+    hasSuggestionData: a.improvements != null || b.improvements != null,
+  }
+
+  return { overallDiff, rows, improvementChanges }
 }

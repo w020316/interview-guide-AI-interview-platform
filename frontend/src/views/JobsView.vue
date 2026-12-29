@@ -189,8 +189,8 @@
       </div>
     </div>
 
-    <!-- 错误态（与空态区分：加载失败可重试） -->
-    <div v-else-if="loadError" class="empty-state">
+    <!-- 错误态（与空态区分：仅首次无历史结果时用整页错误；已有结果时保留列表 + 顶部重试条） -->
+    <div v-else-if="loadError && !jobs.length" class="empty-state">
       <div class="empty-icon-wrap is-warn" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
           <path d="M12 9v4 M12 17h.01 M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
@@ -252,13 +252,23 @@
          此前「共 N 条」也随之消失，用户无法判断搜索命中多少。
          CLS 修复：这一行改为「常驻占位」——加载中就占住高度，数据到达只换文字，
          否则计数条插入会把下方列表整体下推（线上实测 CLS 0.12）。 -->
-    <div v-if="!favoriteMode && !matchActive" class="list-summary" role="status">
-      <template v-if="displayJobs.length">
+    <div v-if="!favoriteMode && !matchActive" class="list-summary" :class="{ 'is-loading': loading }" role="status" aria-live="polite">
+      <template v-if="loading">
+        {{ keyword.trim() ? `正在搜索「${keyword.trim()}」…` : '正在加载岗位…' }}
+      </template>
+      <template v-else-if="displayJobs.length">
         共 <b>{{ total }}</b> 条
-        <template v-if="keyword.trim()"> · 搜索「{{ keyword.trim() }}」</template>
+        <template v-if="appliedKeyword"> · 搜索「{{ appliedKeyword }}」</template>
         <template v-if="hideExpired"> · 已隐藏截止岗位</template>
+        <template v-if="loadError"> · 上次成功结果</template>
       </template>
       <span v-else class="summary-placeholder" aria-hidden="true">&nbsp;</span>
+    </div>
+
+    <!-- 失败但保留了上次结果时：明确告知并提供一键重试（QA 缺失项：普通业务请求保留上次结果+重试） -->
+    <div v-if="!loading && loadError && jobs.length && !matchActive" class="jobs-stale-bar" role="alert">
+      <span>本次搜索/筛选未成功，已保留上次加载的岗位列表。</span>
+      <BaseButton variant="ghost" size="sm" @click="fetchJobs">重试本次查询</BaseButton>
     </div>
 
     <!-- 岗位列表（P0 修复）：此处必须是独立条件，不能接在「结果计数」后面做 v-else。
@@ -267,7 +277,7 @@
          v1.106.1：加载中必须同时隐藏旧列表。此前骨架屏与上一批结果同时渲染，
          切换「海外远程」等分栏时旧分类的国内岗位会继续留在页面上，
          被误读为「海外远程里混进了国内岗」（线上体验测试 P2）。 -->
-    <div v-if="!loading && !loadError && !matching && displayJobs.length > 0" class="job-list fade-in-up" v-auto-animate>
+    <div v-if="!loading && !matching && displayJobs.length > 0" class="job-list fade-in-up" v-auto-animate>
       <!-- 岗位卡（v1.91.4 重构）：**卡片本身不再是可点控件**。
            原实现是 div[role=button] + tabindex，卡内又嵌了收藏按钮 / 地图链接 / 立即申请，
            属「交互控件嵌套交互控件」——ARIA 明确禁止 button 角色含可聚焦后代，
@@ -673,6 +683,8 @@ const route = useRoute()
 const recruitType = ref('AUTUMN')
 /** 支持 404 页/外部链接直接带 ?q= 发起搜索 */
 const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
+/** 上一次成功返回结果的查询词：避免用户改输入框或搜索中途用新 keyword 配旧 total 混显 */
+const appliedKeyword = ref(keyword.value)
 const industry = ref('')
 const jobType = ref('')
 const location = ref('')
@@ -1187,6 +1199,7 @@ async function fetchJobs() {
     // 展示层去重（体验审计 #3）：同一页内同公司+同岗位+同地点只保留一张卡片
     jobs.value = dedupeJobs(asArray<JobPosting>(data?.items))
     total.value = fetchedTotal
+    appliedKeyword.value = keyword.value.trim()
     // C5：切换筛选后总数变小会让当前页越界（列表空白但页码显示「第 4 / 3 页」），
     // 收敛到最后一页重取；修正后的页码必然在界内，不会二次触发
     if (fetchedTotal > 0 && page.value > 0 && page.value * pageSize >= fetchedTotal) {
@@ -2098,6 +2111,25 @@ onMounted(() => {
   flex-direction: column;
   gap: 12px;
   padding: 4px 0;
+}
+
+.list-summary.is-loading {
+  color: var(--brand-primary);
+  font-weight: 500;
+}
+.jobs-stale-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
 }
 
 .sk-card {

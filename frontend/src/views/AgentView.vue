@@ -158,9 +158,20 @@ const loadingConversation = ref(false)
 const convGuard = createLatestGuard()
 let abortController: AbortController | null = null
 let coldRetried = false // 冷启动已重试标记：整个页面生命周期仅唤醒一次
+/**
+ * 流代数令牌（QA 2026-12-29 P1-4）：
+ * 每次发送、新对话、切换会话、手动停止都会递增。旧流的 token / meta / finally
+ * 只有在自己仍是当前代数时才允许写视图状态 —— 从根上杜绝旧流往新会话里灌字、
+ * 或旧流的 finally 把新流刚置上的 streaming=true 改回 false。
+ */
+let streamSeq = 0
+/** 会话列表拉取序号：先发后至的旧响应不得覆盖新列表（或抹掉刚本地插入的会话） */
+let convFetchSeq = 0
 
 onBeforeUnmount(() => {
-  // 离开页面时终止进行中的 SSE 流，避免继续更新已卸载组件
+  // 离开页面时终止进行中的 SSE 流并作废其回调
+  streamSeq++
+  convGuard.begin()
   abortController?.abort()
   abortController = null
   if (convRefreshTimer) clearTimeout(convRefreshTimer)
@@ -210,7 +221,19 @@ function handleAuthFailure(status: number): boolean {
   return false
 }
 
+function dedupeConversations(list: ConversationItem[]): ConversationItem[] {
+  const seen = new Set<number>()
+  const out: ConversationItem[] = []
+  for (const item of list) {
+    if (!item || typeof item.id !== 'number' || seen.has(item.id)) continue
+    seen.add(item.id)
+    out.push(item)
+  }
+  return out
+}
+
 async function fetchConversations() {
+  const fetchTicket = ++convFetchSeq
   try {
     const res = await fetch(`${apiBaseUrl}/api/agent/conversations`, {
       cache: 'no-store',
@@ -218,21 +241,22 @@ async function fetchConversations() {
     })
     if (handleAuthFailure(res.status)) return
     if (!res.ok) {
-      conversationsLoaded.value = true
+      if (fetchTicket === convFetchSeq) conversationsLoaded.value = true
       return
     }
     const body = await res.json()
-    conversations.value = body?.data || []
+    if (fetchTicket !== convFetchSeq) return
+    conversations.value = dedupeConversations(Array.isArray(body?.data) ? body.data : [])
   } catch {
     // 会话列表加载失败不阻断主流程
   } finally {
-    // 无论成败，首次加载都已结束——否则「暂无历史会话」永远不出现
-    conversationsLoaded.value = true
+    if (fetchTicket === convFetchSeq) conversationsLoaded.value = true
   }
 }
 
 async function loadConversation(id: number) {
-  if (streaming.value) return
+  // 进行中的流先终止再切换：旧流的 token/meta 不允许落进新打开的会话
+  if (streaming.value || thinking.value) stopStreaming()
   const ticket = convGuard.begin()
   // C8：先把「当前会话」切过去，再取消息。
   // 此前 conversationId 只在请求成功后才赋值，慢网下加载期间发出的消息会带着
@@ -263,7 +287,6 @@ async function loadConversation(id: number) {
 }
 
 async function removeConversation(id: number) {
-  if (streaming.value) return
   try {
     const confirmed = await ElMessageBox.confirm('确定删除该会话吗？历史消息将一并清除', '删除会话', {
       type: 'warning',
@@ -271,28 +294,37 @@ async function removeConversation(id: number) {
       cancelButtonText: '取消',
     }).then(() => true).catch(() => false)
     if (!confirmed) return
+    if (streaming.value && conversationId.value === id) {
+      stopStreaming()
+    }
     const res = await fetch(`${apiBaseUrl}/api/agent/conversations/${id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authState.token}` },
     })
     if (handleAuthFailure(res.status)) return
     if (!res.ok) throw new Error('delete failed')
+    conversations.value = conversations.value.filter((c) => c.id !== id)
     if (conversationId.value === id) {
       newConversation()
     }
-    fetchConversations()
+    void fetchConversations()
   } catch {
     ElMessage.error('删除失败')
   }
 }
 
 function newConversation() {
+  // P1-4：先终止并作废进行中的流，再清空视图——否则「正在分析并调用工具...」
+  // 与后续 token 会继续渲染在新对话的欢迎语下方，且 meta 会把旧 conversationId 写回来。
+  stopStreaming()
   // C8：作废在途的历史加载——否则刚点「新会话」，上一个会话的消息会晚一步填进来
   convGuard.begin()
+  convFetchSeq++
   loadingConversation.value = false
   conversationId.value = null
   messages.value = []
   input.value = ''
+  sendError.value = ''
 }
 
 /** Enter 发送；中文输入法组合态（选词）的回车不触发发送 */
@@ -313,6 +345,7 @@ async function copyMsg(text: string) {
 }
 
 function stopStreaming() {
+  streamSeq++
   abortController?.abort()
   abortController = null
   streaming.value = false
@@ -341,6 +374,10 @@ async function send(preset?: string) {
     window.location.href = '/login?redirect=' + encodeURIComponent('/agent')
     return
   }
+
+  const mySeq = ++streamSeq
+  const originConvId = conversationId.value
+  const isCurrentStream = () => mySeq === streamSeq
 
   input.value = ''
   messages.value.push({ role: 'user', content: text })
@@ -385,7 +422,7 @@ async function send(preset?: string) {
      *  必须取回 push 之后数组里的那个代理再写，流式文本才会随时间出现 */
     let assistantRef: ChatMessage | null = null
     const ensureBubble = () => {
-      if (!bubblePushed) {
+      if (!bubblePushed && isCurrentStream()) {
         bubblePushed = true
         thinking.value = false
         messages.value.push(assistantMsg)
@@ -396,7 +433,7 @@ async function send(preset?: string) {
     let pendingText = ''
     let lastFlushAt = 0
     const flushTokens = (force = false) => {
-      if (!pendingText || !assistantRef) return
+      if (!pendingText || !assistantRef || !isCurrentStream()) return
       const now = performance.now()
       if (!force && now - lastFlushAt < STREAM_FLUSH_MS) return
       lastFlushAt = now
@@ -417,18 +454,26 @@ async function send(preset?: string) {
     const decoder = new TextDecoder()
     while (true) {
       const { done, value } = await reader.read()
+      if (!isCurrentStream()) {
+        try { await reader.cancel() } catch { /* 忽略取消异常 */ }
+        break
+      }
       if (done) break
       for (const evt of parser.feed(decoder.decode(value, { stream: true }))) {
+          if (!isCurrentStream()) break
           if (evt.event === 'meta') {
           try {
             const meta = JSON.parse(evt.data)
-            if (meta.conversationId) {
-              conversationId.value = meta.conversationId
-              // 会话列表即时本地落位：不等整轮流结束就能在左侧看到当前会话
+            if (meta.conversationId && typeof meta.conversationId === 'number') {
+              // 仅当视图仍停留在发起流时的上下文（新会话 null 或本会话 id）才回填，
+              // 绝不把用户后来切到的别的会话 id 覆盖掉。
+              if (conversationId.value === originConvId || conversationId.value === meta.conversationId) {
+                conversationId.value = meta.conversationId
+              }
               if (!conversations.value.some((c) => c.id === meta.conversationId)) {
                 conversations.value = [
                   { id: meta.conversationId, title: text.slice(0, 20), updatedAt: new Date().toISOString() },
-                  ...conversations.value,
+                  ...conversations.value.filter((c) => c.id !== meta.conversationId),
                 ]
               }
             }
@@ -447,41 +492,44 @@ async function send(preset?: string) {
     // 流结束后冲刷 decoder 的尾部字节。正常 SSE 以 `\n\n` 收尾，此处通常为空；
     // 但连接被提前关闭时可能残留半个多字节字符，冲刷后交给 parser 统一收尾，
     // 避免「最后半个字丢失」与「残留字节泄漏到下一次请求」两种隐患。
-    const tail = decoder.decode()
-    if (tail) {
-      for (const evt of parser.feed(tail)) {
+    if (isCurrentStream()) {
+      const tail = decoder.decode()
+      if (tail) {
+        for (const evt of parser.feed(tail)) {
+          if (evt.event === 'token' && bubblePushed) pendingText += evt.data
+        }
+      }
+      for (const evt of parser.flush()) {
         if (evt.event === 'token' && bubblePushed) pendingText += evt.data
       }
+      flushTokens(true)
     }
-    for (const evt of parser.flush()) {
-      if (evt.event === 'token' && bubblePushed) pendingText += evt.data
-    }
-    flushTokens(true)
 
-    if (errorMsg) {
+    if (errorMsg && isCurrentStream()) {
       ElMessage.error(errorMsg)
       if (bubblePushed && !assistantMsg.content) {
         messages.value = messages.value.filter((m) => m !== assistantMsg)
       }
     }
-    if (!bubblePushed && !errorMsg) {
+    if (!bubblePushed && !errorMsg && isCurrentStream()) {
       ElMessage.warning('未收到回复，请重试')
     }
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {
-      // 用户主动停止，静默
-    } else if (e instanceof TypeError && !coldRetried) {
+      // 用户主动停止 / 切换会话 / 新对话：静默退出
+    } else if (e instanceof TypeError && !coldRetried && isCurrentStream()) {
       // 冷启动自动重试：网络层断开（后端休眠），唤醒后再试一次（整个生命周期仅一次）
       coldRetried = true
       // 复位流控标志，否则第245行 send() 的 `streaming` 守卫会直接拦截本次重试，导致重试永远不执行
       streaming.value = false
-      abortController = null
+      if (abortController === controller) abortController = null
       try {
         ElMessage.info('后端服务正在冷启动（通常 1–3 分钟），正在唤醒，请稍候...')
         const wake = new AbortController()
         const wakeTimer = setTimeout(() => wake.abort(), 100000)
         await fetch(`${apiBaseUrl}/api/info`, { signal: wake.signal })
         clearTimeout(wakeTimer)
+        if (!isCurrentStream()) return
         // 移除本次已推入的用户消息与空气泡，交由重试重新发起
         messages.value = messages.value.filter((m) => !(m.role === 'user' && m.content === text))
         const last = messages.value[messages.value.length - 1]
@@ -490,26 +538,29 @@ async function send(preset?: string) {
         }
         await send(text)
       } catch {
-        ElMessage.error('后端唤醒失败，请稍后重试')
+        if (isCurrentStream()) ElMessage.error('后端唤醒失败，请稍后重试')
       }
-    } else if (e instanceof Error && e.name !== 'AbortError') {
+    } else if (e instanceof Error && e.name !== 'AbortError' && isCurrentStream()) {
       ElMessage.error('网络异常，请检查网络后重试')
     }
   } finally {
-    // C9：连接被提前切断（无 done 事件）时，半截回答必须明确告知，
-    // 不能静默留在气泡里让用户以为回答就到这里
-    const wasAborted = controller?.signal.aborted === true
-    streaming.value = false
-    thinking.value = false
-    abortController = null
-    if (bubblePushed && !completed && !wasAborted && !errorMsg) {
-      ElMessage.warning('回答可能不完整（连接提前结束），建议重新发送')
+    // 关键：旧流的 finally 绝不覆盖新流/新对话的状态（否则新流 streaming 会被旧流清掉）
+    if (isCurrentStream()) {
+      // C9：连接被提前切断（无 done 事件）时，半截回答必须明确告知，
+      // 不能静默留在气泡里让用户以为回答就到这里
+      const wasAborted = controller?.signal.aborted === true
+      streaming.value = false
+      thinking.value = false
+      if (abortController === controller) abortController = null
+      if (bubblePushed && !completed && !wasAborted && !errorMsg) {
+        ElMessage.warning('回答可能不完整（连接提前结束），建议重新发送')
+      }
+      scrollToBottom()
     }
+    // 会话列表始终安全刷新一次（内部带最新请求守卫与 id 去重，不影响消息视图）
     void fetchConversations()
-    // 首次会话标题由后端异步精炼生成：延迟再拉一次让新标题与 updatedAt 排序收敛
     if (convRefreshTimer) clearTimeout(convRefreshTimer)
     convRefreshTimer = setTimeout(() => { void fetchConversations() }, 1500)
-    scrollToBottom()
   }
 }
 

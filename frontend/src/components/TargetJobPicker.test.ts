@@ -114,4 +114,43 @@ describe('TargetJobPicker', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: previousHeight })
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
   })
+
+  it('QA 2026-12-29 P1-1：外部按钮 click（无 pointerdown/focusout）与自定义关闭事件都会收起浮层', async () => {
+    const wrapper = mountPicker()
+    const outsideBtn = document.createElement('button')
+    outsideBtn.textContent = '开始分析'
+    document.body.appendChild(outsideBtn)
+    try {
+      await wrapper.find('input').setValue('Java')
+      expect(wrapper.find('.tjp-panel').exists()).toBe(true)
+
+      // 模拟合成 click()：只派发 click，不触发 pointerdown 与 focusout
+      outsideBtn.click()
+      await nextTick()
+      expect(wrapper.find('.tjp-panel').exists()).toBe(false)
+
+      // 再次展开后由业务方主动发事件关闭（如开始分析提交）
+      await wrapper.find('input').setValue('Java 后端')
+      expect(wrapper.find('.tjp-panel').exists()).toBe(true)
+      window.dispatchEvent(new CustomEvent('offergo:close-target-job-picker'))
+      await nextTick()
+      expect(wrapper.find('.tjp-panel').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      outsideBtn.remove()
+    }
+  })
+
+  it('表单 submit 时立即收起浮层', async () => {
+    const wrapper = mountPicker()
+    await wrapper.find('input').setValue('Java')
+    expect(wrapper.find('.tjp-panel').exists()).toBe(true)
+    const form = document.createElement('form')
+    document.body.appendChild(form)
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.find('.tjp-panel').exists()).toBe(false)
+    form.remove()
+    wrapper.unmount()
+  })
 })

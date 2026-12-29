@@ -2,10 +2,27 @@
   <div class="resume-history-page">
     <WorkspaceLead chapter="简历工坊" title="简历历史" scene="paper"
       summary="对比不同版本的评分和建议，找到还需要修改的地方。">
-      <button v-if="resumes.length >= 2 && !compareMode" class="compare-toggle" @click="toggleCompareMode">
-        多版本对比
-      </button>
+      <div class="lead-actions">
+        <button type="button" class="back-history-btn" @click="router.push('/resume')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          返回简历分析
+        </button>
+        <button v-if="!compareMode" type="button" class="compare-toggle" @click="onCompareEntryClick">
+          多版本对比
+        </button>
+      </div>
     </WorkspaceLead>
+
+    <!-- 入口可发现性：不足两份时也显示入口并说明条件，不再把按钮整个隐藏 -->
+    <p v-if="!loading && !compareMode && resumes.length < 2" class="compare-need-hint">
+      版本对比需至少 2 份简历分析记录（当前 {{ resumes.length }} 份）——再分析一份修改后的简历即可勾选两份对比评分与建议变化。
+    </p>
+    <div v-if="compareEntryNote" class="compare-entry-note" role="status">
+      <span>{{ compareEntryNote }}</span>
+      <BaseButton variant="gradient" size="sm" @click="router.push('/resume')">去分析简历</BaseButton>
+    </div>
 
     <!-- 对比模式工具条 -->
     <div v-if="compareMode" class="compare-bar" role="status">
@@ -241,6 +258,25 @@
               </span>
             </div>
             <p v-if="!compareResult.rows.length" class="cmp-empty">两个版本均无维度明细，仅综合分可比</p>
+          </div>
+
+          <!-- 修改建议差异（副标题承诺对比「评分和建议」） -->
+          <div class="cmp-sugg">
+            <h4 class="cmp-sugg-title">修改建议对比</h4>
+            <template v-if="compareResult.improvementChanges.hasSuggestionData">
+              <div v-if="compareResult.improvementChanges.added.length" class="cmp-sugg-group">
+                <p class="cmp-sugg-sub">新版本新增的建议（{{ compareResult.improvementChanges.added.length }} 条）</p>
+                <ul><li v-for="(s, i) in compareResult.improvementChanges.added" :key="'a' + i">{{ s }}</li></ul>
+              </div>
+              <div v-if="compareResult.improvementChanges.removed.length" class="cmp-sugg-group">
+                <p class="cmp-sugg-sub">较早版本提出、新版本已不再出现的建议（{{ compareResult.improvementChanges.removed.length }} 条）</p>
+                <ul><li v-for="(s, i) in compareResult.improvementChanges.removed" :key="'r' + i">{{ s }}</li></ul>
+              </div>
+              <p v-if="!compareResult.improvementChanges.added.length && !compareResult.improvementChanges.removed.length" class="cmp-empty">
+                两个版本的修改建议一致，没有新增或删减
+              </p>
+            </template>
+            <p v-else class="cmp-empty">这两个历史记录未保存建议列表，暂只对比综合分与各维度评分</p>
           </div>
 
           <div v-if="summaryText" class="cmp-summary">{{ summaryText }}</div>
@@ -491,11 +527,22 @@ const compareMode = ref(false)
 const selectedIds = ref<number[]>([])
 const compareOpen = ref(false)
 const compareLoading = ref(false)
+const compareEntryNote = ref('')
 const compareData = ref<{ a: ResumeVersion; b: ResumeVersion } | null>(null)
 
 function toggleCompareMode() {
   compareMode.value = !compareMode.value
   selectedIds.value = []
+  compareEntryNote.value = ''
+}
+
+function onCompareEntryClick() {
+  if (resumes.value.length < 2) {
+    compareEntryNote.value = `当前只有 ${resumes.value.length} 份简历分析记录，至少保存 2 份后才能对比。你可以修改简历后再做一次分析，两次评分与建议都会保留。`
+    return
+  }
+  compareEntryNote.value = ''
+  toggleCompareMode()
 }
 
 /** 对比模式下点击卡片切换选中态；普通模式打开详情 */
@@ -511,9 +558,13 @@ function onCardClick(r: Resume) {
   }
 }
 
-/** 解析简历记录为对比版本（综合分 + 维度，数字强制转换） */
+/** 解析简历记录为对比版本（综合分 + 维度 + 修改建议，数字强制转换） */
 function parseVersion(r: Resume): ResumeVersion {
-  let obj: { overallScore?: unknown; dimensions?: Array<{ name?: unknown; score?: unknown }> } = {}
+  let obj: {
+    overallScore?: unknown
+    dimensions?: Array<{ name?: unknown; score?: unknown }>
+    improvements?: unknown
+  } = {}
   try {
     obj = JSON.parse(r.analysisResult || '{}')
   } catch {
@@ -521,6 +572,9 @@ function parseVersion(r: Resume): ResumeVersion {
   }
   const num = (v: unknown): number =>
     typeof v === 'number' ? v : typeof v === 'string' ? (Number(v) || 0) : 0
+  const improvements = Array.isArray(obj.improvements)
+    ? obj.improvements.filter((x): x is string => typeof x === 'string').map((s) => s.trim()).filter(Boolean)
+    : undefined
   return {
     id: r.id,
     targetJob: r.targetJob,
@@ -529,6 +583,7 @@ function parseVersion(r: Resume): ResumeVersion {
     dimensions: Array.isArray(obj.dimensions)
       ? obj.dimensions.map((d) => ({ name: String(d?.name ?? ''), score: num(d?.score) }))
       : [],
+    improvements,
   }
 }
 
@@ -565,7 +620,11 @@ async function startCompare() {
 const compareResult = computed(() =>
   compareData.value
     ? compareResume(compareData.value.a, compareData.value.b)
-    : { overallDiff: 0, rows: [] as DimDiff[] },
+    : {
+        overallDiff: 0,
+        rows: [] as DimDiff[],
+        improvementChanges: { added: [] as string[], removed: [] as string[], hasSuggestionData: false },
+      },
 )
 
 const overallDiffText = computed(() => {
@@ -600,6 +659,50 @@ const summaryText = computed(() => {
 }
 
 /* ── 多版本对比（v1.25.0）── */
+.lead-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.back-history-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  color: var(--c-text-secondary);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.back-history-btn:hover { color: var(--brand-primary); border-color: var(--brand-primary); }
+.compare-need-hint {
+  margin: -8px 0 16px;
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+  line-height: 1.6;
+}
+.compare-entry-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg-alt);
+  font-size: 13px;
+  color: var(--c-text-secondary);
+}
+.cmp-sugg { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--c-border-light); }
+.cmp-sugg-title { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--c-text); }
+.cmp-sugg-group { margin-bottom: 12px; }
+.cmp-sugg-sub { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--c-text-secondary); }
+.cmp-sugg-group ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--c-text); }
+
 .compare-toggle {
   padding: 9px 18px;
   font-size: 13px;

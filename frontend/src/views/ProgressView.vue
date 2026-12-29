@@ -87,17 +87,17 @@
       </template>
     </section>
 
-    <!-- 统计摘要（P2-19：加载失败时不渲染 0 值） -->
+    <!-- 统计摘要（P2-19：加载失败时不渲染 0 值；始终统计全部已评分场次，不随图表维度切换而变化） -->
     <section v-if="!loadError" class="stat-grid fade-in-up">
       <div class="stat-card">
         <div class="stat-label">已完成面试</div>
         <div class="stat-value num-display">{{ stats.count }}</div>
-        <div class="stat-sub">次模拟面试</div>
+        <div class="stat-sub">次已评分模拟面试</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">平均得分</div>
         <div class="stat-value num-display">{{ stats.average }}</div>
-        <div class="stat-sub">综合得分 / 100</div>
+        <div class="stat-sub">已评分场次综合均分</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">历史最高</div>
@@ -116,7 +116,73 @@
       </div>
     </section>
 
-    <!-- 目标达成提示 -->
+    <!-- 目标追踪（真实可设定、可跟踪）：与上方统计同源，始终统计全部已评分场次 -->
+    <section v-if="!loadError" class="goal-track-card fade-in-up" data-goal-track>
+      <div class="section-head">
+        <h2>目标追踪</h2>
+        <span class="section-note">设定目标平均分与面试场次，实时对照真实记录跟踪进度</span>
+      </div>
+
+      <!-- 编辑态 -->
+      <form v-if="goalEditing" class="goal-form" @submit.prevent="saveGoalForm">
+        <label class="goal-field">
+          <span>目标平均分</span>
+          <input v-model.number="goalDraft.targetScore" type="number" min="60" max="100" step="1" class="goal-input" aria-label="目标平均分" />
+        </label>
+        <label class="goal-field">
+          <span>目标面试场次</span>
+          <input v-model.number="goalDraft.targetSessions" type="number" min="1" max="100" step="1" class="goal-input" aria-label="目标面试场次" />
+        </label>
+        <label class="goal-field">
+          <span>目标日期（可选）</span>
+          <input v-model="goalDraft.deadline" type="date" class="goal-input" aria-label="目标日期" />
+        </label>
+        <div class="goal-form-actions">
+          <BaseButton variant="primary" size="sm" type="submit">保存目标</BaseButton>
+          <BaseButton variant="ghost" size="sm" type="button" @click="goalEditing = false">取消</BaseButton>
+        </div>
+        <p v-if="goalFormError" class="goal-form-err" role="alert">{{ goalFormError }}</p>
+      </form>
+
+      <!-- 未启用引导态 -->
+      <div v-else-if="!goal.active" class="goal-intro">
+        <p class="goal-text">还没有设定个人目标。建议先定「平均分 80 + 完成 5 场」，让每一次练习都有明确靶子。</p>
+        <div class="goal-intro-actions">
+          <BaseButton variant="primary" size="sm" @click="openGoalEditor">设定目标</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="quickStartGoal">一键采用 80 分 / 5 场目标</BaseButton>
+        </div>
+      </div>
+
+      <!-- 进行中 / 已达成 -->
+      <div v-else class="goal-body">
+        <div class="goal-row">
+          <div class="goal-row-head">
+            <span>平均分目标</span>
+            <span class="goal-nums">当前 {{ avgScoreForGoal == null ? '—' : avgScoreForGoal }} / 目标 {{ goal.targetScore }} 分</span>
+          </div>
+          <div class="goal-track"><div class="goal-fill" :style="{ width: goalProgress.scorePct + '%' }"></div></div>
+          <p class="goal-row-status">{{ goalProgress.scoreDone ? '已达成该目标' : avgScoreForGoal == null ? '完成一次已评分面试后开始计算' : `还差 ${Math.max(0, Math.round((goal.targetScore - (avgScoreForGoal ?? 0)) * 10) / 10)} 分` }}</p>
+        </div>
+        <div class="goal-row">
+          <div class="goal-row-head">
+            <span>场次目标</span>
+            <span class="goal-nums">已完成 {{ stats.count }} / 目标 {{ goal.targetSessions }} 场</span>
+          </div>
+          <div class="goal-track"><div class="goal-fill" :style="{ width: goalProgress.sessionPct + '%' }"></div></div>
+          <p class="goal-row-status">{{ goalProgress.sessionsDone ? '已达成场次目标' : `再完成 ${goal.targetSessions - stats.count} 场即可达成` }}</p>
+        </div>
+        <p v-if="goal.deadline" class="goal-deadline">
+          目标日期：{{ goal.deadline }}<template v-if="goalProgress.daysLeft != null">（{{ goalProgress.daysLeft >= 0 ? `剩余 ${goalProgress.daysLeft} 天` : `已过去 ${Math.abs(goalProgress.daysLeft)} 天` }}）</template>
+        </p>
+        <div class="goal-body-actions">
+          <BaseTag v-if="goalProgress.allDone" variant="success" size="sm">两项指标均已达成</BaseTag>
+          <BaseButton variant="ghost" size="sm" @click="openGoalEditor">调整目标</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="resetGoal">清除目标</BaseButton>
+        </div>
+      </div>
+    </section>
+
+    <!-- 趋势参考提示（基于按次时序，与目标追踪互补） -->
     <section v-if="goalHint" class="goal-card fade-in-up">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9" stroke="var(--brand-primary)" stroke-width="2"/>
@@ -144,7 +210,12 @@
         </div>
       </div>
       <div class="chart-wrap">
-        <svg v-if="!loading && chart.points.length" :viewBox="`0 0 ${chartWidth} ${chartHeight}`" class="line-chart" role="img" aria-label="面试得分走势折线图">
+        <p v-if="chartLoading" class="chart-updating" role="status">正在加载「{{ dimensionLabel }}」趋势，统计卡数据保持不变…</p>
+        <div v-else-if="trendError && chart.points.length" class="chart-retry-tip" role="alert">
+          <span>趋势更新失败，当前仍展示上次结果。</span>
+          <BaseButton variant="ghost" size="sm" @click="loadTrend(dimension)">重试</BaseButton>
+        </div>
+        <svg v-if="!chartLoading && chart.points.length" :viewBox="`0 0 ${chartWidth} ${chartHeight}`" class="line-chart" role="img" aria-label="面试得分走势折线图">
           <!-- 横向参考线 + 刻度 -->
           <line
             v-for="t in chart.yTicks"
@@ -176,8 +247,8 @@
             class="chart-x-tick"
           >{{ p.label }}</text>
         </svg>
-        <div v-else-if="!loading" class="empty-inline">
-          <p>暂无面试记录，完成一次模拟面试后这里会呈现你的成长曲线。</p>
+        <div v-else-if="!chartLoading" class="empty-inline">
+          <p>该维度下暂无已评分面试记录，完成一次模拟面试后这里会呈现你的成长曲线。</p>
           <BaseButton variant="gradient" @click="$router.push('/interview')">开始第一次模拟面试</BaseButton>
         </div>
         <div v-else class="chart-skeleton"></div>
@@ -188,7 +259,7 @@
     <section v-if="!loadError" class="dim-card fade-in-up">
       <div class="section-head">
         <h2>维度掌握度</h2>
-        <span class="section-note">按题目分类统计平均得分</span>
+        <span class="section-note">按题目分类统计平均得分；「—」表示该分类暂无已评分作答（括号内为题目总数、非已答数），不是 0 分</span>
       </div>
       <div v-if="!loading && categoryStats.length" class="dim-list">
         <div v-for="c in categoryStats" :key="c.category" class="dim-item">
@@ -226,7 +297,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { getErrMessage } from '../api'
-import { BaseButton, LoadErrorState } from '../components'
+import { authState } from '../auth'
+import { BaseButton, BaseTag, LoadErrorState } from '../components'
 import type { TrendPoint } from '../utils/scoreTrend'
 import { buildLineChart, computeTrendStats } from '../utils/scoreTrend'
 import { pickTickIndices } from '../utils/chartTicks'
@@ -242,6 +314,14 @@ import {
   type ReadinessResult,
 } from '../utils/readiness'
 import { asArray } from '../utils/safeData'
+import {
+  clearProgressGoal,
+  computeGoalProgress,
+  loadProgressGoal,
+  saveProgressGoal,
+  validateGoalForm,
+  type ProgressGoal,
+} from '../utils/progressGoal'
 
 const router = useRouter()
 
@@ -270,7 +350,13 @@ const chartHeight = 260
 const padX = 40
 const padY = 24
 
+/** 统计基准序列：始终为按次（DAY）序列，统计卡 / 目标追踪 / 准备度平均分都以它为准 */
 const rawPoints = ref<TrendPoint[]>([])
+/** 折线图当前展示序列：按次 / 按周 / 按月独立切换，绝不影响上方统计卡 */
+const chartPoints = ref<TrendPoint[]>([])
+const chartLoading = ref(true)
+const trendError = ref('')
+let trendReqSeq = 0
 const categoryStats = ref<CategoryStat[]>([])
 const loading = ref(true)
 /**
@@ -290,8 +376,8 @@ const dimensionLabel = computed(() => DIMENSIONS.find((d) => d.value === dimensi
 const goalHint = computed(() => {
   const pts = rawPoints.value
   const n = pts.length
-  if (n === 0) return { title: '积累第一次数据', text: '完成一次模拟面试后，这里会呈现你的成长趋势与目标达成情况。' }
-  if (n < 2) return { title: '再迈一步即可看到趋势', text: `当前已记录 ${n} 次面试，再完成 ${2 - n} 次即可开启趋势对比与目标追踪。` }
+  if (n === 0) return { title: '积累第一次数据', text: '完成一次模拟面试后，这里会呈现你的成长趋势与目标达成情况；也可先在上方「目标追踪」设定目标。' }
+  if (n < 2) return { title: '再迈一步即可看到趋势', text: `当前已记录 ${n} 次已评分面试，再完成 ${2 - n} 次即可对比每次得分变化。` }
   const last = pts[n - 1]
   const prev = pts[n - 2]
   const delta = (last.score ?? 0) - (prev.score ?? 0)
@@ -301,12 +387,63 @@ const goalHint = computed(() => {
 })
 
 const stats = computed(() => computeTrendStats(rawPoints.value))
-const chart = computed(() => buildLineChart(rawPoints.value, {
+const chart = computed(() => buildLineChart(chartPoints.value, {
   width: chartWidth,
   height: chartHeight,
   paddingX: padX,
   paddingY: padY,
 }))
+
+// ── 目标追踪 ────────────────────────────────────────────────────────
+const goalUserKey = computed(() => authState.username || 'guest')
+const goal = ref<ProgressGoal>(loadProgressGoal(goalUserKey.value))
+const goalEditing = ref(false)
+const goalFormError = ref('')
+const goalDraft = ref({ targetScore: 80, targetSessions: 5, deadline: '' })
+const avgScoreForGoal = computed(() => (rawPoints.value.length ? stats.value.average : null))
+const goalProgress = computed(() =>
+  computeGoalProgress(goal.value, avgScoreForGoal.value, stats.value.count),
+)
+
+function openGoalEditor() {
+  goalDraft.value = {
+    targetScore: goal.value.targetScore,
+    targetSessions: goal.value.targetSessions,
+    deadline: goal.value.deadline,
+  }
+  goalFormError.value = ''
+  goalEditing.value = true
+}
+
+function saveGoalForm() {
+  const score = Number(goalDraft.value.targetScore)
+  const sessions = Number(goalDraft.value.targetSessions)
+  const err = validateGoalForm(score, sessions, goalDraft.value.deadline.trim())
+  if (err) {
+    goalFormError.value = err
+    return
+  }
+  goal.value = saveProgressGoal(
+    { targetScore: score, targetSessions: sessions, deadline: goalDraft.value.deadline.trim(), active: true },
+    goalUserKey.value,
+  )
+  goalEditing.value = false
+  goalFormError.value = ''
+  ElMessage.success('目标已保存，开始跟踪进度')
+}
+
+function quickStartGoal() {
+  goal.value = saveProgressGoal(
+    { targetScore: 80, targetSessions: 5, deadline: '', active: true },
+    goalUserKey.value,
+  )
+  goalEditing.value = false
+}
+
+function resetGoal() {
+  goal.value = clearProgressGoal(goalUserKey.value)
+  goalEditing.value = false
+}
 
 const delta = computed(() => stats.value.delta)
 const deltaText = computed(() => {
@@ -364,20 +501,31 @@ function setDimension(v: string) {
   loadTrend(v)
 }
 
-/** 按指定维度加载趋势数据 */
+/**
+ * 按指定维度加载折线图趋势数据。
+ * QA（2026-12-29 P1-3）：此前切「按周」会先把 rawPoints 清空再请求，
+ * 导致上方「已完成面试 / 平均得分」短暂变成 0、提示变成「积累第一次数据」，
+ * 与上方准备度清单冲突；且旧请求晚到还会覆盖新维度。
+ * 现在：1) 折线图用独立 chartPoints，加载期间保留上次曲线；2) 统计卡永远基于 DAY 序列；
+ * 3) 请求序号守卫，慢响应不会覆盖新维度。
+ */
 async function loadTrend(dim: string) {
-  const prev = rawPoints.value
-  rawPoints.value = []
-  loading.value = true
+  const ticket = ++trendReqSeq
+  chartLoading.value = true
+  trendError.value = ''
   loadError.value = false
   try {
-    rawPoints.value = asArray<TrendPoint>(await api.get(`/api/stats/trend?dimension=${encodeURIComponent(dim)}`))
+    const points = asArray<TrendPoint>(await api.get(`/api/stats/trend?dimension=${encodeURIComponent(dim)}`))
+    if (ticket !== trendReqSeq) return
+    chartPoints.value = points
+    if (dim === 'DAY') rawPoints.value = points
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '加载成长数据失败'))
-    rawPoints.value = prev
-    loadError.value = true
+    if (ticket !== trendReqSeq) return
+    trendError.value = getErrMessage(e, '加载趋势数据失败')
+    ElMessage.error(trendError.value)
+    if (!chartPoints.value.length) loadError.value = true
   } finally {
-    loading.value = false
+    if (ticket === trendReqSeq) chartLoading.value = false
   }
 }
 
@@ -441,8 +589,11 @@ async function loadReadiness(categories: CategoryStat[]) {
     const d = dash as { resumeCount?: unknown; avgResumeScore?: unknown; finishedSessionCount?: unknown; avgInterviewScore?: unknown } | null
     base.resumeCount = toNumOrNull(d?.resumeCount)
     base.resumeScore = toNumOrNull(d?.avgResumeScore)
-    base.finishedSessionCount = toNumOrNull(d?.finishedSessionCount)
-    base.interviewAvgScore = toNumOrNull(d?.avgInterviewScore)
+    // 与下方统计卡同源（已评分完成场次），避免 dashboard 的「全题目均分（含未完成场次）」
+    // 与「已完成面试平均分」出现 71 vs 53 的口径冲突（QA 2026-12-29 P1-3）
+    const hasDaySeries = rawPoints.value.length > 0
+    base.finishedSessionCount = hasDaySeries ? rawPoints.value.length : toNumOrNull(d?.finishedSessionCount)
+    base.interviewAvgScore = hasDaySeries ? computeTrendStats(rawPoints.value).average : toNumOrNull(d?.avgInterviewScore)
 
     const f = favs as { items?: unknown[] } | null
     base.favoriteCount = Array.isArray(f?.items) ? f.items.length : null
@@ -468,6 +619,8 @@ async function loadReadiness(categories: CategoryStat[]) {
 
 async function loadMain() {
   loadError.value = false
+  loading.value = true
+  chartLoading.value = true
   try {
     const [trend, summary] = await Promise.all([
       api.get('/api/stats/trend?dimension=DAY') as unknown as TrendPoint[],
@@ -475,6 +628,8 @@ async function loadMain() {
     ])
     // 用 asArray 而不是 `|| []`：空对象/字符串都是 truthy，`||` 拦不住
     rawPoints.value = asArray<TrendPoint>(trend)
+    if (dimension.value === 'DAY') chartPoints.value = rawPoints.value
+    else void loadTrend(dimension.value)
     categoryStats.value = asArray<CategoryStat>(summary?.byCategory)
       .filter((c) => c.total > 0)
       .map((c) => ({
@@ -491,6 +646,7 @@ async function loadMain() {
     void loadReadiness([])
   } finally {
     loading.value = false
+    if (dimension.value === 'DAY') chartLoading.value = false
   }
 }
 
@@ -508,7 +664,7 @@ onMounted(loadMain)
 .trend-down { color: var(--c-danger); }
 
 .chart-card, .dim-card { background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-sm); margin-bottom: 20px; }
-.section-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; }
+.section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 18px; }
 .section-head h2 { font-size: 18px; font-weight: 600; color: var(--c-text); margin: 0; }
 .section-note { font-size: 12px; color: var(--c-text-tertiary); }
 
@@ -542,6 +698,41 @@ onMounted(loadMain)
   font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
+
+/* ── 目标追踪卡 ── */
+.goal-track-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-light);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 20px;
+}
+.goal-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.goal-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--c-text-secondary); }
+.goal-input {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 14px;
+  font-family: var(--font-sans);
+}
+.goal-input:focus { outline: none; border-color: var(--brand-primary); }
+.goal-form-actions { display: flex; gap: 8px; }
+.goal-form-err { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--c-danger); }
+.goal-intro-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.goal-body { display: flex; flex-direction: column; gap: 16px; }
+.goal-row-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600; color: var(--c-text); margin-bottom: 8px; }
+.goal-nums { font-weight: 500; color: var(--c-text-secondary); font-size: 13px; }
+.goal-track { height: 8px; border-radius: var(--radius-full); background: var(--c-bg-alt); overflow: hidden; }
+.goal-fill { height: 100%; border-radius: var(--radius-full); background: var(--brand-primary); transition: width var(--transition-base); }
+.goal-row-status { margin: 6px 0 0; font-size: 12px; color: var(--c-text-tertiary); }
+.goal-deadline { margin: 0; font-size: 13px; color: var(--c-text-secondary); }
+.goal-body-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.chart-updating, .chart-retry-tip { margin: 0 0 10px; font-size: 12px; color: var(--c-text-tertiary); }
 
 /* ── 目标达成提示 ── */
 .goal-card {

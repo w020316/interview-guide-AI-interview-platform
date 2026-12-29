@@ -264,7 +264,7 @@
         <h4 class="block-title">各维度问题与建议</h4>
         <p class="dim-legend" style="font-size: 12px; color: var(--c-text-tertiary); margin: -4px 0 12px;">
           评分综合考量：完整性（信息齐备度 25%）、准确性（技术表述与事实清晰度 25%）、相关性（目标岗位匹配度 30%）、表达力（量化成果与结构化 20%）。<br />
-          量化统计口径：规则按你简历原文中的「数字+单位（含 QPS/TPS/ms/百分比等）」与「QPS/TPS 等指标名+数字」计数（不含年份与「N 年经验」）；AI 评分按语义理解识别（如把「QPS 500→3000」整体视为增长亮点），两者口径不同——若提示「0 处量化」，可将原文写成「QPS 从 500 提升到 3000」等带单位的明确句式。
+          量化口径说明：规则统计原文中明确写出的「数字+单位 / 指标名+数值」（如 QPS、ms、%，不含年份与 N 年经验），AI 按语义评估；若 AI 建议「补充技术归因」，是指已有数字但缺少原因分析，与规则是否识别到数字是两回事。
         </p>
         <div class="dim-grid">
           <div v-for="(d, idx) in parsed.dimensions" :key="idx" class="dim-card">
@@ -466,6 +466,7 @@ import {
 import renderMarkdown from '../utils/markdown'
 import { BaseInput, BaseTextarea } from '../components'
 import TargetJobPicker from '../components/TargetJobPicker.vue'
+import { requestCloseTargetJobPicker } from '../utils/uiEvents'
 import ResumePlatformImport from '../components/ResumePlatformImport.vue'
 import AiWaitHint from '../components/AiWaitHint.vue'
 import { useAiWait } from '../utils/aiWait'
@@ -933,7 +934,11 @@ function warnIfImageTruncated(data: unknown) {
   }
 }
 
+// 任何分析入口（开始分析、重新分析、上传后自动分析）启动时都收起岗位补全浮层
+watch(loading, (v) => { if (v) requestCloseTargetJobPicker() })
+
 async function analyzeText() {
+  requestCloseTargetJobPicker()
   if (!resumeText.value.trim()) return ElMessage.warning('请输入简历内容')
   loading.value = true
   result.value = ''
@@ -1160,6 +1165,7 @@ function formatDate() {
  * v1.64.1 之前两者共用 `.tab-switch` 这个类名，看代码像同一组件被写歪了 —— 已改名区分。 */
 .tab-switch {
   display: inline-flex;
+  max-width: 100%;
   background: var(--c-bg-alt);
   border-radius: var(--radius-md);
   padding: 4px;
@@ -1167,15 +1173,24 @@ function formatDate() {
 }
 
 .tab-switch button {
+  flex: none;
   padding: 8px 20px;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--c-text-secondary);
   background: transparent;
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+@media (max-width: 480px) {
+  .tab-switch button {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
 }
 
 .tab-switch button.active {

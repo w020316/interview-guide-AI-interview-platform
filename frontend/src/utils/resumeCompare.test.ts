@@ -63,4 +63,18 @@ describe('compareResume 简历版本对比', () => {
     const r = compareResume(a, b)
     expect(r.rows[0].diff).toBe(2.3)
   })
+
+  it('修改建议对比：计算新增建议与不再出现的建议，并去重空白', () => {
+    const a = ver({ improvements: ['补充量化指标', '减少篇幅', '补充量化指标'] })
+    const b = ver({ id: 2, improvements: ['补充量化指标', '增加架构图说明'] })
+    const r = compareResume(a, b)
+    expect(r.improvementChanges.added).toEqual(['增加架构图说明'])
+    expect(r.improvementChanges.removed).toEqual(['减少篇幅'])
+    expect(r.improvementChanges.hasSuggestionData).toBe(true)
+  })
+
+  it('两侧都未提供建议列表时 hasSuggestionData 为 false', () => {
+    const r = compareResume(ver({}), ver({ id: 2 }))
+    expect(r.improvementChanges.hasSuggestionData).toBe(false)
+  })
 })

@@ -208,4 +208,17 @@ describe('checklistForDimension 维度注入判定', () => {
   it('简历原文不可用时：即便命中含金量维度也返回空数组（退化为仅 AI 建议）', () => {
     expect(checklistForDimension('项目含金量', '')).toEqual([])
   })
+
+  it('QA 2026-12-29 P1-5：「QPS从500提升至3000」等中文介词句式不再误报 0 处量化', () => {
+    for (const text of [
+      '优化订单系统，QPS从500提升至3000',
+      'QPS 从 500 提升到 3000',
+      '核心接口 TPS由200升至800',
+      '网关并发从1000提升到2000',
+    ]) {
+      expect(countQuantifiedStats(text)).toBeGreaterThanOrEqual(1)
+      const rules = buildResumeChecklist(text).map((i) => i.rule)
+      expect(rules).not.toContain('quantify')
+    }
+  })
 })

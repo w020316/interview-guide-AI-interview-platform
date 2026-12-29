@@ -45,6 +45,12 @@ export interface AiTask {
    * 也可以离开页面后再回来查看结果。为空则是 N3 的「请求级」托管（拦截器登记）。
    */
   serverTaskId?: number
+  /** 服务端任务最近上报的状态（QUEUED / RUNNING 等），由轮询实时回写 */
+  serverStatus?: string
+  /** 服务端任务上报的进度 0-100（无进度数据时为空） */
+  serverProgress?: number
+  /** 最近一次拿到服务端任务状态的时间戳：证明后台任务仍在被跟踪，不是假死 */
+  lastSyncAt?: number
 }
 
 /** 长耗时 AI 任务：路径特征 → 友好标签 + 完成后跳回的页面 */
@@ -125,6 +131,28 @@ export function finishAiTask(
     done.value.push(task)
   } catch {
     /* 通知失败绝不影响请求链路 */
+  }
+}
+
+/**
+ * 轮询侧每次拿到服务端任务状态时回写进度与心跳时间。
+ * 不依赖 setInterval —— 只要服务端响应返回，视图立即更新，天然抗后台定时器节流。
+ */
+export function updateServerAiTask(
+  id: string | null | undefined,
+  info: { status?: string; progress?: number | null },
+): void {
+  try {
+    if (!id) return
+    const task = running.value.find((t) => t.id === id)
+    if (!task) return
+    if (typeof info.status === 'string' && info.status) task.serverStatus = info.status
+    if (typeof info.progress === 'number' && Number.isFinite(info.progress)) {
+      task.serverProgress = Math.max(0, Math.min(100, Math.round(info.progress)))
+    }
+    task.lastSyncAt = nowMs()
+  } catch {
+    /* 状态回写失败绝不影响请求链路 */
   }
 }
 

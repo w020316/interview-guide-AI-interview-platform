@@ -7,8 +7,18 @@
         <div class="ai-task-label">{{ t.label }}中…</div>
         <div class="ai-task-sub">
           <span class="ai-task-elapsed">{{ elapsed(t) }}s</span>
-          <span class="ai-task-hint">{{ t.serverTaskId ? '已转为后台任务，完成后可在「我的任务」查看' : '完成后请回到本页查看' }}</span>
+          <span class="ai-task-hint">{{ stageHint(t) }}</span>
           <button v-if="t.serverTaskId" class="ai-task-link" type="button" @click="openDrawer">打开我的任务</button>
+        </div>
+        <div
+          v-if="t.serverTaskId"
+          class="ai-task-progress"
+          :role="'progressbar'"
+          :aria-valuenow="t.serverProgress ?? undefined"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div class="ai-task-progress-fill" :class="{ indeterminate: !(t.serverProgress && t.serverProgress > 0) }" :style="progressStyle(t)"></div>
         </div>
       </div>
       <button
@@ -52,6 +62,7 @@ import type { AiTask } from '../utils/aiTasks'
 import { dismissAiTask, doneTasks, elapsedSeconds, pruneDoneTasks, runningTasks } from '../utils/aiTasks'
 import { cancelServerTask } from '../utils/serverTask'
 import { openTaskDrawer } from '../utils/myTasks'
+import { startElapsedTicker } from '../utils/elapsedTicker'
 
 /**
  * 全局 AI 任务中心（N3）
@@ -68,23 +79,42 @@ const visibleDone = computed(() =>
   done.value.filter((t) => !(t.ok && t.route && route.path === t.route))
 )
 
-/** 每秒推进一次：刷新秒数 + 清理超期通知 */
+/**
+ * 每秒推进一次：刷新秒数 + 清理超期通知。
+ * 走 Worker 心跳（防后台标签 setInterval 被浏览器节流冻结），页面聚焦/点击时也会立即补刷。
+ */
 const tick = ref(Date.now())
-let timer: number | undefined
+let stopTicker: (() => void) | null = null
 
 onMounted(() => {
-  timer = window.setInterval(() => {
-    tick.value = Date.now()
-    pruneDoneTasks(tick.value)
+  stopTicker = startElapsedTicker((now) => {
+    tick.value = now
+    pruneDoneTasks(now)
   }, 1000)
 })
 
 onBeforeUnmount(() => {
-  if (timer !== undefined) window.clearInterval(timer)
+  stopTicker?.()
+  stopTicker = null
 })
 
 function elapsed(t: AiTask): number {
   return elapsedSeconds(t.startedAt, tick.value)
+}
+
+function stageHint(t: AiTask): string {
+  if (!t.serverTaskId) return '完成后请回到本页查看'
+  const st = t.serverStatus
+  const base = st === 'QUEUED' ? '排队等待算力' : st === 'RUNNING' ? '服务端生成中' : '后台任务处理中'
+  const sync = t.lastSyncAt ? ' · 已同步状态' : ''
+  return `${base}${sync}`
+}
+
+function progressStyle(t: AiTask): { width: string } | undefined {
+  if (t.serverProgress != null && t.serverProgress > 0) {
+    return { width: `${Math.max(4, Math.min(100, t.serverProgress))}%` }
+  }
+  return undefined
 }
 
 function dismiss(id: string): void {
@@ -172,6 +202,29 @@ function open(route?: string): void {
 
 .ai-task-hint {
   font-size: 12px;
+}
+
+.ai-task-progress {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary-50);
+  overflow: hidden;
+}
+.ai-task-progress-fill {
+  height: 100%;
+  background: var(--brand-primary);
+  border-radius: var(--radius-full);
+  transition: width var(--transition-base);
+}
+/* 服务端未给具体百分比时，用合成层滑动条持续表达「仍在跑」（不占主线程布局） */
+.ai-task-progress-fill.indeterminate {
+  width: 38%;
+  animation: ai-task-slide 1.4s ease-in-out infinite;
+}
+@keyframes ai-task-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(290%); }
 }
 
 .ai-task-err {

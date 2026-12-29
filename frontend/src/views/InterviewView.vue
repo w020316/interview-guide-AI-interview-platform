@@ -76,7 +76,11 @@
         <div class="gen-bar" aria-hidden="true">
           <div class="gen-bar-fill" :style="{ width: genProgress + '%' }"></div>
         </div>
-        <p class="gen-tip">题目由 AI 生成，{{ GEN_DURATION_TEXT }}，请保持页面打开，完成后自动进入答题</p>
+        <p class="gen-server-status">
+          <span class="gen-heartbeat" aria-hidden="true"></span>
+          <span>服务端状态：{{ genServerStageText }}<template v-if="genServerProgress != null && genServerProgress > 0"> · 进度 {{ genServerProgress }}%</template><template v-if="genLastSyncAt"> · 状态已同步</template></span>
+        </p>
+        <p class="gen-tip">题目由 AI 生成，{{ GEN_DURATION_TEXT }}，可切去其他页面或打开「我的任务」查看，完成后自动进入答题</p>
       </div>
 
       <!-- C-03/C-04（v1.113.0）：出题失败/等待超时后的页面内常驻说明与明确选择 -->
@@ -327,6 +331,8 @@ import { AgentSseParser } from '../utils/agentSse'
 import { buildEvaluateBody, buildSessionAnswerBody, snapshotQuestion } from '../utils/interviewAnswer'
 import { cancelServerTask, runServerTask } from '../utils/serverTask'
 import { openTaskDrawer } from '../utils/myTasks'
+import { startElapsedTicker } from '../utils/elapsedTicker'
+import { requestCloseTargetJobPicker } from '../utils/uiEvents'
 
 const router = useRouter()
 const route = useRoute()
@@ -413,8 +419,25 @@ const genStep = ref(0)
 const genElapsed = ref(0)
 /** AI 生成阶段的感知进度条：渐近逼近 95%，完成后置 100 */
 const genProgress = ref(0)
-let genTimer: ReturnType<typeof setInterval> | null = null
+let stopGenTicker: (() => void) | null = null
 let genStartAt = 0
+/** 服务端任务真实状态与进度（每次轮询回写，不受前端定时器节流影响） */
+const genServerStatus = ref('')
+const genServerProgress = ref<number | null>(null)
+const genLastSyncAt = ref(0)
+const genServerStageText = computed(() => {
+  const st = genServerStatus.value
+  if (st === 'QUEUED') return '排队等待生成资源'
+  if (st === 'RUNNING') return 'AI 正在后台生成题目'
+  if (st === 'SUCCEEDED') return '题目已生成，正在保存'
+  return genStep.value >= 3 ? '正在请求 AI 出题服务' : '正在连接与准备上下文'
+})
+
+function trackServerTaskProgress(info: { status: string; progress: number | null }) {
+  genServerStatus.value = info.status
+  genServerProgress.value = info.progress
+  genLastSyncAt.value = Date.now()
+}
 /** 出题失败/超时的常驻说明（C-03）与仍可能在后台运行的 taskId（C-04） */
 const genError = ref('')
 const genErrorTaskId = ref<number | null>(null)
@@ -445,19 +468,20 @@ function startGenProgress() {
   genStep.value = 1
   genElapsed.value = 0
   genProgress.value = 4
+  genServerStatus.value = ''
+  genServerProgress.value = null
+  genLastSyncAt.value = 0
   genStartAt = Date.now()
-  if (genTimer) clearInterval(genTimer)
-  genTimer = setInterval(syncGenElapsed, 1000)
-  document.addEventListener('visibilitychange', syncGenElapsed)
+  if (stopGenTicker) stopGenTicker()
+  stopGenTicker = startElapsedTicker(() => syncGenElapsed(), 1000)
 }
 
 function stopGenProgress(success = false) {
-  if (genTimer) {
-    clearInterval(genTimer)
-    genTimer = null
+  if (stopGenTicker) {
+    stopGenTicker()
+    stopGenTicker = null
   }
   genStartAt = 0
-  document.removeEventListener('visibilitychange', syncGenElapsed)
   if (success) {
     genStep.value = GEN_STEPS.length + 1 // 全部打勾
     genProgress.value = 100
@@ -1078,6 +1102,7 @@ async function recoverFromTask(taskId: number, regenerate = false) {
         body: { ...body, regenerate: true },
         label: 'AI 出题',
         route: '/interview',
+        onProgress: trackServerTaskProgress,
         fallback: () => api.post('/api/interview/questions', { ...body, regenerate: true },
           { timeout: AI_TIMEOUT }) as unknown as Promise<string>,
       })
@@ -1108,6 +1133,7 @@ async function recoverFromTask(taskId: number, regenerate = false) {
 }
 
 async function startInterview() {
+  requestCloseTargetJobPicker()
   if (!jobDesc.value.trim()) return ElMessage.warning('请填写目标岗位')
   if (loading.value) return // 防止重复点击
   loading.value = true
@@ -1125,6 +1151,7 @@ async function startInterview() {
       body: { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories },
       label: 'AI 出题',
       route: '/interview',
+      onProgress: trackServerTaskProgress,
       fallback: () => api.post('/api/interview/questions',
         { resumeText: resumeText.value || jobDesc.value, jobDescription: jobDesc.value, count: count.value, difficulty, focusCategories },
         { timeout: AI_TIMEOUT }) as unknown as Promise<string>,
@@ -1955,6 +1982,22 @@ onUnmounted(() => {
   font-weight: 600;
   color: var(--c-text-tertiary);
   font-variant-numeric: tabular-nums;
+}
+.gen-server-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--c-text-secondary);
+}
+.gen-heartbeat {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  animation: gen-pulse 1.2s ease-in-out infinite;
 }
 .gen-bar {
   height: 6px;

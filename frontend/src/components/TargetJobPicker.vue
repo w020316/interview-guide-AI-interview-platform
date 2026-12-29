@@ -110,6 +110,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { nextUid } from '../utils/uid'
+import { CLOSE_TARGET_JOB_PICKER_EVENT } from '../utils/uiEvents'
 
 /**
  * 目标岗位选择器（v1.93.0 重设计）
@@ -330,19 +331,44 @@ function onFocusOut(e: FocusEvent) {
   open.value = false
 }
 
+/** 统一收起出口：取消闲置计时器并收起面板 */
+function closePanel() {
+  cancelIdleClose()
+  open.value = false
+}
+defineExpose({ close: closePanel })
+
 /** 点击面板与输入框之外收起（触屏与桌面同一套逻辑） */
 function onDocPointerDown(e: PointerEvent) {
   if (!open.value) return
-  if (rootRef.value && !rootRef.value.contains(e.target as Node)) open.value = false
+  if (rootRef.value && !rootRef.value.contains(e.target as Node)) closePanel()
+}
+/**
+ * QA（2026-12-29 P1-1）：部分提交按钮不抢焦点、或自动化脚本用 `el.click()` 触发提交时，
+ * 不会触发 `pointerdown` / `focusout`，浮层会一直挂在表单上方长达一分钟以上。
+ * 这里同时监听 document 级 `click` 与捕获阶段 `submit`，双保险收起。
+ */
+function onDocClick(e: MouseEvent) {
+  if (!open.value) return
+  if (rootRef.value && !rootRef.value.contains(e.target as Node)) closePanel()
+}
+function onDocSubmit() {
+  if (open.value) closePanel()
 }
 function onViewportChange() { void updatePanelPlacement() }
 onMounted(() => {
   document.addEventListener('pointerdown', onDocPointerDown)
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('submit', onDocSubmit, true)
+  window.addEventListener(CLOSE_TARGET_JOB_PICKER_EVENT, closePanel)
   window.addEventListener('resize', onViewportChange)
   window.addEventListener('scroll', onViewportChange, true)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointerDown)
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('submit', onDocSubmit, true)
+  window.removeEventListener(CLOSE_TARGET_JOB_PICKER_EVENT, closePanel)
   window.removeEventListener('resize', onViewportChange)
   window.removeEventListener('scroll', onViewportChange, true)
 })

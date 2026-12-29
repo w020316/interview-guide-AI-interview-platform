@@ -193,7 +193,7 @@
           <p v-if="formError" class="event-form-error" role="alert">{{ formError }}</p>
           <div class="modal-actions">
             <BaseButton variant="ghost" size="md" type="button" @click="closeDialog">取消</BaseButton>
-            <BaseButton variant="primary" size="md" type="submit" :loading="submitting">保存</BaseButton>
+            <BaseButton variant="primary" size="md" type="submit" :loading="submitting">{{ saveFailed ? '重试保存' : '保存' }}</BaseButton>
           </div>
         </form>
       </div>
@@ -408,17 +408,18 @@ function focusDateOf(iso: string) {
   selectedDate.value = day
 }
 
+const saveFailed = ref(false)
+
 async function submit() {
   if (submitting.value) return
   formError.value = ''
+  saveFailed.value = false
   if (!form.title.trim()) {
     formError.value = '请填写面试标题（必填），例如「字节跳动 · 产品经理一面」'
-    ElMessage.warning(formError.value)
     return
   }
   if (!form.interviewAt || Number.isNaN(new Date(form.interviewAt).getTime())) {
     formError.value = '请选择有效的面试时间（必填）'
-    ElMessage.warning(formError.value)
     return
   }
   submitting.value = true
@@ -440,11 +441,10 @@ async function submit() {
     }
   } catch (e: unknown) {
     if (isConflictError(e)) {
-      formError.value = '日历中已存在「同标题 + 同时刻」的日程，请修改标题或时间后重试'
-      ElMessage.warning('已存在「同标题 + 同时刻」的日程，未重复创建')
+      formError.value = '日历中已存在「同标题 + 同时刻」的日程，请修改标题或时间后重试（内容已保留）'
     } else {
-      formError.value = getErrMessage(e, '保存失败，请稍后重试')
-      ElMessage.error(formError.value)
+      saveFailed.value = true
+      formError.value = `${getErrMessage(e, '保存失败，请稍后重试')}（你填写的内容已保留在弹窗中，点击「重试保存」可直接再次提交）`
     }
     submitting.value = false
     return

@@ -1,5 +1,5 @@
 import api from '../api'
-import { finishAiTask, startServerAiTask } from './aiTasks'
+import { finishAiTask, startServerAiTask, updateServerAiTask } from './aiTasks'
 
 /**
  * 服务端异步 AI 任务执行器（阶段六 M3）。
@@ -44,6 +44,8 @@ export interface ServerTaskOptions {
   sleep?: (ms: number) => Promise<void>
   /** 测试注入：时间源 */
   now?: () => number
+  /** 每次轮询拿到服务端任务状态后的回调（供页面同步真实进度/阶段） */
+  onProgress?: (info: { taskId: number; status: string; progress: number | null }) => void
 }
 
 /** 服务端任务状态（只取前端关心的字段） */
@@ -51,6 +53,7 @@ interface TaskView {
   status?: string
   errorMessage?: string
   progress?: number
+  attempt?: number
 }
 
 const SUCCEEDED = 'SUCCEEDED'
@@ -76,7 +79,7 @@ export async function runServerTask(opts: ServerTaskOptions): Promise<string> {
 
   const clientId = startServerAiTask(opts.label, opts.route, taskId)
   try {
-    const text = await pollUntilDone(taskId, opts)
+    const text = await pollUntilDone(taskId, opts, clientId)
     finishAiTask(clientId, true)
     return text
   } catch (e) {
@@ -97,7 +100,7 @@ async function tryCreateTask(path: string, body: unknown): Promise<number | null
 }
 
 /** 轮询到终态并取回结果正文 */
-async function pollUntilDone(taskId: number, opts: ServerTaskOptions): Promise<string> {
+async function pollUntilDone(taskId: number, opts: ServerTaskOptions, clientId?: string): Promise<string> {
   const sleep = opts.sleep ?? defaultSleep
   const now = opts.now ?? Date.now
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TASK_TIMEOUT_MS
@@ -118,6 +121,12 @@ async function pollUntilDone(taskId: number, opts: ServerTaskOptions): Promise<s
     try {
       task = (await api.get(`/api/tasks/${taskId}`)) as unknown as TaskView | null
       failures = 0
+      const statusText = typeof task?.status === 'string' ? task.status : ''
+      const progressVal = typeof task?.progress === 'number' && Number.isFinite(task.progress) ? task.progress : null
+      updateServerAiTask(clientId, { status: statusText, progress: progressVal })
+      if (opts.onProgress) {
+        try { opts.onProgress({ taskId, status: statusText, progress: progressVal }) } catch { /* 回调异常不影响轮询 */ }
+      }
     } catch {
       tooMany(++failures)
       continue

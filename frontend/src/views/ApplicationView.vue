@@ -20,7 +20,7 @@
     <section v-else-if="total > 0" class="stats">
       <div class="stat-card">
         <div class="stat-num">{{ total }}</div>
-        <div class="stat-label">投递总数</div>
+        <div class="stat-label">台账记录总数</div>
       </div>
       <div v-for="s in statusOrder" :key="s.key" class="stat-card">
         <div class="stat-num">{{ counts[s.key] || 0 }}</div>
@@ -81,7 +81,7 @@
       </div>
       <p class="tl-summary">{{ summaryText(timeline.stats) }}</p>
       <div class="tl-legend">
-        <span>共 {{ timeline.stats.appliedCount }} 次投递</span>
+        <span>已投出 {{ timeline.stats.appliedCount }} 次</span>
         <span>·</span>
         <span>{{ timeline.stats.interviewCount }} 场面试</span>
         <template v-if="timeline.stats.unlinkedInterviewCount > 0">
@@ -89,6 +89,10 @@
           <span class="tl-unlinked">{{ timeline.stats.unlinkedInterviewCount }} 场未关联投递</span>
         </template>
       </div>
+      <p class="tl-legend-note">
+        口径说明：顶部「台账记录总数」含尚未投出的「待投递」记录（当前共 {{ total }} 条）；此处「已投出次数」只统计已产生投出时间的记录。
+        「未关联投递」指面试日程未绑定到具体投递记录，不是投递失败。
+      </p>
 
       <!-- 状态滞后提示（v1.65.0）：已安排面试，但投递状态还停在面试之前。
            ⚠️ 只**提示 + 给一键操作**，绝不擅自替用户改状态 —— 状态是用户的数据。
@@ -320,6 +324,7 @@
           </div>
           <div class="modal-actions">
             <BaseButton variant="ghost" @click="tailorResult = null">重新生成</BaseButton>
+            <BaseButton v-if="tailorFromKit" variant="primary" @click="backToKitFromTailor">完成并返回投递助手</BaseButton>
           </div>
         </template>
       </div>
@@ -368,6 +373,12 @@
                 </svg>
                 <span class="check-label">{{ c.label }}</span>
                 <span v-if="c.hint" class="check-hint">{{ c.hint }}</span>
+                <button
+                  v-if="checkActionLabel(c.key)"
+                  type="button"
+                  class="check-go"
+                  @click="onCheckAction(c.key)"
+                >{{ checkActionLabel(c.key) }}</button>
               </li>
             </ul>
           </div>
@@ -415,7 +426,7 @@
             <li><b>结果通知</b>：「感谢您应聘贵司产品助理岗位，很遗憾本次面试未通过 / 恭喜您已通过面试，进入 offer 审批阶段」</li>
             <li>提示：原文同时包含<b>公司名、岗位名、阶段关键词（笔试/一面/二面/HR面/offer/拒信）和时间</b>时识别最完整。</li>
           </ul>
-          <button type="button" class="link-btn" @click="fillNoticeExample">填入一条示例文本试试</button>
+          <button type="button" class="link-btn" @click="fillNoticeExample">一键填入示例</button>
         </details>
         <textarea v-model="noticeText" class="input ta" rows="5"
           placeholder="例：【字节跳动】感谢您的投递，应聘的「Java 后端工程师」岗位已进入面试环节，面试时间 2026-12-30 14:00，地点：北京"></textarea>
@@ -489,7 +500,7 @@
           只写入你的本地台账，不会替你投递。线下投递、猎头推荐、非平台岗位都可以在这里记一笔。
         </div>
         <div class="notice-grid">
-          <label>公司名称 <span class="req">*</span><input v-model="manualForm.companyName" class="input" maxlength="200" placeholder="例如：某科技公司" /></label>
+          <label>公司名称 <span class="req">*</span><input v-model="manualForm.companyName" class="input" maxlength="200" placeholder="例如：某科技公司" @input="manualError = ''; manualRetryAvailable = false" /></label>
           <label>岗位名称 <span class="req">*</span><input v-model="manualForm.title" class="input" maxlength="200" placeholder="例如：Java 后端工程师" /></label>
           <label>工作地点<input v-model="manualForm.location" class="input" maxlength="100" placeholder="例如：深圳" /></label>
           <label>薪资<input v-model="manualForm.salary" class="input" maxlength="100" placeholder="例如：20-30K" /></label>
@@ -506,7 +517,7 @@
         <div class="modal-actions">
           <BaseButton variant="ghost" @click="manualOpen = false">取消</BaseButton>
           <BaseButton variant="gradient" :disabled="manualSaving" @click="submitManual">
-            {{ manualSaving ? '保存中…' : '保存记录' }}
+            {{ manualSaving ? '保存中…' : (manualRetryAvailable ? '重试保存' : '保存记录') }}
           </BaseButton>
         </div>
       </div>
@@ -969,7 +980,37 @@ function openApplyUrl() {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+/** 投递助手检查清单跳转（QA：纯文本提示未做成可点击跳转） */
+const tailorFromKit = ref(false)
+
+function checkActionLabel(key: string): string {
+  if (key === 'tailored') return '去定制简历生成要点 →'
+  if (key === 'applyUrl' && safeExternalUrl(kit.value?.job.applyUrl)) return '打开投递页 →'
+  return ''
+}
+
+function onCheckAction(key: string) {
+  if (key === 'tailored') {
+    const target = kitTarget.value
+    if (!target) return
+    closeApplyKit()
+    openTailor(target)
+    tailorFromKit.value = true
+    ElMessage.info('已打开该记录的「定制简历」，生成要点后可一键返回投递助手')
+    return
+  }
+  if (key === 'applyUrl') openApplyUrl()
+}
+
+function backToKitFromTailor() {
+  const target = tailorTarget.value
+  tailorTarget.value = null
+  tailorFromKit.value = false
+  if (target) void openApplyKit(target)
+}
+
 function openTailor(a: Application) {
+  tailorFromKit.value = false
   tailorTarget.value = a
   tailorResult.value = null
   tailorPersisted.value = null
@@ -1120,6 +1161,7 @@ function openNotice() {
 const manualOpen = ref(false)
 const manualSaving = ref(false)
 const manualError = ref('')
+const manualRetryAvailable = ref(false)
 /** 是否从「粘贴通知识别」弹窗跳转而来：保存后自动回填为目标记录 */
 const manualFromNotice = ref(false)
 const manualForm = ref({
@@ -1169,6 +1211,7 @@ function openManualFromNotice() {
 async function submitManual() {
   if (manualSaving.value) return
   manualError.value = ''
+  manualRetryAvailable.value = false
   const company = manualForm.value.companyName.trim()
   const title = manualForm.value.title.trim()
   const url = manualForm.value.applyUrl.trim()
@@ -1184,7 +1227,6 @@ async function submitManual() {
     manualError.value = '投递链接格式不正确：需以 http:// 或 https:// 开头，也可留空'
   }
   if (manualError.value) {
-    ElMessage.warning(manualError.value)
     return
   }
   manualSaving.value = true
@@ -1201,12 +1243,13 @@ async function submitManual() {
       note: manualForm.value.note.trim() || undefined,
     })) as unknown as Application
   } catch (e: unknown) {
-    manualError.value = getErrMessage(e, '新增投递记录失败，请稍后重试')
-    ElMessage.error(manualError.value)
+    manualRetryAvailable.value = true
+    manualError.value = `${getErrMessage(e, '新增投递记录失败')}（已保留你填写的内容，点击「重试保存」可直接再次提交）`
     manualSaving.value = false
     return
   }
   manualSaving.value = false
+  manualRetryAvailable.value = false
   manualOpen.value = false
   // 先把服务端返回的实体插到列表最前：立刻可见，随后用静默模式刷新统计/漏斗/列表
   if (created && created.id != null) {
@@ -1233,7 +1276,7 @@ function fillNoticeExample() {
 function runNoticeParse() {
   if (!noticeText.value.trim()) {
     noticeResult.value = null
-    noticeInputError.value = '请先粘贴邮件或站内信原文，或点上方「填入一条示例文本试试」'
+    noticeInputError.value = '请先粘贴邮件或站内信原文，或点击「一键填入示例」'
     ElMessage.warning(noticeInputError.value)
     return
   }
@@ -1728,6 +1771,21 @@ function actionVariant(action: string) {
 .checklist li.is-warn svg { color: var(--c-warning); }
 .check-label { flex-shrink: 0; }
 .check-hint { flex-basis: 100%; padding-left: 22px; font-size: 12px; color: var(--c-text-tertiary); }
+.check-go {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  color: var(--brand-primary);
+  background: transparent;
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.check-go:hover { background: var(--brand-primary-50); }
+.tl-legend-note { margin: 6px 0 0; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.7; }
 
 .greeting-box {
   margin-bottom: 10px;

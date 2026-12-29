@@ -7,8 +7,10 @@
 }
 .summit img { position:absolute; inset:0; z-index:-1; width:100%; height:100%; }
 .welcome { max-width:52%; }
-.welcome h1 { margin:0; font:750 clamp(32px,3vw,48px)/1.3 var(--font-title); letter-spacing:-.035em; overflow-wrap:anywhere; }
-.welcome h1 svg { width:.9em; vertical-align:top; margin:-.15em 0 0 .18em; }
+.welcome h1 { display:flex; align-items:center; flex-wrap:wrap; min-width:0; margin:0; font:750 clamp(32px,3vw,48px)/1.3 var(--font-title); letter-spacing:-.035em; overflow-wrap:normal; word-break:normal; }
+.welcome .greet-prefix { flex:none; white-space:nowrap; }
+.welcome .welcome-name { display:inline-block; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.welcome h1 svg { flex:none; width:.9em; vertical-align:top; margin:-.15em 0 0 .18em; }
 .welcome p { margin:14px 0 28px; color:var(--peak); font-size:clamp(15px,1.14vw,18px); line-height:1.75; }
 .hero-actions { display:flex; gap:14px; flex-wrap:wrap; }
 .hero-actions a, .desk-card header a, .step a, .step, .readiness-score, .company, .shortcuts a {

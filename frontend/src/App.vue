@@ -8,7 +8,17 @@
           <path d="M3 3l18 18 M8.5 16.5a5 5 0 0 1 7 0 M5 12.5a10 10 0 0 1 4-2.4 M2 8.8A15 15 0 0 1 9 6 M14 7a15 15 0 0 1 8 5 M12 20h.01"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>当前处于离线状态，部分功能暂不可用</span>
+        <span>当前处于离线状态：已加载的页面仍可浏览，AI 分析、搜索与保存暂不可提交；恢复网络后横幅会自动消失。若网络正常但仍请求失败，通常是后端首次唤醒（约 1–3 分钟），请稍后重试。</span>
+      </div>
+
+      <!-- 弱网提示横幅：Network Information API 检测到慢速网络时显示，可手动关闭 -->
+      <div v-else-if="showWeakBanner" class="weak-banner" role="status" aria-live="polite">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>当前网络较慢（弱网环境）：AI 长耗时请求与岗位加载可能需要更久，建议保持页面打开、避免重复点击；请求失败时会保留你已填写或已加载的内容。</span>
+        <button type="button" class="weak-banner-close" aria-label="关闭弱网提示" @click="weakDismissed = true">知道了</button>
       </div>
 
       <!-- 新版本横幅（v1.66.4）：更新入口此前只在页脚，用户几乎看不到 ——
@@ -81,11 +91,7 @@
               </svg>
               <span>{{ item.to === '/agent' ? 'AI 助手' : item.label }}</span>
             </router-link>
-            <div
-              class="nav-dropdown"
-              @mouseenter="onEnter('tools')"
-              @mouseleave="onLeave"
-            >
+            <div class="nav-dropdown tools-group">
               <button
                 class="nav-link nav-trigger" title="求职工具"
                 :class="{ active: toolsActive }"
@@ -219,6 +225,7 @@
                   class="user-chip"
                   type="button"
                   aria-haspopup="true"
+                  :title="authState.username || undefined"
                   :aria-expanded="openMenu === 'user'"
                   @click="onClickMenu('user')"
                 >
@@ -235,7 +242,7 @@
                     <div class="dd-user-head">
                       <span class="user-avatar lg">{{ userInitial }}</span>
                       <span class="dd-user-meta">
-                        <b>{{ authState.username }}</b>
+                        <b :title="authState.username">{{ authState.username }}</b>
                         <em>{{ isAdmin() ? '管理员' : '普通用户' }}</em>
                       </span>
                     </div>
@@ -495,6 +502,7 @@ import { theme, toggleTheme as toggle } from './theme'
 import { ICONS, primaryNav, toolNav, buildMobileGroups } from './navigation'
 import type { NavItem } from './navigation'
 import { needRefresh, isOnline, applyUpdate, dismissUpdate } from './utils/pwa'
+import { isWeakNetworkInfo, type ConnectionLike } from './utils/networkQuality'
 import { startTaskBadgeWatcher, taskBadgeCount } from './utils/taskBadge'
 import { openTaskDrawer } from './utils/myTasks'
 
@@ -531,6 +539,8 @@ const place = computed(() => route.path === '/' ? '工作台' :
   [...primaryNav, ...toolNav].find(isActive)?.label || ({ '/profile': '个人中心', '/admin': '管理后台' } as Record<string, string>)[route.path] || 'OfferGo')
 const dateLabel = new Intl.DateTimeFormat('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'}).format(new Date()).replace('星期','  星期')
 const toolsActive = computed(() => otherTools.some((t) => isActive(t)))
+// 当前路由属于折叠分组内的工具时默认展开分组，让用户一进页面就看到所在位置
+if (toolsActive.value) openMenu.value = 'tools'
 
 function isActive(item: NavItem): boolean {
   const p = route.path
@@ -563,11 +573,12 @@ function onLeave() {
 }
 
 function onClickMenu(name: 'tools' | 'user') {
-  if (hoverable()) {
-    if (openMenu.value !== name) openMenu.value = name
-  } else {
+  // 求职工具在桌面侧栏中是内联可折叠分组：点击必须能展开也能收起（原先 hoverable 下只开不关）
+  if (name === 'tools' || !hoverable()) {
     openMenu.value = openMenu.value === name ? '' : name
+    return
   }
+  if (openMenu.value !== name) openMenu.value = name
 }
 
 function closeMenu() {
@@ -718,8 +729,27 @@ watch(() => route.path, () => nextTick(measureScrollable))
  */
 const chromeReady = ref(false)
 
+// ── 弱网检测（Network Information API，不支持时不显示、不误报） ──
+const isWeakNetwork = ref(false)
+const weakDismissed = ref(false)
+const showWeakBanner = computed(() => isOnline.value && isWeakNetwork.value && !weakDismissed.value)
+type ConnectionWithEvents = ConnectionLike & {
+  addEventListener?: (type: string, fn: () => void) => void
+  removeEventListener?: (type: string, fn: () => void) => void
+}
+let netConn: ConnectionWithEvents | null = null
+function syncNetworkQuality() {
+  isWeakNetwork.value = isWeakNetworkInfo(netConn)
+  if (!isWeakNetwork.value) weakDismissed.value = false
+}
+
 onMounted(() => {
   measureScrollable()
+  try {
+    netConn = (navigator as Navigator & { connection?: ConnectionWithEvents }).connection ?? null
+    syncNetworkQuality()
+    netConn?.addEventListener?.('change', syncNetworkQuality)
+  } catch { /* 不支持 Network Information API 时静默跳过 */ }
   void router
     .isReady()
     // 路由就绪失败（导航被取消、守卫抛错）时也必须渲染页脚 ——
@@ -743,6 +773,7 @@ onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('offergo:notifications-changed', onNotifEvent)
+  try { netConn?.removeEventListener?.('change', syncNetworkQuality) } catch { /* ignore */ }
   if (hoverTimer) clearTimeout(hoverTimer)
   stopTaskBadge?.()
   stopNotif?.()
@@ -1318,6 +1349,8 @@ function logout() {
 }
 
 .dd-user-meta b {
+  display: block;
+  max-width: 160px;
   font-size: 14px;
   font-weight: 600;
   color: var(--c-text);
@@ -1833,18 +1866,36 @@ function logout() {
 }
 
 /* ── PWA：离线横幅（第三批 D）── */
-.offline-banner {
+.offline-banner,
+.weak-banner {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  padding: 7px 16px;
+  padding: 8px 16px;
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.5;
   color: var(--c-warning);
   background: var(--c-bg-alt);
   border-bottom: 1px solid var(--c-border-light);
+}
+.offline-banner svg,
+.weak-banner svg { flex: none; }
+.offline-banner span,
+.weak-banner span { flex: 1; min-width: 0; }
+.weak-banner-close {
+  flex: none;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
 /* ── PWA：新版本横幅（v1.66.4）──

@@ -52,8 +52,14 @@
           <span v-if="importedCompany">@ {{ importedCompany }}</span>
         </div>
 
-        <BaseTextarea v-model="jdText" :rows="10" :maxlength="MAX_TEXT_LEN" placeholder="把招聘网站上的岗位描述全文粘贴到这里..." />
-        <p class="field-count">{{ jdText.length }}/{{ MAX_TEXT_LEN }}</p>
+        <BaseTextarea v-model="jdText" :rows="10" :error="jdOverLimit" aria-label="岗位描述" placeholder="把招聘网站上的岗位描述全文粘贴到这里..." />
+        <p class="field-count" :class="{ 'is-over': jdOverLimit }" :aria-live="'polite'">
+          {{ jdText.length }}/{{ MAX_TEXT_LEN }}<template v-if="jdOverLimit"> · 已超出 4000 字上限</template>
+        </p>
+        <div v-if="jdOverLimit" class="jd-limit-bar" role="alert">
+          <span>已超出 {{ jdText.length - MAX_TEXT_LEN }} 字，删减到 4000 字以内才能开始分析（全文已为你保留）。</span>
+          <button type="button" class="jd-trim-btn" @click="trimTextToLimit('jd')">截取前 4000 字</button>
+        </div>
         <BaseButton variant="gradient" :loading="loading" :disabled="loading" @click="analyzeJd">
           {{ loading ? '分析中...' : '开始分析' }}
         </BaseButton>
@@ -152,13 +158,16 @@
       <div class="input-card">
         <div class="field-row">
           <label>岗位描述（JD）</label>
-          <BaseTextarea v-model="jdText" :rows="6" :maxlength="MAX_TEXT_LEN" placeholder="粘贴岗位描述..." />
-          <p class="field-count">{{ jdText.length }}/{{ MAX_TEXT_LEN }}</p>
+          <BaseTextarea v-model="jdText" :rows="6" :error="jdOverLimit" aria-label="岗位描述" placeholder="粘贴岗位描述..." />
+          <p class="field-count" :class="{ 'is-over': jdOverLimit }">
+            {{ jdText.length }}/{{ MAX_TEXT_LEN }}<template v-if="jdOverLimit"> · 已超出 4000 字上限</template>
+          </p>
+          <p v-if="jdOverLimit" class="jd-limit-inline" role="alert">请删减 {{ jdText.length - MAX_TEXT_LEN }} 字后再提交</p>
         </div>
         <div class="field-row">
           <label>你的简历</label>
           <div class="resume-input-group">
-            <BaseTextarea v-model="resumeText" :rows="8" :maxlength="MAX_TEXT_LEN" placeholder="粘贴简历内容，或点击下方按钮上传简历文件..." />
+            <BaseTextarea v-model="resumeText" :rows="8" :error="resumeOverLimit" placeholder="粘贴简历内容，或点击下方按钮上传简历文件..." />
             <div class="resume-upload-bar">
               <el-upload accept=".pdf,.txt,.html,.htm,.md,.markdown,application/pdf,text/plain,text/html,text/markdown"
                 :before-upload="handleResumeUpload" :show-file-list="false" :http-request="() => {}">
@@ -263,13 +272,18 @@
       <div class="input-card">
         <div class="field-row">
           <label>岗位描述（JD）</label>
-          <BaseTextarea v-model="jdText" :rows="6" :maxlength="MAX_TEXT_LEN" placeholder="粘贴岗位描述..." />
-          <p class="field-count">{{ jdText.length }}/{{ MAX_TEXT_LEN }}</p>
+          <BaseTextarea v-model="jdText" :rows="6" :error="jdOverLimit" aria-label="岗位描述" placeholder="粘贴岗位描述..." />
+          <p class="field-count" :class="{ 'is-over': jdOverLimit }">
+            {{ jdText.length }}/{{ MAX_TEXT_LEN }}<template v-if="jdOverLimit"> · 已超出 4000 字上限</template>
+          </p>
+          <p v-if="jdOverLimit" class="jd-limit-inline" role="alert">请删减 {{ jdText.length - MAX_TEXT_LEN }} 字后再提交</p>
         </div>
         <div class="field-row">
           <label>你的简历</label>
-          <BaseTextarea v-model="resumeText" :rows="8" :maxlength="MAX_TEXT_LEN" placeholder="粘贴简历内容..." />
-          <p class="field-count">{{ resumeText.length }}/{{ MAX_TEXT_LEN }}</p>
+          <BaseTextarea v-model="resumeText" :rows="8" :error="resumeOverLimit" placeholder="粘贴简历内容..." />
+          <p class="field-count" :class="{ 'is-over': resumeOverLimit }">
+            {{ resumeText.length }}/{{ MAX_TEXT_LEN }}<template v-if="resumeOverLimit"> · 已超出 4000 字上限</template>
+          </p>
         </div>
         <div class="field-row">
           <label>生成类型</label>
@@ -402,6 +416,28 @@ watch(resumeText, (v) => persistDraft(RESUME_DRAFT_KEY, v))
  * 避免「粘贴 8000 字 → 后端静默截断一半」的旧行为。
  */
 const MAX_TEXT_LEN = 4000
+/**
+ * QA（2026-12-29 P2）：maxlength 只能约束键盘输入，脚本注入 / 某些剪贴板写入仍会产生超长文本，
+ * 且只设 maxlength 会让粘贴超长 JD 被静默截断、用户毫不知情。
+ * 现在不硬截断粘贴内容：超限即时计数变红 + 明确文案 + 一键裁剪 + 提交前前端拦截（不打后端）。
+ */
+const jdOverLimit = computed(() => jdText.value.length > MAX_TEXT_LEN)
+const resumeOverLimit = computed(() => resumeText.value.length > MAX_TEXT_LEN)
+
+function trimTextToLimit(which: 'jd' | 'resume') {
+  if (which === 'jd') jdText.value = jdText.value.slice(0, MAX_TEXT_LEN)
+  else resumeText.value = resumeText.value.slice(0, MAX_TEXT_LEN)
+}
+
+/** 提交前统一长度校验；超长时内联提示已可见，这里聚焦输入框并返回 false（不重复弹 toast） */
+function guardTextLength(which: 'jd' | 'resume'): boolean {
+  const over = which === 'jd' ? jdOverLimit.value : resumeOverLimit.value
+  if (!over) return true
+  const idx = which === 'jd' ? 0 : 1
+  const areas = document.querySelectorAll<HTMLTextAreaElement>('.job-page .tab-panel textarea')
+  areas[idx]?.focus()
+  return false
+}
 
 // ── Tab 1: JD 分析 ──
 const loading = ref(false)
@@ -595,6 +631,7 @@ async function importFromUrl() {
 
 async function analyzeJd() {
   if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
+  if (!guardTextLength('jd')) return
   loading.value = true
   jdResult.value = null
   jdEmpty.value = false
@@ -628,6 +665,7 @@ async function analyzeJd() {
 async function diagnoseGap() {
   if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
   if (!resumeText.value.trim()) return ElMessage.warning('请粘贴简历内容')
+  if (!guardTextLength('jd') || !guardTextLength('resume')) return
   gapLoading.value = true
   gapResult.value = null
   gapEmpty.value = false
@@ -659,6 +697,7 @@ async function diagnoseGap() {
 async function generateLetter() {
   if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
   if (!resumeText.value.trim()) return ElMessage.warning('请粘贴简历内容')
+  if (!guardTextLength('jd') || !guardTextLength('resume')) return
   letterLoading.value = true
   letterResult.value = ''
   try {
@@ -740,6 +779,7 @@ function gapStatusClass(status: string): string {
 /* ── Tab 切换 ── */
 .tab-switch {
   display: inline-flex;
+  max-width: 100%;
   background: var(--c-bg-alt);
   border-radius: var(--radius-md);
   padding: 4px;
@@ -747,9 +787,11 @@ function gapStatusClass(status: string): string {
 }
 
 .tab-switch button {
+  flex: none;
   padding: 8px 18px;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--c-text-secondary);
   background: transparent;
   border: none;
@@ -762,6 +804,13 @@ function gapStatusClass(status: string): string {
   background: var(--c-surface);
   color: var(--c-text);
   box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 480px) {
+  .tab-switch button {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
 }
 
 /* ── 输入区 ── */
@@ -791,6 +840,37 @@ function gapStatusClass(status: string): string {
   text-align: right;
   color: var(--c-text-tertiary);
 }
+.field-count.is-over {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+.jd-limit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--c-danger-light);
+  border: 1px solid var(--c-danger-border);
+  font-size: 12px;
+  color: var(--c-danger);
+}
+.jd-trim-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: var(--c-danger);
+  background: transparent;
+  border: 1px solid var(--c-danger);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.jd-trim-btn:hover { background: var(--c-bg-alt); }
+.jd-limit-inline { margin: 4px 0 0; font-size: 12px; color: var(--c-danger); }
 
 .input-card textarea,
 .field-row textarea {

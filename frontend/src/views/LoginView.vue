@@ -170,7 +170,7 @@
               <input v-model="regForm.username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"
                 @keyup.enter="handleRegister" />
             </div>
-            <span v-if="regForm.username && !isUsernameValid" class="field-error">{{ regUsernameError }}</span>
+            <span v-if="(regSubmitted || regForm.username) && !isUsernameValid" class="field-error">{{ regUsernameError }}</span>
           </div>
           <div class="field">
             <label>密码 <span class="hint">6-64 位，建议字母 + 数字组合</span></label>
@@ -219,10 +219,12 @@
             <input v-model="agreeTerms" type="checkbox" />
             <span>我已阅读并同意《用户协议》和《隐私政策》</span>
           </label>
-          <!-- P1-10：按钮为何不可点必须写在按钮旁边，而不是只靠 disabled 状态 -->
-          <p v-if="!agreeTerms" class="submit-hint">勾选同意协议后即可注册</p>
-          <p v-else-if="!isFormValid" class="submit-hint">请按上方提示补全用户名、密码或邮箱</p>
-          <button type="submit" class="btn-submit" :disabled="loading || !isFormValid || !agreeTerms">
+          <!-- 动态缺失项提示：实时告诉用户还差哪几步；按钮不再因未填完而禁用，点击会给出内联原因 -->
+          <p v-if="regMissingItems.length" class="submit-hint reg-missing-hint" aria-live="polite">
+            还差 {{ regMissingItems.length }} 项即可提交：{{ regMissingItems.join('；') }}
+          </p>
+          <p v-else class="submit-hint">信息已填写完整，点击「注册」即可创建账号</p>
+          <button type="submit" class="btn-submit" :disabled="loading">
             <span v-if="loading" class="spinner"></span>
             {{ loading ? '注册中...' : '注册' }}
           </button>
@@ -500,12 +502,14 @@ const isUsernameValid = computed(() => /^[A-Za-z0-9_\u4e00-\u9fa5]{2,32}$/.test(
  */
 const regUsernameError = computed(() => {
   const u = regForm.value.username
-  if (!u) return ''
+  if (!u) return regSubmitted.value ? '请输入用户名（2-32 位）' : ''
   if (/[^A-Za-z0-9_\u4e00-\u9fa5]/.test(u)) return '用户名只能包含中文、字母、数字和下划线'
   if (u.length < 2) return '用户名至少 2 个字符'
   if (u.length > 32) return '用户名不能超过 32 个字符'
   return ''
 })
+/** 用户点击过一次提交后才展示「空密码」字段级错误，避免一进页面就飘红 */
+const regSubmitted = ref(false)
 const isEmailValid = computed(() => !regForm.value.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.value.email))
 /**
  * 密码即时校验：长度先拦，再走后端同款强度规则。
@@ -513,7 +517,7 @@ const isEmailValid = computed(() => !regForm.value.email || /^[^\s@]+@[^\s@]+\.[
  */
 const regPasswordError = computed(() => {
   const p = regForm.value.password
-  if (!p) return ''
+  if (!p) return regSubmitted.value ? '请输入密码（至少 6 位）' : ''
   if (p.length < 6) return '密码至少 6 位'
   if (p.length > 64) return '密码长度不能超过 64 位'
   return validatePassword(p, regForm.value.username) ?? ''
@@ -524,6 +528,19 @@ const isFormValid = computed(() =>
   regForm.value.password.length >= 6 &&
   isEmailValid.value
 )
+
+/** 动态缺失项清单（中文自然语言，直接展示给用户） */
+const regMissingItems = computed<string[]>(() => {
+  const list: string[] = []
+  const u = regForm.value.username.trim()
+  if (!u) list.push('填写用户名')
+  else if (!isUsernameValid.value) list.push(regUsernameError.value || '修正用户名格式')
+  if (!regForm.value.password) list.push('设置密码')
+  else if (regPasswordError.value) list.push(regPasswordError.value)
+  if (regForm.value.email && !isEmailValid.value) list.push('修正邮箱格式（或清空选填邮箱）')
+  if (!agreeTerms.value) list.push('勾选同意《用户协议》和《隐私政策》')
+  return list
+})
 
 // 加载记住的用户名 + 触发冷启动预热
 onMounted(() => {
@@ -622,9 +639,10 @@ function wakeFailureMessage(): string {
 
 async function handleLogin() {
   if (loading.value) return // 防双触发：回车与表单 submit 同时触发时兜底
+  // QA（2026-12-29 P2）：登录表单错误统一只走表单上方常驻内联错误条，不再叠加同文案 toast
   if (!loginForm.value.username?.trim() || !loginForm.value.password) {
     lastError.value = '请填写用户名和密码'
-    return ElMessage.warning('请填写用户名和密码')
+    return
   }
   loading.value = true
   lastError.value = ''
@@ -640,14 +658,7 @@ async function handleLogin() {
     ElMessage.success('登录成功')
     redirectAfterAuth()
   } catch (e: unknown) {
-    const msg = getErrMessage(e, '登录失败')
-    lastError.value = msg
-    // 唤醒未完成（后端仍在启动 / 网络异常）用黄色警示；其余业务错误才用红色
-    if (wakeState.status === 'failed' || isColdStartError(e)) {
-      ElMessage.warning(msg)
-    } else {
-      ElMessage.error(msg)
-    }
+    lastError.value = getErrMessage(e, '登录失败')
   } finally { loading.value = false }
 }
 
@@ -656,23 +667,19 @@ async function handleForgotReset() {
   const { username, email, newPassword, confirmPassword } = forgotForm.value
   if (!username.trim() || !email.trim() || !newPassword) {
     lastError.value = '请填写用户名、注册邮箱和新密码（确认密码也需填写）'
-    ElMessage.warning(lastError.value)
     return
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     lastError.value = '注册邮箱格式不正确，请检查是否包含 @ 与域名'
-    ElMessage.warning(lastError.value)
     return
   }
   if (newPassword !== confirmPassword) {
     lastError.value = '两次输入的新密码不一致'
-    ElMessage.warning(lastError.value)
     return
   }
   const weakReason = validatePassword(newPassword, username.trim())
   if (weakReason) {
     lastError.value = weakReason
-    ElMessage.warning(lastError.value)
     return
   }
   loading.value = true
@@ -684,9 +691,7 @@ async function handleForgotReset() {
     })
     afterResetSuccess(username.trim())
   } catch (e: unknown) {
-    const msg = getErrMessage(e, '重置密码失败')
-    lastError.value = msg
-    ElMessage.error(msg)
+    lastError.value = getErrMessage(e, '重置密码失败')
   } finally {
     loading.value = false
   }
@@ -736,12 +741,10 @@ async function handleSendCode() {
   codeSent.value = false
   if (!username.trim()) {
     codeFormError.value = '请先填写需要找回的用户名，再点击发送验证码'
-    ElMessage.warning('请先填写用户名')
     return
   }
   if (mailEnabled.value === false) {
     codeFormError.value = '当前邮件服务未开启，无法发送验证码邮件。请点击上方「备用方式」直接重置。'
-    ElMessage.warning(codeFormError.value)
     return
   }
   sendingCode.value = true
@@ -754,7 +757,6 @@ async function handleSendCode() {
     const isRealSent = data?.sent === true && !!mask && !mask.includes('@***')
     if (!isRealSent) {
       codeFormError.value = '验证码邮件未发出（账号不存在、邮箱未验证或邮件通道异常），请改用「备用方式」重置'
-      ElMessage.warning(codeFormError.value)
       return
     }
     if (data.cooldown) {
@@ -771,8 +773,6 @@ async function handleSendCode() {
   } catch (e: unknown) {
     const msg = getErrMessage(e, '发送验证码失败，请稍后重试或改用「备用方式」')
     codeFormError.value = msg
-    lastError.value = msg
-    ElMessage.error(msg)
   } finally {
     sendingCode.value = false
   }
@@ -783,29 +783,20 @@ async function handleResetByCode() {
   const { username, code, newPassword, confirmPassword } = codeForm.value
   codeFormError.value = ''
   if (!username.trim() || !code.trim() || !newPassword || !confirmPassword) {
-    const msg = '请完整填写用户名、6 位验证码、新密码与确认密码'
-    codeFormError.value = msg
-    lastError.value = msg
-    ElMessage.warning(msg)
+    codeFormError.value = '请完整填写用户名、6 位验证码、新密码与确认密码'
     return
   }
   if (!/^\d{6}$/.test(code.trim())) {
     codeFormError.value = '验证码格式不正确：应为 6 位数字'
-    lastError.value = codeFormError.value
-    ElMessage.warning(codeFormError.value)
     return
   }
   if (newPassword !== confirmPassword) {
     codeFormError.value = '两次输入的新密码不一致，请重新核对'
-    lastError.value = codeFormError.value
-    ElMessage.warning(codeFormError.value)
     return
   }
   const weakReason = validatePassword(newPassword, username.trim())
   if (weakReason) {
     codeFormError.value = weakReason
-    lastError.value = weakReason
-    ElMessage.warning(weakReason)
     return
   }
   loading.value = true
@@ -817,28 +808,20 @@ async function handleResetByCode() {
     })
     afterResetSuccess(username.trim())
   } catch (e: unknown) {
-    const msg = getErrMessage(e, '重置密码失败')
-    lastError.value = msg
-    ElMessage.error(msg)
+    lastError.value = getErrMessage(e, '重置密码失败')
   } finally {
     loading.value = false
   }
 }
 
 async function handleRegister() {
-  if (!agreeTerms.value)
-    return ElMessage.warning('请先阅读并同意《用户协议》和《隐私政策》')
-  if (!regForm.value.username || regForm.value.username.length < 2)
-    return ElMessage.warning('用户名至少 2 位')
-  if (!/^[A-Za-z0-9_\u4e00-\u9fa5]+$/.test(regForm.value.username))
-    return ElMessage.warning('用户名只能包含中文、字母、数字和下划线')
-  if (!regForm.value.password)
-    return ElMessage.warning('密码至少 6 位')
-  if (regPasswordError.value)
-    return ElMessage.warning(regPasswordError.value)
-  if (regForm.value.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.value.email))
-    return ElMessage.warning('邮箱格式不正确')
   if (loading.value) return // 防双触发：回车与表单 submit 同时触发时兜底
+  regSubmitted.value = true
+  // 未填完 / 未勾协议也可点击提交：一次性列清缺失项（内联提示，不叠 toast）
+  if (regMissingItems.value.length) {
+    lastError.value = '完成以下步骤后即可注册：' + regMissingItems.value.join('；')
+    return
+  }
   loading.value = true
   lastError.value = ''
   try {
@@ -847,14 +830,7 @@ async function handleRegister() {
     ElMessage.success('注册成功')
     redirectAfterAuth()
   } catch (e: unknown) {
-    const msg = getErrMessage(e, '注册失败')
-    lastError.value = msg
-    // 唤醒未完成（后端仍在启动 / 网络异常）用黄色警示；其余业务错误才用红色
-    if (wakeState.status === 'failed' || isColdStartError(e)) {
-      ElMessage.warning(msg)
-    } else {
-      ElMessage.error(msg)
-    }
+    lastError.value = getErrMessage(e, '注册失败')
   } finally { loading.value = false }
 }
 </script>
