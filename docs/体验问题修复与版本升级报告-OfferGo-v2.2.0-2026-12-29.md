@@ -70,3 +70,48 @@
   3. 出题提示词补数量硬约束「数组恰好包含 count 个题目对象」（解决模型照搬 1 个对象的示例导致少出题）。
   v2.2.1 版本号四处同步，本地后端全量 `clean test` 全绿且 JaCoCo 通过，前端 `verify-release.mjs` 全过。
 - **P2-04 游客反馈线上写入+管理闭环**：旧 `POST /api/feedback` 匿名仍 401；新 `POST /api/feedback/public` 匿名返回 200 且落库 `userId=null`、`[游客反馈 · 页面 ...]` 前缀正确（记录 id=2）；管理员接口随即标记为 `RESOLVED` 并附说明，后台无遗留待办测试工单。
+
+
+---
+
+## 六、管理后台密码查询与密码重置（v2.2.2，2026-12-29 追加）
+
+### 需求与边界说明
+- 主人追加反馈：「管理员端口，没有密码查询也没有密码重置功能」。
+- 技术事实：`users.password_hash` 为 BCrypt 单向哈希（加盐不可逆），GitHub OAuth 免密账号存的是随机串且 `github_only=true`。任何系统（含超级管理员与直接连库）都无法反查用户明文密码，强行存储明文属于严重安全倒退。
+- 因此「密码查询」落地为**凭据状态查询**（可安全告知管理员用户当前的登录方式与状态），「密码重置」落地为**管理员重置密码**（客服/运维真实场景下的正确解法）。
+
+### 实现清单
+1. 后端 `GET /api/admin/users/{id}/credential`（类级 `@PreAuthorize("hasRole('ADMIN')")`）：
+   - 返回 `hasPassword`、`credentialMode`（账号密码登录 / GitHub 授权免密登录 / 密码+GitHub 双方式）、`githubBound`、`emailBound`、`emailVerified`、`banned`、`tokenVersion`、`plaintextQueryable=false`、`storageScheme=BCrypt 单向不可逆哈希` 与中文引导说明。
+   - 绝不返回 `passwordHash` 或任何密码内容。
+2. 后端 `POST /api/admin/users/{id}/reset-password`：
+   - `mode=GENERATE`（默认）：`SecureRandom` 生成 14 位高熵临时密码（大小写字母+数字+符号，剔除易混淆字符，过 `PasswordPolicy` 校验），仅在本次响应返回一次 `temporaryPassword`，**不写日志**。
+   - `mode=CUSTOM`：校验 6–64 位长度与 `PasswordPolicy` 强度，落库 BCrypt，响应不回显密码。
+   - 防护：必须输入完全匹配的 `confirmUsername` 二次确认（不符返回 HTTP 400）；禁止在此重置自己（引导去个人中心凭原密码改密）；禁止重置管理员名单内账号；每次重置 `userRepository.incrementTokenVersion` + `tokenVersionCache.invalidate` 使该账号全部旧 JWT 立即失效；原 `github_only` 账号重置后 `githubOnly=false` 自动开启密码登录；写审计日志 `user.reset-password`（不含密码）。
+3. 前端 `AdminView.vue`：
+   - 用户行操作列新增「密码查询」「重置密码」按钮（当前账号不显示重置入口）。
+   - 点击「密码查询」弹出凭据详情弹窗，显著说明「BCrypt 不可逆，无法查看明文密码」，提供「前往重置密码」一键直达重置弹窗。
+   - 重置弹窗支持单选「生成随机临时密码（推荐）/ 自定义新密码」、输入完整用户名二次确认（前端先校验，不匹配内联报错不发请求）；生成模式成功后展示高亮临时密码框与「复制」按钮，提示仅此一次展示；关闭后清空内存中的临时密码。
+   - 用户列表工具栏新增「修改我的管理员密码 →」直达个人中心凭原密码改密入口。
+4. 同版本合入：v2.2.1 的带图评分 JSON 字段级容错恢复与出题数量硬约束；`ci.yml` Maven 构建增加失败重试一次（应对 Maven Central 429 限流偶发红灯）。
+
+### 本地验证
+- 后端 `AdminServiceGovernanceTest` 新增 4 个用例：哈希/明文零泄露、生成模式临时密码可通过 BCrypt 验证且 token 版本递增、防自改/防改管理员/确认名不符/弱密码全部拦截且不落库、CUSTOM 模式响应不回显密码。全量 `clean test` **1950 项 0 失败 0 错误**，JaCoCo 门禁通过。
+- 前端 `verify-release.mjs`（vue-tsc + 全量 vitest + vite build）全部通过。
+- 本地真机 Chrome E2E 4/4 通过并截图复核：密码查询按钮存在、凭据弹窗展示 BCrypt 说明、确认名不符零请求拦截、生成临时密码在弹窗内展示（截图位于 `D:/xm/e2e/shots-admin-pwd-222/`）。
+
+
+### 线上部署与真机/接口复验结论（v2.2.2，2026-12-29 20:22–20:25）
+- 提交 `336c074` 推送后：**CI 5 项 check runs 全部 `completed success`**（含 Backend Maven Test、Frontend Vitest+Build、Cloudflare Pages 等）；Render deployment `8930167875` 于 `2026-12-29T12:20:02Z` 状态 `success`。
+- 线上前端 `scripts/verify-release.mjs --live` 全过：线上入口 chunk `assets/index-DtWrPYYV.js` 已含 `2.2.2`。
+- 线上后端 `/api/info` 返回 `version=2.2.2`。后台密码功能线上真实闭环复验 **8/8 通过**（临时账号 `qapw_4jf5b0q0` id=139 验证后已彻底删除，零残留）：
+  1. `/api/info` 版本 2.2.2；
+  2. 未登录调用凭据查询与密码重置接口均返回 HTTP 401；
+  3. 新注册临时账号可正常用初始密码登录，管理员可按关键字检索到；
+  4. 密码凭据查询返回 `hasPassword=true`、`plaintextQueryable=false`，响应体不含 `passwordHash` 与密码明文；
+  5. 二次确认用户名错误返回 HTTP 400 且不执行重置；
+  6. 生成模式重置成功返回 14 位临时密码，`tokenInvalidated=true`，**该用户旧 token 请求立即返回 401**、旧密码无法再登录，临时密码可正常登录并访问受保护接口；
+  7. CUSTOM 模式重置成功、自定义密码可登录且响应体不回显密码；
+  8. 管理员 `DELETE /api/admin/users/{id}` 将测试账号连同关联数据彻底清理。
+- 线上后端综合指纹复验 **7/7 通过**：`/health` 与 `/api/health` 匿名 200 UP、`/actuator/info` 401、参数校验真 400 与 `sizeNote`、后台排除 78 个测试账号与指标口径字段、无意义岗位拒绝且不产生会话、中文岗位真实出题 3 题全中文（9.5s）、带 PNG 代码截图评估 19.6s 返回 76 分且 `imageAnalyzedDirectly=true`（v2.2.1 修复后不再误报 `imageNote` 降级，附图内容真实被模型读取）。
