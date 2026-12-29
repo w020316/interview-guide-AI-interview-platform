@@ -25,11 +25,12 @@ import java.util.Map;
 /**
  * Spring AI ChatClient 配置
  *
- * v1.22.0：聊天模型切换为多厂商降级链（app.ai.chain），当前链路：
- * 1. Agnes AI · agnes-3.0-flash（主力）
- * 2. NVIDIA · nvidia/nemotron-3.5-bolt-e4b（跨厂商兜底）
- * 3. 智谱 · glm-4.7-flash（质量优先尝试，1305 时自动降级）
+ * v1.22.0：聊天模型切换为多厂商降级链（app.ai.chain），v1.113.8 当前链路：
+ * 1. Agnes AI · agnes-3.0-flash（主力，免费额度耗尽时冷却跳过）
+ * 2. Cloudflare Workers AI · @cf/zai-org/glm-4.7-flash（新增免费高速节点，配置 AI_CF_API_KEY 后启用）
+ * 3. 智谱 · glm-4.7-flash（1305 过载时立即降级）
  * 4. 智谱 · glm-4-flash-250414（稳定末位保险）
+ * 5. NVIDIA · nemotron-3.5-bolt-e4b（跨厂商最后保险）
  *
  * v1.33.0（P1-03）：为每个提供方显式配置 HTTP 超时——此前未定制任何超时，一旦 AI 网关
  * 建连后挂起，同步调用永久阻塞，AiConcurrencyGuard 的 5 个许可被无限期占住。
@@ -116,6 +117,9 @@ public class AiConfig {
             if (Boolean.TRUE.equals(p.getResponseJson())) {
                 // v1.113.6：强制 JSON mode，避免免费模型在完整 JSON 后再吐多余括号残尾导致解析失败
                 extraBody.put("response_format", Map.of("type", "json_object"));
+            }
+            if (p.getExtraBody() != null && !p.getExtraBody().isEmpty()) {
+                extraBody.putAll(p.getExtraBody());
             }
             if (!extraBody.isEmpty()) {
                 nodeOptions.extraBody(extraBody);

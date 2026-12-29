@@ -167,6 +167,46 @@ class AiChainRequestWiringTest {
         assertThat(lastRequestBody()).doesNotContain("response_format");
     }
 
+    @Test
+    @DisplayName("自定义 extra-body（Cloudflare chat_template_kwargs 关思考）与 JSON mode 合并下发（v1.113.8）")
+    void customExtraBodyReachesRequestBody() {
+        AiProviderProperties.Provider p = provider("@cf/zai-org/glm-4.7-flash", false);
+        p.setResponseJson(true);
+        p.setExtraBody(java.util.Map.of("chat_template_kwargs", java.util.Map.of("enable_thinking", false)));
+        assertThat(call(p)).isEqualTo("ok");
+
+        String body = lastRequestBody();
+        assertThat(body).contains("\"chat_template_kwargs\":{\"enable_thinking\":false}");
+        assertThat(body).contains("\"response_format\":{\"type\":\"json_object\"}");
+        assertThat(body).doesNotContain("\"thinking\":{\"type\":\"disabled\"}");
+    }
+
+    @Test
+    @DisplayName("application.yml 中 cf-glm-flash 节点的 extra-body 方括号键绑定后保留下划线与布尔 false（v1.113.8）")
+    @SuppressWarnings("unchecked")
+    void applicationYmlBindsCfNodeExtraBodyWithUnderscoreKey() throws Exception {
+        org.springframework.boot.env.YamlPropertySourceLoader loader = new org.springframework.boot.env.YamlPropertySourceLoader();
+        org.springframework.core.env.StandardEnvironment env = new org.springframework.core.env.StandardEnvironment();
+        for (org.springframework.core.env.PropertySource<?> ps : loader.load(
+                "application.yml", new org.springframework.core.io.ClassPathResource("application.yml"))) {
+            env.getPropertySources().addLast(ps);
+        }
+        AiProviderProperties props = org.springframework.boot.context.properties.bind.Binder.get(env)
+                .bind("app.ai", AiProviderProperties.class)
+                .orElseThrow(() -> new AssertionError("app.ai 配置绑定失败"));
+
+        AiProviderProperties.Provider cf = props.getChain().stream()
+                .filter(p -> "cf-glm-flash".equals(p.getName()))
+                .findFirst().orElseThrow(() -> new AssertionError("缺少 cf-glm-flash 节点"));
+
+        assertThat(cf.getResponseJson()).isTrue();
+        assertThat(cf.getBaseUrl()).endsWith("/ai/v1");
+        assertThat(cf.getExtraBody()).containsKey("chat_template_kwargs");
+        Object ctk = cf.getExtraBody().get("chat_template_kwargs");
+        assertThat(ctk).isInstanceOf(java.util.Map.class);
+        assertThat(((java.util.Map<String, Object>) ctk).get("enable_thinking")).isEqualTo(Boolean.FALSE);
+    }
+
     /**
      * P0 回归（2026-12-12）：Spring AI 2.0 的 {@code stream()} 走 {@code openAiClientAsync}——
      * 若 builder 只注入 blocking client，Spring AI 会从 options 自建默认 async client，

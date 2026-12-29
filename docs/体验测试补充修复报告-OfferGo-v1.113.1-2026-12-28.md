@@ -135,3 +135,17 @@
 **修复**：`StoryBankService` 三个方法统一走 `repairValidateOrRetry`：裸 JSON 数组自动包装进目标键（`stories`/`items`/`followups`）→ 校验非空数组 → 失败重试一次 → 仍失败抛明确 503（保留上游原生 BusinessException 文案），删除三个占位兜底常量。
 
 **v1.113.6 线上复验结果**：`career/mine` 17.09s 返回真实定位 + 3 条资产；`career/plan` 29.22s 返回完整 whyFit（189 字）+ 4 周计划；`resume/analyze` 16.87s 返回合法评分 JSON；PDF 上传 12.17s、截图 OCR 14.68s、文档自动填充 11s、导出体检（10 套模板/创建/编辑/export-check 200）、智能体 SSE + 会话历史读取/删除均通过。
+
+## 九、v1.113.8 接入长期免费高速 AI 池（2026-12-29 11:16）：Cloudflare Workers AI GLM-4.7-Flash
+
+**选型原则**：排除一次性体验金/试用金（Cerebras 已改绑卡 $5/30 天、百炼/火山赠金限时、GitHub Models 已关停、Mistral 免费档 API 政策变更），选用**配额每日重置、免绑卡**的真·长期免费层。
+
+**接入方案（Cloudflare Workers AI，复用现有 Cloudflare 账号）**：
+- 新建**最小权限、永不过期**的专用 API Token（仅 Workers AI Read/Write，仅绑定当前账号），密钥只存 Render 环境变量 `AI_CF_API_KEY`（已用 `Save only` 预置，不进 Git）；本地备份在仓库外 `D:/xm/secrets/cf-workers-ai-token.txt`。
+- 模型 `@cf/zai-org/glm-4.7-flash`（131K 上下文、零数据留存、支持 JSON mode）：
+  - **关思考参数差异**：Cloudflare 实测忽略智谱的 `thinking:{type:"disabled"}`（会输出 reasoning 并吃光 max_tokens），必须传 **`chat_template_kwargs:{enable_thinking:false}`**（实测 `reasoning=None`）。为此新增节点级通用配置 `extra-body`（`AiProviderProperties.extraBody` → `AiConfig` 合并进 `OpenAiChatOptions.extraBody`），YAML 用方括号 `"[chat_template_kwargs]"` 保留下划线键名。
+  - **插入位置**：`agnes-primary` 之后、智谱两节点之前（Agnes 免费额度耗尽冷却期 0ms 跳过 → CF 主力承接）；`api-key` 未配置的环境自动跳过本节点。
+- **真实多轮压测（直连 CF OpenAI 兼容端点）**：短 JSON 0.78s、JD 分析 **1.50s/1.55s**（JSON 全合法）、简历分析 **2.87s/3.42s**（JSON 全合法，单次实测仅 **7.29 Neurons**）；SSE 流式 2.16s 出完 67 个 content token + `[DONE]`。职业 4 周计划长 JSON 14.3s/29.8s 也有超时（共享免费池排队所致），因此仍需保留后续智谱节点兜底而非单靠一家。
+- **额度预算**：免费 **10,000 Neurons/天**（UTC 00:00 = 北京时间 08:00 重置，Workers Free 超额硬停不扣费）；短中请求单次 4–8 Neurons，理论每天可承接上千次短中调用。
+
+**测试**：新增 `customExtraBodyReachesRequestBody`（验证 HTTP 请求体含 `chat_template_kwargs` 与 `response_format`）与 `applicationYmlBindsCfNodeExtraBodyWithUnderscoreKey`（真实加载 `application.yml` 用 Binder 绑定验证下划线键名与布尔 false 不丢），连同全量回归与 JaCoCo 门禁执行。

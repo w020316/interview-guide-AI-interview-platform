@@ -1,6 +1,6 @@
 {
   "name": "interview-guide-frontend",
-  "version": "1.113.7",
+  "version": "1.113.8",
   "private": true,
   "type": "module",
   "scripts": {

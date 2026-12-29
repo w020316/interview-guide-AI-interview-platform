@@ -94,6 +94,16 @@ public class AiProviderProperties {
          */
         private Boolean responseJson;
 
+        /**
+         * 任意自定义请求体字段（合并进官方 SDK 的 extraBody，v1.113.8 新增）。
+         *
+         * <p>典型场景：Cloudflare Workers AI 托管的 GLM-4.7-Flash 只认
+         * {@code chat_template_kwargs.enable_thinking=false} 来关闭思考（不认智谱原生
+         * 的 {@code thinking:{type:disabled}}）。通过该通用配置即可接入，无需改 Java 代码。
+         * 键名含下划线时建议在 YAML 用方括号写法 {@code "[chat_template_kwargs]"} 防绑定改名。
+         */
+        private java.util.Map<String, Object> extraBody;
+
         public String getBaseUrl() {
             return baseUrl;
         }
@@ -148,6 +158,14 @@ public class AiProviderProperties {
 
         public void setResponseJson(Boolean responseJson) {
             this.responseJson = responseJson;
+        }
+
+        public java.util.Map<String, Object> getExtraBody() {
+            return extraBody;
+        }
+
+        public void setExtraBody(java.util.Map<String, Object> extraBody) {
+            this.extraBody = extraBody;
         }
     }
 }

@@ -63,6 +63,13 @@ services:
       - key: AI_CHAT_MODEL
         value: agnes-3.0-flash
 
+      # ── Cloudflare Workers AI（v1.113.8 新增免费高速兜底节点）─────────────
+      # 密钥在面板 /env 维护（sync: false 防止蓝图同步覆盖），模型与 base-url 有代码默认值。
+      - key: AI_CF_BASE_URL
+        value: https://api.cloudflare.com/client/v4/accounts/2dc77541177d021e13a0af40f289cca4/ai/v1
+      - key: AI_CF_API_KEY
+        sync: false
+
       # ── NVIDIA build.nvidia.com（跨厂商末位保险，v1.113.5 起排在智谱之后）────
       # ⚠️ 2026-12-28 实测 nvidia/nemotron-3.5-bolt-e4b 推理持续读超时，故代码内 chain
       #    顺序已调整为 Agnes → zhipu-quality → zhipu-lastresort → nvidia-fallback，

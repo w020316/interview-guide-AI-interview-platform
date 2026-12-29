@@ -250,6 +250,24 @@ app:
         temperature: ${AI_TEMPERATURE:0.7}
         # v1.48.0：Agnes 免费档实测 20 RPM，留余量设 15（第六轮 P1）
         rpm: ${AI_AGNES_RPM:15}
+      # ── Cloudflare Workers AI（v1.113.8 新增长期免费高速兜底）───────────────
+      # 选型依据（2026-12-29 真实多轮压测）：@cf/zai-org/glm-4.7-flash 关思考后
+      # 短 JSON 0.78s、JD 分析 1.5s、简历分析 3s 且 JSON 严格合法；SSE 流式正常；
+      # 简历级请求单次仅约 7.3 Neurons（免费额度 10000 Neurons/天，北京 08:00 重置），
+      # 支持零数据留存。Agnes 额度耗尽冷却时由本节点主力承接。
+      # api-key 留空时节点自动跳过（本地/未配 Key 环境零影响）。
+      # ⚠️ Cloudflare 关思考只认 chat_template_kwargs.enable_thinking=false（实测 thinking.type 被忽略），
+      #    用方括号键名防止 Spring Map 绑定去掉下划线。
+      - name: cf-glm-flash
+        base-url: ${AI_CF_BASE_URL:https://api.cloudflare.com/client/v4/accounts/2dc77541177d021e13a0af40f289cca4/ai/v1}
+        api-key: ${AI_CF_API_KEY:}
+        model: ${AI_CF_MODEL:@cf/zai-org/glm-4.7-flash}
+        temperature: ${AI_TEMPERATURE:0.7}
+        rpm: ${AI_CF_RPM:30}
+        response-json: true
+        extra-body:
+          "[chat_template_kwargs]":
+            enable_thinking: false
       # ── 智谱质量优先尝试（glm-4.7-flash，200K 上下文 / 128K 输出）────────────
       # v1.113.5 顺序调整：提到 NVIDIA 之前。2026-12-28 深夜实测 NVIDIA 免费档多个模型
       # 持续读超时（>35s 无响应）或推理挂死，只有智谱 glm-4.7-flash（关闭思考）与
@@ -308,7 +326,7 @@ app:
     #    导致「与前端同步」这个约定在公开接口上一直没生效（两个端点报两个版本号）。
     #    现已改为读本配置；改版本时除了这里与 changelog.ts，无需再动代码。
     name: ${APP_INFO_NAME:interview-guide}
-    version: ${APP_INFO_VERSION:1.113.7}
+    version: ${APP_INFO_VERSION:1.113.8}
     description: ${APP_INFO_DESCRIPTION:AI 智能面试辅助平台后端}
     # 构建日期，CI 注入；未配置时 fallback 为当天
     build-date: ${APP_INFO_BUILD_DATE:}
