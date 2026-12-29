@@ -336,4 +336,20 @@ class JsonRepairUtilTest {
             throw new AssertionError(e);
         }
     }
+
+    @org.junit.jupiter.api.Test
+    void unclosedArrayTailBracket_isClosedSafely() throws Exception {
+        // 模拟 Cloudflare GLM 实测输出：[{...}] 丢了最后一个 ]
+        String broken = "[{\"index\":1,\"industry\":\"互联网\",\"tags\":[\"Java\"]}";
+        String fixed = JsonRepairUtil.repair(broken);
+        org.junit.jupiter.api.Assertions.assertTrue(JsonRepairUtil.isValid(fixed), fixed);
+        var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(fixed);
+        org.junit.jupiter.api.Assertions.assertTrue(node.isArray());
+        org.junit.jupiter.api.Assertions.assertEquals(1, node.get(0).get("index").asInt());
+
+        // 字符串里含括号不应触发补齐
+        String withBrackets = "{\"text\":\"a [ {\"}\"}";
+        var node2 = new com.fasterxml.jackson.databind.ObjectMapper().readTree(JsonRepairUtil.repair(withBrackets));
+        org.junit.jupiter.api.Assertions.assertEquals("a [ {", node2.get("text").asText());
+    }
 }

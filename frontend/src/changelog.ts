@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.8'
+export const CURRENT_VERSION = '1.113.9'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.9',
+    date: '2026-12-29',
+    time: '11:52',
+    title: '版本 1.113.9 · 免费高速通道输出兼容修正',
+    items: [
+      { text: '优化新增免费模型节点的输出格式兼容，确保求职信、简历优化等非 JSON 文本内容不被格式约束改写', level: 'user' },
+    ],
+  },
   {
     version: '1.113.8',
     date: '2026-12-29',

@@ -132,7 +132,39 @@ public final class JsonRepairUtil {
         // AI 经常在 suggestion 字段里直接返回裸换行符，导致 "Bad control character in string literal"
         s = escapeControlCharsInStrings(s);
 
+        // 9. 补齐末尾未闭合的 ] / }（v1.113.9）：Cloudflare 托管 GLM 实测偶发 finish_reason=stop
+        //    但数组丢了最后一个 ']'；只按栈追加闭合符、绝不删除已有字符，已平衡文本完全不变。
+        s = closeUnbalancedBrackets(s);
+
         return s;
+    }
+
+    /** 跳过字符串字面量后按栈补齐未闭合的 { [，已平衡的输入原样返回。 */
+    private static String closeUnbalancedBrackets(String s) {
+        if (s == null || s.isEmpty()) return s;
+        java.util.ArrayDeque<Character> stack = new java.util.ArrayDeque<>();
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (inString) {
+                if (escaped) { escaped = false; continue; }
+                if (c == '\\') { escaped = true; continue; }
+                if (c == '"') { inString = false; }
+                continue;
+            }
+            if (c == '"') { inString = true; continue; }
+            if (c == '{') stack.push('}');
+            else if (c == '[') stack.push(']');
+            else if ((c == '}' || c == ']') && !stack.isEmpty()) {
+                char top = stack.peek();
+                if (top == c) stack.pop();
+            }
+        }
+        if (stack.isEmpty()) return s;
+        StringBuilder sb = new StringBuilder(s);
+        while (!stack.isEmpty()) sb.append(stack.pop());
+        return sb.toString();
     }
 
     /**

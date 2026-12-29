@@ -199,7 +199,8 @@ class AiChainRequestWiringTest {
                 .filter(p -> "cf-glm-flash".equals(p.getName()))
                 .findFirst().orElseThrow(() -> new AssertionError("缺少 cf-glm-flash 节点"));
 
-        assertThat(cf.getResponseJson()).isTrue();
+        // v1.113.9：共享链节点不全局强开 json_object，避免扭坏数组/Markdown/纯文本请求
+        assertThat(Boolean.TRUE.equals(cf.getResponseJson())).isFalse();
         assertThat(cf.getBaseUrl()).endsWith("/ai/v1");
         assertThat(cf.getExtraBody()).containsKey("chat_template_kwargs");
         Object ctk = cf.getExtraBody().get("chat_template_kwargs");

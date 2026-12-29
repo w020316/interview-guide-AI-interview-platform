@@ -149,3 +149,8 @@
 - **额度预算**：免费 **10,000 Neurons/天**（UTC 00:00 = 北京时间 08:00 重置，Workers Free 超额硬停不扣费）；短中请求单次 4–8 Neurons，理论每天可承接上千次短中调用。
 
 **测试**：新增 `customExtraBodyReachesRequestBody`（验证 HTTP 请求体含 `chat_template_kwargs` 与 `response_format`）与 `applicationYmlBindsCfNodeExtraBodyWithUnderscoreKey`（真实加载 `application.yml` 用 Binder 绑定验证下划线键名与布尔 false 不丢），连同全量回归与 JaCoCo 门禁执行。
+
+### v1.113.8 → v1.113.9 线上验证与修正（11:52）
+- **v1.113.8 部署上线验证通过**：CI `success`、线上 `/api/info` = `1.113.8`；Render 应用日志确认用户请求与定时任务在 Agnes 额度冷却跳过后均真实命中 **`已降级到第 2 顺位模型 cf-glm-flash/@cf/zai-org/glm-4.7-flash`**，3 笔线上 `/api/job/analyze` 全部 200 返回合法结构化 JSON。
+- **线上日志新暴露的全局 JSON mode 副作用**：节点级 `response-json: true` 强制 `response_format=json_object` 会把**非对象请求扭成对象或产生异常**——定时 `JobClassifyService` 要求顶层 JSON 数组，在 CF 上收到对象返回导致 `AI 分类返回非 JSON 数组` 退回规则分类；同理共享节点若承接 Markdown（简历优化/求职信）或纯文本追问也会被格式约束污染。另外直连 CF 对照实验证实：不传 `response_format` 时 GLM 偶发在 `finish=stop` 下丢失数组末尾 `]`。
+- **v1.113.9 修正**：撤掉链节点上的全局 `response-json: true`（保留 `response-json` 配置能力供专用场景使用，不在多用途共享节点强开），保留 CF 节点 `chat_template_kwargs.enable_thinking=false` 关思考；`JsonRepairUtil` 新增第 9 步 `closeUnbalancedBrackets`（字符串感知的栈式括号补齐，只追加闭合符、不删除已有字符、平衡输入不变），自动修复缺末尾 `]` 的数组，配合既有围栏剥离与对象契约重试同时保护数组/对象/Markdown 输出。
