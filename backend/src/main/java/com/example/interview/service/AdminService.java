@@ -104,6 +104,9 @@ public class AdminService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.example.interview.service.AccountDeletionService accountDeletionService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
     // ── 数据总览 ──
 
     /**
@@ -572,6 +575,132 @@ public class AdminService {
         }
         log.warn("管理员删除账号 id={} username={} 已清理关联数据并删除账号", id, target.getUsername());
         return counts;
+    }
+
+    /**
+     * 密码凭据状态查询（供管理后台「密码查询」使用）。
+     *
+     * <p><b>安全边界</b>：密码以 BCrypt 单向哈希存储，哈希不可逆，任何角色（含超管、DBA）都无法反查明文。
+     * 因此这里只返回凭据类型/绑定状态/令牌版本，<b>绝不返回 passwordHash 或任何明文</b>。
+     */
+    public Map<String, Object> userCredentialStatus(Long id) {
+        UserEntity u = requireUser(id);
+        boolean githubOnly = Boolean.TRUE.equals(u.getGithubOnly());
+        boolean githubBound = u.getGithubId() != null && !u.getGithubId().isBlank();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", u.getId());
+        m.put("username", u.getUsername());
+        m.put("hasPassword", !githubOnly);
+        m.put("credentialMode", githubOnly ? "GitHub 授权免密登录（尚未设置密码）"
+                : (githubBound ? "密码 + GitHub 双方式登录" : "账号密码登录"));
+        m.put("githubBound", githubBound);
+        m.put("emailBound", u.getEmail() != null && !u.getEmail().isBlank());
+        m.put("emailVerified", Boolean.TRUE.equals(u.getEmailVerified()));
+        m.put("banned", Boolean.TRUE.equals(u.getBanned()));
+        m.put("tokenVersion", u.getTokenVersion() == null ? 1 : u.getTokenVersion());
+        m.put("plaintextQueryable", false);
+        m.put("storageScheme", "BCrypt 单向不可逆哈希");
+        m.put("notice", "平台密码采用 BCrypt 单向加密存储，无法查看明文密码（原密码不可恢复）。如用户遗忘密码，请点击「重置密码」为其生成新密码，原登录状态将同步失效。");
+        return m;
+    }
+
+    /**
+     * 管理员重置用户密码（支持系统生成一次性临时密码或管理员指定新密码）。
+     *
+     * <p>安全控制：不能在此重置自己（引导去个人中心凭原密码修改）；不能重置管理员名单内账号；
+     * 必须输入完全匹配的用户名二次确认；重置后 {@code token_version+1} 使该账号全部旧 JWT 失效；
+     * 生成模式只在本次响应返回一次临时密码、不写日志；自定义模式不在响应回显密码。
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> resetUserPassword(Long id, Long currentAdminId, String mode,
+                                                 String newPassword, String confirmUsername) {
+        UserEntity target = requireUser(id);
+        if (passwordEncoder == null) {
+            throw new IllegalStateException("密码编码器不可用");
+        }
+        if (currentAdminId != null && currentAdminId.equals(id)) {
+            throw new IllegalArgumentException("重置自己的密码请到「个人中心 → 修改密码」凭原密码操作");
+        }
+        if (isConfiguredAdmin(target.getUsername())) {
+            throw new IllegalArgumentException("管理员名单内账号不支持在此重置密码，请由本人凭原密码修改");
+        }
+        if (confirmUsername == null || !confirmUsername.trim().equals(target.getUsername())) {
+            throw new IllegalArgumentException("确认用户名与目标账号不一致，已取消重置");
+        }
+
+        boolean generateMode = mode == null || mode.isBlank() || "GENERATE".equalsIgnoreCase(mode.trim());
+        String effectivePwd;
+        if (generateMode) {
+            effectivePwd = generateStrongTempPassword(target.getUsername());
+        } else if ("CUSTOM".equalsIgnoreCase(mode.trim())) {
+            if (newPassword == null || newPassword.length() < 6 || newPassword.length() > 64) {
+                throw new IllegalArgumentException("新密码长度需 6-64 字符");
+            }
+            String weak = com.example.interview.util.PasswordPolicy.validate(newPassword, target.getUsername());
+            if (weak != null) {
+                throw new IllegalArgumentException(weak);
+            }
+            effectivePwd = newPassword;
+        } else {
+            throw new IllegalArgumentException("不支持的 mode（仅支持 GENERATE 或 CUSTOM）");
+        }
+
+        target.setPasswordHash(passwordEncoder.encode(effectivePwd));
+        // 原 GitHub 免密账号在管理员线下核实身份后重置密码，赋予其密码登录能力（否则设置了密码仍无法登录）
+        if (Boolean.TRUE.equals(target.getGithubOnly())) {
+            target.setGithubOnly(false);
+        }
+        userRepository.saveAndFlush(target);
+        userRepository.incrementTokenVersion(id);
+        if (tokenVersionCache != null) {
+            tokenVersionCache.invalidate(id);
+        }
+        // 安全红线：日志只记录操作事实，绝不打印新密码/临时密码
+        log.warn("管理员重置用户密码成功 targetUserId={} username={} mode={} 全部旧 token 已失效", id, target.getUsername(), generateMode ? "GENERATE" : "CUSTOM");
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("reset", true);
+        res.put("id", id);
+        res.put("username", target.getUsername());
+        res.put("mode", generateMode ? "GENERATE" : "CUSTOM");
+        res.put("tokenInvalidated", true);
+        if (generateMode) {
+            res.put("temporaryPassword", effectivePwd);
+            res.put("notice", "临时密码仅此一次展示，请立即复制并线下转交用户。该账号所有旧登录状态已失效。");
+        } else {
+            res.put("notice", "密码已重置成功，该账号所有旧登录状态已失效，可使用新密码登录。");
+        }
+        return res;
+    }
+
+    private static final char[] PWD_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
+    private static final char[] PWD_LOWER = "abcdefghijkmnopqrstuvwxyz".toCharArray();
+    private static final char[] PWD_DIGIT = "23456789".toCharArray();
+    private static final char[] PWD_SYMBOL = "@#$%&!*".toCharArray();
+
+    static String generateStrongTempPassword(String username) {
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        String all = new String(PWD_UPPER) + new String(PWD_LOWER) + new String(PWD_DIGIT) + new String(PWD_SYMBOL);
+        for (int attempt = 0; attempt < 50; attempt++) {
+            StringBuilder sb = new StringBuilder(14);
+            sb.append(PWD_UPPER[random.nextInt(PWD_UPPER.length)]);
+            sb.append(PWD_LOWER[random.nextInt(PWD_LOWER.length)]);
+            sb.append(PWD_DIGIT[random.nextInt(PWD_DIGIT.length)]);
+            sb.append(PWD_SYMBOL[random.nextInt(PWD_SYMBOL.length)]);
+            for (int i = 4; i < 14; i++) {
+                sb.append(all.charAt(random.nextInt(all.length())));
+            }
+            char[] arr = sb.toString().toCharArray();
+            for (int i = arr.length - 1; i > 0; i--) {
+                int j = random.nextInt(i + 1);
+                char t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+            }
+            String candidate = new String(arr);
+            if (com.example.interview.util.PasswordPolicy.validate(candidate, username) == null) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("临时密码生成失败，请重试");
     }
 
     private UserEntity requireUser(Long id) {

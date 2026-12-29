@@ -280,6 +280,7 @@
         <input v-model="userKeyword" class="search-input" placeholder="搜索用户名 / 邮箱" @keyup.enter="searchUsers" />
         <button class="ghost-btn" @click="searchUsers">搜索</button>
         <span class="tip">禁用会持久保存（重启后仍生效），用于长期封禁</span>
+        <router-link to="/profile" class="ghost-btn self-pwd-link" title="在「个人中心 → 修改密码」凭原密码修改管理员自己的登录密码">修改我的管理员密码 →</router-link>
         <label class="tip test-filter-check">
           <input type="checkbox" v-model="excludeTestUsers" data-exclude-test-users @change="userPage = 0; fetchUsers()" />
           隐藏疑似测试账号<template v-if="excludeTestUsers && excludedTestCount > 0">（已隐藏 {{ excludedTestCount }} 个）</template>
@@ -298,6 +299,8 @@
               <td class="mono">{{ fmtDate(u.createdAt) }}</td>
               <td><span :class="u.banned ? 'badge-off' : 'badge-ok'">{{ u.banned ? '已禁用' : '正常' }}</span></td>
               <td class="ops">
+                <button class="mini-btn" :disabled="credentialLoadingId === u.id" data-credential-query title="查看该账号密码凭据状态（BCrypt 加密不可查明文）" @click="queryCredential(u)">密码查询</button>
+                <button v-if="!isSelf(u)" class="mini-btn" data-reset-password title="重置该用户密码并使其全部旧登录失效" @click="openResetPassword(u)">重置密码</button>
                 <!-- P2-07：当前登录账号不给「禁用」入口——误点会立刻把自己锁在外面 -->
                 <span v-if="isSelf(u)" class="tip" title="不能禁用当前登录的管理员账号">当前账号</span>
                 <button v-else class="mini-btn" :class="{ danger: !u.banned }" @click="toggleBan(u)">{{ u.banned ? '解禁' : '禁用' }}</button>
@@ -488,6 +491,53 @@
       <p v-else-if="feedbackLoading" class="chart-empty">反馈加载中…</p>
       <p v-else class="chart-empty">暂无反馈</p>
     </section>
+    <!-- 管理员重置用户密码弹窗（v2.2.2）：支持生成一次性临时密码或自定义密码 -->
+    <el-dialog v-model="resetPwdVisible" title="重置用户密码" width="480px" align-center data-reset-pwd-dialog>
+      <div v-if="resetPwdTarget" class="rp-body">
+        <p class="rp-target">目标账号：<strong>{{ resetPwdTarget.username }}</strong>（ID: {{ resetPwdTarget.id }}）</p>
+        <p class="rp-note">密码以 BCrypt 不可逆加密存储，无法找回原密码。重置后该账号<strong>所有已登录设备会立即失效</strong>。</p>
+
+        <div v-if="resetPwdGenerated" class="rp-result" data-reset-pwd-result>
+          <p class="rp-result-label">新临时密码（仅此一次展示，关闭弹窗后不再显示）：</p>
+          <div class="rp-pwd-box">
+            <code class="rp-pwd-code" data-temp-password>{{ resetPwdGenerated }}</code>
+            <button type="button" class="mini-btn" data-copy-temp-pwd @click="copyTempPassword">复制</button>
+          </div>
+          <p class="rp-note">请通过可信渠道将临时密码转交用户，并提醒其登录后尽快在「个人中心 → 修改密码」更换为自己的密码。</p>
+        </div>
+
+        <form v-else class="rp-form" @submit.prevent="submitResetPassword">
+          <div class="rp-radio-group" role="radiogroup" aria-label="重置方式">
+            <label class="rp-radio">
+              <input type="radio" v-model="resetPwdMode" value="GENERATE" />
+              生成随机临时密码（推荐）
+            </label>
+            <label class="rp-radio">
+              <input type="radio" v-model="resetPwdMode" value="CUSTOM" />
+              自定义新密码
+            </label>
+          </div>
+          <div v-if="resetPwdMode === 'CUSTOM'" class="rp-field">
+            <label for="admin-custom-pwd">新密码（6–64 位，不能过于简单或含用户名）</label>
+            <input id="admin-custom-pwd" v-model="resetPwdCustom" type="password" autocomplete="new-password" minlength="6" maxlength="64" placeholder="输入 6-64 位新密码" />
+          </div>
+          <div class="rp-field">
+            <label for="admin-confirm-username">二次确认：请输入完整用户名「{{ resetPwdTarget.username }}」</label>
+            <input id="admin-confirm-username" v-model="resetPwdConfirmUsername" type="text" autocomplete="off" :placeholder="`请输入：${resetPwdTarget.username}`" data-confirm-username-input />
+          </div>
+          <p v-if="resetPwdError" class="rp-error" role="alert">{{ resetPwdError }}</p>
+        </form>
+      </div>
+      <template #footer>
+        <button v-if="resetPwdGenerated" type="button" class="ghost-btn" @click="resetPwdVisible = false">我已复制并保存，关闭</button>
+        <template v-else>
+          <button type="button" class="ghost-btn" @click="resetPwdVisible = false">取消</button>
+          <button type="button" class="mini-btn danger rp-submit-btn" :disabled="resetPwdSubmitting" data-submit-reset-pwd @click="submitResetPassword">
+            {{ resetPwdSubmitting ? '重置中…' : '确认重置密码' }}
+          </button>
+        </template>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -1242,6 +1292,115 @@ async function deleteTestUser(u: UserRow) {
   }
 }
 
+interface CredentialStatus {
+  id: number
+  username: string
+  hasPassword: boolean
+  credentialMode: string
+  githubBound: boolean
+  emailBound: boolean
+  emailVerified: boolean
+  banned: boolean
+  tokenVersion: number
+  storageScheme: string
+  notice: string
+}
+
+const credentialLoadingId = ref<number | null>(null)
+const resetPwdVisible = ref(false)
+const resetPwdTarget = ref<UserRow | null>(null)
+const resetPwdMode = ref<'GENERATE' | 'CUSTOM'>('GENERATE')
+const resetPwdCustom = ref('')
+const resetPwdConfirmUsername = ref('')
+const resetPwdSubmitting = ref(false)
+const resetPwdError = ref('')
+const resetPwdGenerated = ref('')
+
+function escapeHtml(str: string): string {
+  return str.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))
+}
+
+async function queryCredential(u: UserRow) {
+  credentialLoadingId.value = u.id
+  try {
+    const info = (await api.get(`/api/admin/users/${u.id}/credential`)) as unknown as CredentialStatus
+    const yesNo = (v: boolean) => (v ? '是' : '否')
+    const html = `
+      <div style="line-height:1.8;font-size:13px;text-align:left;">
+        <p style="margin:0 0 8px;"><strong>账号：</strong>${escapeHtml(info.username)}（ID: ${info.id}）</p>
+        <p style="margin:0;"><strong>密码存储方式：</strong>${escapeHtml(info.storageScheme)}</p>
+        <p style="margin:0;"><strong>登录凭据模式：</strong>${escapeHtml(info.credentialMode)}</p>
+        <p style="margin:0;"><strong>已设置可用密码：</strong>${yesNo(info.hasPassword)} ｜ <strong>已绑定 GitHub：</strong>${yesNo(info.githubBound)}</p>
+        <p style="margin:0;"><strong>绑定邮箱：</strong>${yesNo(info.emailBound)}（已验证：${yesNo(info.emailVerified)}） ｜ <strong>令牌版本：</strong>${info.tokenVersion}</p>
+        <p style="margin:10px 0 0;padding:8px 10px;border-radius:var(--radius-md);background:var(--c-bg-alt);color:var(--c-text-secondary);">${escapeHtml(info.notice)}</p>
+      </div>`
+    await ElMessageBox.confirm(html, `密码凭据查询 - ${info.username}`, {
+      confirmButtonText: '前往重置密码',
+      cancelButtonText: '关闭',
+      dangerouslyUseHTMLString: true,
+    }).then(() => {
+      openResetPassword(u)
+    }).catch(() => {})
+  } catch (e) {
+    ElMessage.error(getErrMessage(e, '查询密码凭据失败'))
+  } finally {
+    credentialLoadingId.value = null
+  }
+}
+
+function openResetPassword(u: UserRow) {
+  resetPwdTarget.value = u
+  resetPwdMode.value = 'GENERATE'
+  resetPwdCustom.value = ''
+  resetPwdConfirmUsername.value = ''
+  resetPwdError.value = ''
+  resetPwdGenerated.value = ''
+  resetPwdVisible.value = true
+}
+
+async function submitResetPassword() {
+  const u = resetPwdTarget.value
+  if (!u) return
+  resetPwdError.value = ''
+  if (resetPwdConfirmUsername.value.trim() !== u.username) {
+    resetPwdError.value = '确认用户名与目标账号不一致，请重新输入'
+    return
+  }
+  if (resetPwdMode.value === 'CUSTOM' && (resetPwdCustom.value.length < 6 || resetPwdCustom.value.length > 64)) {
+    resetPwdError.value = '新密码长度需 6-64 字符'
+    return
+  }
+  resetPwdSubmitting.value = true
+  try {
+    const res = (await api.post(`/api/admin/users/${u.id}/reset-password`, {
+      mode: resetPwdMode.value,
+      newPassword: resetPwdMode.value === 'CUSTOM' ? resetPwdCustom.value : undefined,
+      confirmUsername: resetPwdConfirmUsername.value.trim(),
+    })) as unknown as { reset: boolean; temporaryPassword?: string; notice?: string }
+    resetPwdCustom.value = ''
+    if (res?.temporaryPassword) {
+      resetPwdGenerated.value = res.temporaryPassword
+    } else {
+      ElMessage.success(`已重置「${u.username}」的密码，原登录状态已全部失效`)
+      resetPwdVisible.value = false
+    }
+  } catch (e) {
+    resetPwdError.value = getErrMessage(e, '重置密码失败')
+  } finally {
+    resetPwdSubmitting.value = false
+  }
+}
+
+async function copyTempPassword() {
+  if (!resetPwdGenerated.value) return
+  try {
+    await navigator.clipboard.writeText(resetPwdGenerated.value)
+    ElMessage.success('临时密码已复制到剪贴板')
+  } catch {
+    ElMessage.warning('浏览器限制自动复制，请手动选中密码复制')
+  }
+}
+
 async function toggleBan(u: UserRow) {
   // 解禁是恢复性操作，直接执行
   if (u.banned) {
@@ -1308,7 +1467,21 @@ onMounted(() => {
 </script>
 
 <style scoped>
-
+.self-pwd-link { text-decoration: none; display: inline-flex; align-items: center; }
+.rp-body { color: var(--c-text); font-size: 14px; }
+.rp-target { margin: 0 0 8px; }
+.rp-note { margin: 8px 0; font-size: 12px; color: var(--c-text-secondary); line-height: 1.6; }
+.rp-radio-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.rp-radio { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.rp-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.rp-field label { font-size: 13px; color: var(--c-text-secondary); }
+.rp-field input { min-height: 40px; padding: 0 12px; border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); color: var(--c-text); font: inherit; }
+.rp-error { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--c-bg-alt); color: var(--c-danger); font-size: 13px; }
+.rp-result { padding: 12px; border: 1px solid var(--brand-primary); border-radius: var(--radius-md); background: var(--brand-primary-50); }
+.rp-result-label { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.rp-pwd-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--c-surface); border: 1px solid var(--c-border); }
+.rp-pwd-code { font-size: 18px; font-weight: 700; letter-spacing: 1px; color: var(--c-text); user-select: all; word-break: break-all; }
+.rp-submit-btn { padding: 8px 16px; font-size: 14px; }
 .metrics-scope-banner { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:12px 16px; margin-bottom:16px; border:1px solid var(--c-border); border-radius:var(--radius-md); background:var(--c-bg-alt); color:var(--c-text-secondary); font-size:13px; line-height:1.6; }
 .test-filter-check { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; color:var(--c-text-secondary); }
 .test-tag { display:inline-block; padding:1px 6px; margin-left:4px; font-size:11px; border-radius:var(--radius-sm); background:var(--brand-primary-50); color:var(--brand-primary); }

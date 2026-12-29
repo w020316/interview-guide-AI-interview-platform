@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.1'
+export const CURRENT_VERSION = '2.2.2'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,20 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.2',
+    date: '2026-12-29',
+    time: '19:54',
+    title: '管理后台密码凭据查询与密码重置能力补齐',
+    tag: '新功能',
+    summary: '管理后台用户列表新增「密码查询」与「重置密码」：展示凭据模式与账号绑定状态（BCrypt 不可逆加密不存明文），支持生成一次性随机临时密码或自定义密码重置并自动吊销旧登录态。',
+    items: [
+      { text: '管理后台用户列表新增「密码查询」：展示登录凭据模式（密码登录 / GitHub 免密 / 双方式）、邮箱绑定与验证状态、账号封禁状态与令牌版本，并明确说明 BCrypt 单向哈希不可逆、明文不可查询的原因', level: 'user' },
+      { text: '管理后台用户列表新增「重置密码」：支持一键生成 14 位高强度临时密码（仅展示一次、支持复制）或自定义符合强度策略的新密码；强制输入完整用户名二次确认，保护管理员账号与当前账号不被误改', level: 'user' },
+      { text: '重置密码后自动使该用户所有已签发 token 失效（token_version+1），原 GitHub 免密账号经重置后同步开启密码登录；审计日志只记录操作事实不记录密码', level: 'user' },
+      { text: '用户列表工具栏新增「修改我的管理员密码 →」直达个人中心凭原密码改密入口；CI Maven 构建增加限流重试，降低 Maven Central 429 偶发失败率', level: 'user' },
+    ],
+  },
   {
     version: '2.2.1',
     date: '2026-12-29',

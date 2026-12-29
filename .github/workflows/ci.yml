@@ -45,7 +45,9 @@ jobs:
         # TokenVersionRevocationTest）会因此整类失败——2026-10-21 起 CI 红了好几天才被这份注释解释）
         env:
           JWT_SECRET: ci-only-dummy-7f3c9a1e6b2d4f8a0c5e9b3d7a1f6c2e
-        run: mvn -B -ntp test
+        # Maven Central 偶发 429 限流（2026-12-29 v2.2.1 CI 拉 parent POM 遇到 429）：
+        # 失败后等待 20s 自动重试一次；真实测试失败在第二次仍失败并正常报错
+        run: mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=3 test || (echo "::warning::Maven build failed, retrying once in 20s..." && sleep 20 && mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=3 test)
 
       - name: Upload test reports
         if: always()

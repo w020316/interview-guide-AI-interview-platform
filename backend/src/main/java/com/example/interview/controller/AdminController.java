@@ -248,6 +248,25 @@ public class AdminController {
         return Result.success(adminService.deleteUserByAdmin(id, currentUserId(), confirmUsername));
     }
 
+    @Operation(summary = "查询用户密码凭据状态（BCrypt 不可逆，仅返回凭据类型与状态，不返回哈希或明文）")
+    @org.springframework.web.bind.annotation.GetMapping("/users/{id}/credential")
+    public Result<Map<String, Object>> userCredential(@PathVariable Long id) {
+        return Result.success(adminService.userCredentialStatus(id));
+    }
+
+    @Operation(summary = "管理员重置用户密码（需输入目标用户名二次确认，重置后吊销全部旧 token）")
+    @org.springframework.web.bind.annotation.PostMapping("/users/{id}/reset-password")
+    public Result<Map<String, Object>> resetUserPassword(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body) {
+        audit("user.reset-password", String.valueOf(id));
+        Map<String, Object> req = body == null ? Map.of() : body;
+        String mode = req.get("mode") == null ? "GENERATE" : String.valueOf(req.get("mode"));
+        String newPassword = req.get("newPassword") == null ? null : String.valueOf(req.get("newPassword"));
+        String confirmUsername = req.get("confirmUsername") == null ? null : String.valueOf(req.get("confirmUsername"));
+        return Result.success(adminService.resetUserPassword(id, currentUserId(), mode, newPassword, confirmUsername));
+    }
+
     @Operation(summary = "系统指标")
     @GetMapping("/metrics")
     public Result<Map<String, Object>> metrics() {
