@@ -127,7 +127,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     time: '11:16',
     title: '版本 1.113.8 · 新增长期免费高速 AI 通道',
     items: [
-      { text: '接入 Cloudflare Workers AI 免费高速模型池（GLM-4.7-Flash），主模型额度受限时可快速切换，减少 AI 功能暂不可用的情况', level: 'user' },
+      { text: '接入 Cloudflare Workers AI 免费高速模型池，主模型额度受限时可快速切换，减少 AI 功能暂不可用的情况', level: 'user' },
       { text: '支持节点自定义请求参数与关闭思考模式扩展，提升 JSON 输出速度与稳定性', level: 'tech' },
     ],
   },
