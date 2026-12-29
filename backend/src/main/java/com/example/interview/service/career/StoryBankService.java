@@ -29,7 +29,7 @@ import java.util.List;
  * </ul>
  *
  * <p>工程约定（与 {@link CareerProfileService} 一致）：输入经 {@link PromptSanitizer} 消毒 + 截断；
- * 调用纳入 {@code AiConcurrencyGuard}；输出走 {@link JsonRepairUtil#repairOrFallback} 兜底。
+ * 调用纳入 {@code AiConcurrencyGuard}；输出走 {@link JsonRepairUtil} 修复 + 非空数组契约校验，失败重试一次后抛 503（v1.113.7）。
  */
 @Service
 public class StoryBankService {
@@ -51,13 +51,6 @@ public class StoryBankService {
     /** 六项质检项（顺序固定，与前端约定一致） */
     public static final List<String> CHECK_ITEMS = List.of(
             "结构是否清楚", "证据是否具体", "是否贴合岗位", "有没有废话", "有没有风险表达", "能否被追问住");
-
-    static final String EXTRACT_FALLBACK_JSON =
-            "{\"stories\":[]}";
-    static final String CHECK_FALLBACK_JSON =
-            "{\"items\":[],\"overallScore\":0,\"suggestion\":\"质检结果解析失败，请重试\"}";
-    static final String FOLLOWUP_FALLBACK_JSON =
-            "{\"followups\":[]}";
 
     @Autowired
     private ChatClient chatClient;
@@ -204,7 +197,8 @@ public class StoryBankService {
                 .toString();
 
         String raw = callAi(prompt);
-        return JsonRepairUtil.repairOrFallback(raw, "story-extract", EXTRACT_FALLBACK_JSON);
+        return repairValidateOrRetry(raw, "story-extract", "stories",
+                () -> callAi(prompt), "故事提取结果格式异常，请稍后重试");
     }
 
     /**
@@ -247,7 +241,8 @@ public class StoryBankService {
                 .toString();
 
         String raw = callAi(prompt);
-        return JsonRepairUtil.repairOrFallback(raw, "story-check", CHECK_FALLBACK_JSON);
+        return repairValidateOrRetry(raw, "story-check", "items",
+                () -> callAi(prompt), "故事质检结果格式异常，请稍后重试");
     }
 
     /**
@@ -276,7 +271,67 @@ public class StoryBankService {
                 .toString();
 
         String raw = callAi(prompt);
-        return JsonRepairUtil.repairOrFallback(raw, "story-followup", FOLLOWUP_FALLBACK_JSON);
+        return repairValidateOrRetry(raw, "story-followup", "followups",
+                () -> callAi(prompt), "故事追问结果格式异常，请稍后重试");
+    }
+
+    /**
+     * JSON 修复 + 裸数组包装兼容 + 目标数组非空校验，失败重试一次，仍失败抛 503（v1.113.7）。
+     *
+     * <p>线上 M-08 复现：免费模型偶发直接输出 JSON 数组而非 {"stories":[...]}，或字段格式偏差，
+     * 旧实现 repairOrFallback 直接返回 {"stories":[]}/{"items":[],...} 占位串（HTTP 200 假成功），
+     * 质检占位串还会被控制器持久化覆盖最近一次真实质检快照。
+     */
+    private String repairValidateOrRetry(String raw, String context, String arrayKey,
+                                         java.util.function.Supplier<String> retryCall, String failMessage) {
+        String repaired = wrapBareArrayIfNeeded(raw, arrayKey);
+        if (hasNonEmptyArray(repaired, arrayKey)) {
+            return repaired;
+        }
+        log.warn("{} 输出不含非空 {} 数组，重试一次。原文前 160 字：{}", context, arrayKey, raw == null ? "" : raw.substring(0, Math.min(160, raw.length())));
+        String retryRaw;
+        try {
+            retryRaw = retryCall.get();
+        } catch (Exception e) {
+            if (e instanceof BusinessException be) throw be;
+            throw new BusinessException(failMessage);
+        }
+        String retryRepaired = wrapBareArrayIfNeeded(retryRaw, arrayKey);
+        if (hasNonEmptyArray(retryRepaired, arrayKey)) {
+            return retryRepaired;
+        }
+        log.error("{} 重试后仍无有效 {} 数组，返回 503", context, arrayKey);
+        throw new BusinessException(failMessage);
+    }
+
+    static String wrapBareArrayIfNeeded(String raw, String arrayKey) {
+        String repaired = JsonRepairUtil.repairAndLog(raw, "story-wrap");
+        if (!JsonRepairUtil.isValid(repaired)) {
+            return repaired;
+        }
+        try {
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            var node = mapper.readTree(repaired);
+            if (node != null && node.isArray()) {
+                com.fasterxml.jackson.databind.node.ObjectNode wrapper = mapper.createObjectNode();
+                wrapper.set(arrayKey, node);
+                return mapper.writeValueAsString(wrapper);
+            }
+            return repaired;
+        } catch (Exception e) {
+            return repaired;
+        }
+    }
+
+    static boolean hasNonEmptyArray(String json, String key) {
+        if (!JsonRepairUtil.isValid(json)) return false;
+        try {
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(json);
+            var arr = node == null ? null : node.get(key);
+            return arr != null && arr.isArray() && !arr.isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** 把故事渲染为可读的 STAR 底稿（供 prompt 使用） */

@@ -90,14 +90,34 @@ class StoryBankServiceTest {
     }
 
     @Test
-    @DisplayName("extract：非法返回回退兜底结构（不抛异常、仍是合法 JSON）")
-    void extract_unparsable_usesFallback() {
+    @DisplayName("extract：持续不可解析时不返回空 stories 假成功，重试一次后抛 503（v1.113.7）")
+    void extract_unparsable_throws503AfterRetry() {
         stubChatClient("抱歉，无法完成。");
+        assertThatThrownBy(() -> service.extract("user-1", "经历描述", null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("故事提取结果格式异常");
+        verify(chatClient, times(2)).prompt();
+    }
 
-        String result = service.extract("user-1", "经历描述", null);
+    @Test
+    @DisplayName("extract：模型直接输出裸数组时自动包装进 stories 键并返回（v1.113.7）")
+    void extract_bareArray_wrappedIntoStories() {
+        stubChatClient("[{\"title\":\"缓存优化\",\"situation\":\"大促慢查询\"}]");
+        String result = service.extract("user-1", "经历", "Java");
+        assertThat(result).contains("\"stories\"").contains("缓存优化");
+        assertThat(StoryBankService.hasNonEmptyArray(result, "stories")).isTrue();
+    }
 
-        assertThat(result).isEqualTo(StoryBankService.EXTRACT_FALLBACK_JSON);
-        assertThat(com.example.interview.util.JsonRepairUtil.isValid(result)).isTrue();
+    @Test
+    @DisplayName("check：首次解析失败重试拿到合法结果时成功返回，且不写占位串（v1.113.7）")
+    void check_invalidThenValid_recoversOnRetry() {
+        when(chatClient.prompt()).thenReturn(requestSpec);
+        when(requestSpec.user(anyString())).thenReturn(requestSpec);
+        when(requestSpec.call()).thenReturn(callResponseSpec);
+        when(callResponseSpec.content()).thenReturn("不是JSON", VALID_CHECK_JSON);
+        String result = service.check(story(), "回答");
+        assertThat(result).contains("items").contains("overallScore");
+        verify(chatClient, times(2)).prompt();
     }
 
     // ---------- check ----------

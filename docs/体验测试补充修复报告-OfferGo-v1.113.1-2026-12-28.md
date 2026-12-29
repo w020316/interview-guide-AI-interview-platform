@@ -127,3 +127,11 @@
 - 超时预算平衡长生成与网关窗口：闸门排队 10→**8s**、单节点读超时 20→**32s**、单节点预算 18→**30s**、链硬预算 30→**40s**（最坏总等待 **≤48s**，距 Cloudflare 60s 窗口留 12s 余量）。
 
 **运维观察（非本次代码缺陷）**：00:04 左右线上短暂返回空体 503（`x-render-routing: hibernate-wake-error`）并伴随边缘 Cloudflare 429 挑战。核查保活 Worker 返回 `skipped:true, reason:"outside warm window", cstHour:0`——保活窗口刻意配置为 **07:00–24:00 CST**（控制 Render 免费层 750 小时/月额度，避免超额暂停全部免费服务），零点后停止主动 ping。实例在低频温和探测约 2.5 分钟后于 00:07:59 自行恢复 200。密集探测边缘 503 会触发 Cloudflare 429 挑战页，复验须控制频率（≥15–20s 间隔）。
+
+## 八、v1.113.7 追加修复（00:38）：故事库解析空结果不再假成功
+
+**线上证据**：v1.113.6 复验中，`story/extract` 与 `story/check` 在上一轮已完整通过的情况下，复测偶发返回 `{"stories":[]}`（18.1s）与 `{"items":[],"overallScore":0,"suggestion":"质检结果解析失败，请重试"}`（HTTP 200 占位串）。根因同 `CareerProfileService`：非空文本解析失败或模型直接返回裸数组时，`repairOrFallback` 静默回退空结构，且质检占位串会被控制器写入 `checkResult` 覆盖最近一次真实快照。
+
+**修复**：`StoryBankService` 三个方法统一走 `repairValidateOrRetry`：裸 JSON 数组自动包装进目标键（`stories`/`items`/`followups`）→ 校验非空数组 → 失败重试一次 → 仍失败抛明确 503（保留上游原生 BusinessException 文案），删除三个占位兜底常量。
+
+**v1.113.6 线上复验结果**：`career/mine` 17.09s 返回真实定位 + 3 条资产；`career/plan` 29.22s 返回完整 whyFit（189 字）+ 4 周计划；`resume/analyze` 16.87s 返回合法评分 JSON；PDF 上传 12.17s、截图 OCR 14.68s、文档自动填充 11s、导出体检（10 套模板/创建/编辑/export-check 200）、智能体 SSE + 会话历史读取/删除均通过。

@@ -109,9 +109,18 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.6'
+export const CURRENT_VERSION = '1.113.7'
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.113.7',
+    date: '2026-12-29',
+    time: '00:38',
+    title: '版本 1.113.7 · 故事提取与质检稳定性增强',
+    items: [
+      { text: '故事提取/质检偶发解析为空时自动重试一次并兼容数组格式，失败时明确提示而非展示空结果', level: 'user' },
+    ],
+  },
   {
     version: '1.113.6',
     date: '2026-12-28',
