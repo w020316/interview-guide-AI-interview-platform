@@ -154,3 +154,8 @@
 - **v1.113.8 部署上线验证通过**：CI `success`、线上 `/api/info` = `1.113.8`；Render 应用日志确认用户请求与定时任务在 Agnes 额度冷却跳过后均真实命中 **`已降级到第 2 顺位模型 cf-glm-flash/@cf/zai-org/glm-4.7-flash`**，3 笔线上 `/api/job/analyze` 全部 200 返回合法结构化 JSON。
 - **线上日志新暴露的全局 JSON mode 副作用**：节点级 `response-json: true` 强制 `response_format=json_object` 会把**非对象请求扭成对象或产生异常**——定时 `JobClassifyService` 要求顶层 JSON 数组，在 CF 上收到对象返回导致 `AI 分类返回非 JSON 数组` 退回规则分类；同理共享节点若承接 Markdown（简历优化/求职信）或纯文本追问也会被格式约束污染。另外直连 CF 对照实验证实：不传 `response_format` 时 GLM 偶发在 `finish=stop` 下丢失数组末尾 `]`。
 - **v1.113.9 修正**：撤掉链节点上的全局 `response-json: true`（保留 `response-json` 配置能力供专用场景使用，不在多用途共享节点强开），保留 CF 节点 `chat_template_kwargs.enable_thinking=false` 关思考；`JsonRepairUtil` 新增第 9 步 `closeUnbalancedBrackets`（字符串感知的栈式括号补齐，只追加闭合符、不删除已有字符、平衡输入不变），自动修复缺末尾 `]` 的数组，配合既有围栏剥离与对象契约重试同时保护数组/对象/Markdown 输出。
+
+**v1.113.9 最终线上验收结论（2026-12-29 12:05，全部通过）**：
+- 部署：Render Deploys 显示 **`main cff95c4 Live`**，`/api/info` = `1.113.9`，`/actuator/health` = `UP`，前端产物含 `1.113.9`；CI 运行 `completed/success`。
+- 线上真实指纹验证：① `POST /api/job/letter` 实测 **4.28s 返回 HTTP 200**，正文为纯正求职信自由文本（「尊敬的招聘负责人…」开头，`starts_with_json_brace=False`），证明撤掉全局 `json_object` 后落到 CF 节点的非 JSON 请求不再被扭格式；② `POST /api/resume/analyze` 200 返回多维度评分 JSON；③ Render 应用日志在 12:00–12:02 持续记录 Agnes 冷却跳过 → `已降级到第 2 顺位模型 cf-glm-flash/@cf/zai-org/glm-4.7-flash`，且这些批次调用**不再出现 `JobClassifyService` 的 `非 JSON 数组` WARN**（撤掉全局 JSON mode 后 CF 数组解析恢复正常，仅极个别截断由括号补齐兜底）。
+- 临时用于 CDP 自动化操作 CF / Render 控制台的后台 Edge 调试实例（端口 9604，后台会话窗口对用户屏幕不可见）已在验收完成后全部关闭。
