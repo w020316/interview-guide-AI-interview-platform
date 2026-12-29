@@ -9,8 +9,9 @@ export interface ConnectionLike {
 
 export function isWeakNetworkInfo(info: ConnectionLike | null | undefined): boolean {
   if (!info) return false
+  // 线上实测发现：`downlink` 是浏览器按最近下载样本滚动估算的，正常宽带在首屏/缓存命中时
+  // 估算值也会短暂跌到 1.2Mbps 左右，导致弱网横幅误亮。这里只认浏览器明确分类的 2g / slow-2g，
+  // 宁可少提示也不对正常用户误报。
   const type = (info.effectiveType || '').toLowerCase()
-  if (type === 'slow-2g' || type === '2g') return true
-  if (typeof info.downlink === 'number' && info.downlink > 0 && info.downlink < 1.5) return true
-  return false
+  return type === 'slow-2g' || type === '2g'
 }

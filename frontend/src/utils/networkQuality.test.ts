@@ -7,8 +7,9 @@ describe('networkQuality 弱网识别', () => {
     expect(isWeakNetworkInfo({ effectiveType: '2g' })).toBe(true)
   })
 
-  it('低下行带宽（<1.5Mbps）判为弱网', () => {
-    expect(isWeakNetworkInfo({ effectiveType: '3g', downlink: 1.2 })).toBe(true)
+  it('downlink 滚动估算值波动不误报（3g/4g 即使估算带宽偏低也不亮横幅）', () => {
+    expect(isWeakNetworkInfo({ effectiveType: '3g', downlink: 1.2 })).toBe(false)
+    expect(isWeakNetworkInfo({ effectiveType: '4g', downlink: 1.1 })).toBe(false)
     expect(isWeakNetworkInfo({ effectiveType: '4g', downlink: 10 })).toBe(false)
   })
 
