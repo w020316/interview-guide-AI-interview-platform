@@ -48,6 +48,7 @@
       （{{ drop.from.count }} → {{ drop.to.count }}，少 {{ drop.lost }} 条）
     </p>
 
+    <p class="ins-note">「—」含义：分母为 0（如上一阶段人数为 0）或暂无回音样本时显示「—」，表示「暂不可计算」而非真实的零转化率；产生真实数据后会自动显示百分比或天数。</p>
     <p v-if="insights.response.sampleSize === 0" class="ins-note">
       还没有可用的回音时长数据：首次回音时间从本版本起开始记录，此前的投递不回填——「最近一次回复」不等于「第一次回复」。
     </p>

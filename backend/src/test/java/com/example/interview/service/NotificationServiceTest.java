@@ -60,7 +60,7 @@ class NotificationServiceTest {
         assertThat(e.getTitle()).isEqualTo("投递状态更新");
         assertThat(e.getBody()).contains("字节跳动").contains("已回复");
         assertThat(e.getRefId()).isEqualTo("app-7-已回复");
-        assertThat(e.getLink()).isEqualTo("/board");
+        assertThat(e.getLink()).isEqualTo("/applications");
     }
 
     @Test

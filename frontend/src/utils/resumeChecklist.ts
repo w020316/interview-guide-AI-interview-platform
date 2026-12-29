@@ -51,9 +51,16 @@ export interface ResumeChecklistItem {
  * 再考虑结合动词强度做联合判定。TODO(vNext)：项目数背景 / 规模二象性。
  */
 const QUANT_RE = new RegExp(
-  String.raw`\d+(?:\.\d+)?\s*(?:%|％|ms|毫秒|秒|min\b|s\b|分钟|小时|天|日|周|个月|月|年|倍|万|亿|k\b|K\b|w\b|GB|MB|KB|TB|km\b|kg\b|人|次|家|款|台|页|篇|份|条|个|种|道|题|间|层|笔|单|公里)`,
-  'g',
+  String.raw`\d+(?:\.\d+)?\s*(?:%|％|ms|毫秒|秒|min\b|s\b|分钟|小时|天|日|周|个月|月|年|倍|万|亿|k\b|K\b|w\b|QPS|TPS|IOPS|QPS|RPM|DAU|MAU|PV|UV|GB|MB|KB|TB|km\b|kg\b|人|次|家|款|台|页|篇|份|条|个|种|道|题|间|层|笔|单|公里)`,
+  'gi',
 )
+
+/**
+ * 「单位/指标名在前，数字在后」的写法（如 `QPS 500→3000`、`TPS 3000`、`并发 2000`）。
+ * 这类写法数字后面没有紧跟单位，仅靠 `数字+单位` 会漏掉并误报「0 处量化」。
+ * 匹配后与 QUANT_RE 做区间去重，避免重复计数。
+ */
+const METRIC_LEAD_RE = /(?:QPS|TPS|IOPS|QPS|TTFB|RPM|DAU|MAU|PV|UV|并发量|并发|吞吐量|吞吐)\s*[:：为达约]?\s*\d+(?:\.\d+)?/gi
 
 /** 季度指标：Q1~Q4（前后不能紧贴字母数字，避免误命中 `Q3D` 这类串） */
 const QUARTER_RE = /(?<![A-Za-z0-9])Q[1-4](?![A-Za-z0-9])/g
@@ -113,8 +120,25 @@ export function countQuantifiedStats(text: string): number {
   const inExcludeSpan = (idx: number) => excludeSpans.some(([s, e]) => idx >= s && idx < e)
 
   let count = 0
+  const usedSpans: Array<[number, number]> = []
+  const overlapsUsed = (s: number, e: number) =>
+    usedSpans.some(([us, ue]) => s < ue && us < e)
+
   for (const m of text.matchAll(QUANT_RE)) {
-    if (!inExcludeSpan(m.index!)) count++
+    const s = m.index!
+    const e = s + m[0].length
+    if (!inExcludeSpan(s) && !overlapsUsed(s, e)) {
+      count++
+      usedSpans.push([s, e])
+    }
+  }
+  for (const m of text.matchAll(METRIC_LEAD_RE)) {
+    const s = m.index!
+    const e = s + m[0].length
+    if (!inExcludeSpan(s) && !overlapsUsed(s, e)) {
+      count++
+      usedSpans.push([s, e])
+    }
   }
   for (const m of text.matchAll(QUARTER_RE)) {
     if (!inExcludeSpan(m.index!)) count++
@@ -196,7 +220,8 @@ export function buildResumeChecklist(resumeText: string): ResumeChecklistItem[] 
       problem: '全文 0 处量化数据',
       advice:
         '给核心成果补上性能 / 规模 / 占比类指标，例如「接口 P99 响应从 800ms 优化到 120ms」' +
-        '「日承载 5 万次请求」「转化率提升 15%」——有数字的成果才可被验证。',
+        '「QPS 从 500 提升到 3000」「转化率提升 15%」——有数字的成果才可被验证。' +
+        '（规则统计口径：识别「数字+单位」或「QPS/TPS 等指标名+数字」，不含年份与「N 年经验」；AI 建议基于语义识别，若原文只有英文缩写裸写或图片描述，AI 能读懂而规则未命中。）',
     })
   }
 

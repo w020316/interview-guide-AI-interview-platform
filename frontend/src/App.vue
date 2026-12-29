@@ -183,6 +183,7 @@
               <div class="nav-dropdown notif-dd">
                 <button class="theme-toggle bell-btn" type="button"
                   aria-label="站内通知"
+                  title="站内通知：面试日程提醒、投递状态回执与收藏截止提醒（点击查看）"
                   :aria-expanded="notifOpen"
                   @click.stop="toggleNotif">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -292,11 +293,12 @@
                  而它是移动端唯一的导航入口，用户根本不会去点。
                  SVG 用 currentColor，与月亮/头像等图标走同一条渲染路径，
                  不依赖任何布局特性，从根上消除这类静默失效。 -->
-            <button
-              class="menu-toggle"
-              :class="{ open: mobileOpen }"
-              type="button"
-              :aria-label="mobileOpen ? '关闭菜单' : '打开菜单'"
+              <button
+                class="menu-toggle"
+                :class="{ open: mobileOpen }"
+                type="button"
+                :aria-label="mobileOpen ? '关闭菜单' : '打开菜单'"
+                :title="mobileOpen ? '收起全部功能菜单' : '打开全部功能菜单（含求职工具与个人中心）'"
               :aria-expanded="mobileOpen"
               @click.stop="mobileOpen = !mobileOpen"
             >
@@ -337,19 +339,39 @@
               </div>
             </template>
 
-            <!-- 移动端额外入口：任务列表不是路由页，无法放进 navigation.ts 的分组，单列一组 -->
+            <!-- 移动端额外入口：顶部折叠/隐藏入口的明确落点指引 -->
             <template v-if="authState.token">
-              <p class="md-title">任务</p>
-              <div class="md-grid is-single">
+              <p class="md-title">任务与消息</p>
+              <div class="md-grid">
+                <button class="md-item md-btn" type="button" @click="openMobileNotif">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>站内通知<template v-if="notifUnread > 0">（{{ notifUnread }}）</template></span>
+                </button>
                 <button class="md-item md-btn" type="button" @click="showMyTasks">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"
-                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                   <span>我的任务</span>
                 </button>
               </div>
             </template>
+            <p class="md-title">帮助与版本</p>
+            <div class="md-grid">
+              <button class="md-item md-btn" type="button" @click="openMobileHelp('faq')">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>帮助中心 / FAQ</span>
+              </button>
+              <button class="md-item md-btn" type="button" @click="openMobileChangelog">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>版本更新 v{{ CURRENT_VERSION }}</span>
+              </button>
+            </div>
 
           </div>
         </transition>
@@ -708,13 +730,19 @@ onMounted(() => {
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('offergo:notifications-changed', onNotifEvent)
   onScroll()
 })
+
+function onNotifEvent() {
+  void refreshNotifications()
+}
 
 onUnmounted(() => {
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('offergo:notifications-changed', onNotifEvent)
   if (hoverTimer) clearTimeout(hoverTimer)
   stopTaskBadge?.()
   stopNotif?.()
@@ -851,6 +879,20 @@ function openLegalDialog(type: 'terms' | 'privacy' | 'faq' | 'feedback' | 'about
 function openChangelog() {
   hasUnreadChangelog.value = false
   showChangelog.value = true
+}
+
+function openMobileNotif(): void {
+  mobileOpen.value = false
+  notifOpen.value = true
+  void refreshNotifications()
+}
+function openMobileHelp(type: 'faq'): void {
+  mobileOpen.value = false
+  openLegalDialog(type)
+}
+function openMobileChangelog(): void {
+  mobileOpen.value = false
+  openChangelog()
 }
 
 /** 打开「我的任务」抽屉：先收掉导航菜单，避免两层浮层叠在一起 */

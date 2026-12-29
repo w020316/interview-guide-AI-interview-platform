@@ -4,6 +4,7 @@ import { apiBaseUrl } from './baseUrl'
 import { ensureAwake } from '../utils/backendWake'
 import { finishAiTask, startAiTask } from '../utils/aiTasks'
 import { buildSessionExpiredLoginUrl } from '../utils/sessionExpiry'
+import { isPublicRoute } from '../utils/publicRoutes'
 
 /**
  * 后端 API 统一封装
@@ -133,6 +134,13 @@ export function isColdStartError(e: unknown): boolean {
   }
   if (!err) return false
 
+  const headers = (err.response?.headers || {}) as Record<string, string>
+  const renderRouting = String(headers['x-render-routing'] || '')
+  const rawText = typeof err.response?.data === 'string' ? err.response.data : ''
+  if (renderRouting.includes('hibernate') || rawText.includes('hibernate-wake-error')) {
+    return true
+  }
+
   const status = err.response?.status
   if (status === 502 || status === 503 || status === 504) {
     const body = err.response?.data
@@ -220,11 +228,9 @@ api.interceptors.request.use((config) => {
   if (token && isTokenValid(token)) {
     config.headers.Authorization = `Bearer ${token}`
   } else if (token && !isTokenValid(token)) {
-    // token 非法或已过期，清除并跳登录。
-    // v1.66.18：跳转地址带 `expired=1`，由登录页展示持久提示 —— 否则用户只看到
-    // 「莫名其妙回到登录页」，无从判断是自己被登出还是系统故障。
+    // token 非法或已过期：公开页只静默清掉并继续匿名请求，绝不把访客踢到登录页。
     clearAuth()
-    if (window.location.pathname !== '/login') {
+    if (window.location.pathname !== '/login' && !isPublicRoute(window.location.pathname)) {
       window.location.href = buildSessionExpiredLoginUrl(currentRelativeUrl())
     }
   }
@@ -305,14 +311,16 @@ api.interceptors.response.use(
     //   或后端权限 403 直连同源路径），用户会被静默登出并丢失当前操作上下文。
     if (error.response?.status === 401) {
       const hadToken = !!localStorage.getItem('token')
-      if (window.location.pathname !== '/login') {
-        if (hadToken) {
-          clearAuth()
+      const pathname = window.location.pathname
+      // 公开页收到 401 不整页跳登录：公开内容仍可正常浏览，交由触发点引导登录。
+      if (hadToken) {
+        clearAuth()
+        if (pathname !== '/login' && !isPublicRoute(pathname)) {
           window.location.href = buildSessionExpiredLoginUrl(currentRelativeUrl())
-        } else if (!window.location.pathname.startsWith('/jobs')) {
-          window.location.href = `/login?redirect=${encodeURIComponent(currentRelativeUrl())}`
         }
       }
+      // 区分「未登录」与「登录已过期」，不把后端笼统的「登录已过期或未登录」直接抛给用户
+      error.message = hadToken ? '登录已过期，请重新登录' : '请先登录后再使用该功能'
       finishAiTask(aiTaskId, false, hadToken ? '登录已过期' : '请先登录')
       return Promise.reject(error)
     }
@@ -362,6 +370,14 @@ api.interceptors.response.use(
       // 与 401/403 分支一致地收口 AI 任务中心，否则被限流的 AI 任务会一直显示「进行中」
       finishAiTask(aiTaskId, false, error.message)
       return Promise.reject(error)
+    }
+
+    // 透传后端业务 JSON 的中文 message 到 error.message（例如 Result.error(503, ...) 走 HTTP 503）：
+    // 否则 e.message 是英文 "Request failed with status code 503"，AI 任务中心也会记下英文报错。
+    // 注意放在冷启动判定之前不影响 isColdStartError（它只看 response.data，不看 message）。
+    const bizBody = error.response?.data as { message?: unknown } | undefined
+    if (bizBody && typeof bizBody === 'object' && typeof bizBody.message === 'string' && bizBody.message.trim()) {
+      error.message = bizBody.message
     }
 
     const coldStart = isColdStartError(error)
@@ -415,11 +431,11 @@ api.interceptors.response.use(
         error.message = '后端服务未响应，可能正在冷启动，请稍后重试（免费实例冷启动通常 1–3 分钟）'
       }
     } else if (isNetworkLayerFailure(error)) {
-      // 网络层失败（拿不到任何 HTTP 响应）：可能是断网，也可能是请求被安全网关拦截
-      // （跨域 403 不带 CORS 头时浏览器只能上报 net::ERR_FAILED）。前端**无法区分**，
-      // 因此不再臆测为「后端冷启动」——那正是 P2-04 记录的误导性文案。
+      // 网络层失败（拿不到任何 HTTP 响应）：可能是断网、后端实例重启/冷启动（如 Render
+      // 代理层 hibernate-wake-error 503 不带 CORS 头），也可能是网关拦截。前端无法区分，
+      // 因此只给网络/服务可用性的中性说明，绝不臆测成「用户输入了特殊符号」。
       error.message =
-        '请求未收到响应：请检查网络后重试；若输入包含特殊符号（如引号、分号），可能是被安全策略拦截，请先修改输入'
+        '请求未收到响应：可能是网络波动、后端实例正在唤醒/重启或网关临时不可达，请稍后重试（通常 1–3 分钟内恢复）；若持续失败请检查网络连接'
     }
 
     finishAiTask(aiTaskId, false, error.message)

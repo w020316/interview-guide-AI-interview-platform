@@ -28,18 +28,27 @@
         <router-link to="/jobs">招聘广场</router-link>
         <router-link to="/applications">投递看板</router-link>
       </div>
+      <p class="nf-help">链接可能已失效或输入有误。如果认为这是故障，欢迎直达反馈：
+        <a :href="feedbackMailHref">邮件反馈问题 →</a>
+        <span class="nf-sep">·</span>
+        <router-link :to="{ path: '/profile', query: { section: 'feedback' } }">站内意见反馈</router-link>
+      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import JourneyArt from '../components/JourneyArt.vue'
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { BaseButton } from '../components'
 
 const router = useRouter()
+const route = useRoute()
 const keyword = ref('')
+const feedbackMailHref = computed(() =>
+  `mailto:1181264839@qq.com?subject=${encodeURIComponent('404 页面失效反馈')}&body=${encodeURIComponent(`访问路径：${route.fullPath}\n`)}`,
+)
 
 /** 带上搜索词跳到招聘广场（JobsView 会读取 ?q= 并直接查询） */
 function goSearch() {
@@ -156,6 +165,14 @@ function goBack() {
   color: var(--c-text);
   font-size: 14px;
 }
+.nf-help {
+  margin: 22px 0 0;
+  font-size: 13px;
+  color: var(--c-text-tertiary);
+  line-height: 1.8;
+}
+.nf-help a { color: var(--brand-primary); text-decoration: none; }
+.nf-sep { margin: 0 6px; }
 .nf-search input:focus {
   outline: none;
   border-color: var(--brand-primary);

@@ -71,6 +71,41 @@ public class PersistentSimpleVectorStore extends SimpleVectorStore {
         return store == null ? 0 : store.size();
     }
 
+    /**
+     * 把 store 中的元素转成 Document。
+     * Spring AI 2.x 的 store 值类型是包私有类 SimpleVectorStoreContent（不能直接引用类名），
+     * 通过公开方法 toDocument(Double) 反射桥接；同时兼容测试直接放入 Document 的场景。
+     */
+    private static org.springframework.ai.document.Document toDocumentSafe(Object item) {
+        if (item == null) return null;
+        if (item instanceof org.springframework.ai.document.Document d) return d;
+        try {
+            java.lang.reflect.Method m = item.getClass().getMethod("toDocument", Double.class);
+            m.setAccessible(true);
+            return (org.springframework.ai.document.Document) m.invoke(item, new Object[]{null});
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 按 ID 精确取文档（只读内存映射，不触发 embedding 调用），不存在返回 null */
+    public org.springframework.ai.document.Document findDocument(String id) {
+        if (id == null || store == null) return null;
+        Object raw = ((java.util.Map<?, ?>) store).get(id);
+        return toDocumentSafe(raw);
+    }
+
+    /** 列出全部文档的只读副本（供归属校验与分类聚合在 service 层过滤） */
+    public java.util.List<org.springframework.ai.document.Document> listAllDocuments() {
+        if (store == null || store.isEmpty()) return java.util.List.of();
+        java.util.List<org.springframework.ai.document.Document> out = new java.util.ArrayList<>();
+        for (Object raw : ((java.util.Map<?, ?>) store).values()) {
+            org.springframework.ai.document.Document d = toDocumentSafe(raw);
+            if (d != null) out.add(d);
+        }
+        return out;
+    }
+
     public File snapshotFile() {
         return snapshotFile;
     }

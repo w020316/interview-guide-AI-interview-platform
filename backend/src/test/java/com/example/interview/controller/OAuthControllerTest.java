@@ -164,14 +164,16 @@ class OAuthControllerTest {
         mockMvc.perform(post("/api/auth/oauth/github")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"state\":\"st\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(400));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.data.reason").value("STATE_INVALID"));
 
         mockMvc.perform(post("/api/auth/oauth/github")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"code\":\"c\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(400));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.data.reason").value("STATE_INVALID"));
 
         verify(githubOAuthService, never()).consumeState(any());
         verify(githubOAuthService, never()).exchange(any());

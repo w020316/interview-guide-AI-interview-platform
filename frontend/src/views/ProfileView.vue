@@ -189,12 +189,11 @@
         </label>
 
         <div class="ai-key-actions">
-          <BaseButton variant="gradient" :disabled="aiKeySaving || !aiKeyForm.baseUrl || !aiKeyForm.model
-            || (!aiKeyConfigured && !aiKeyForm.apiKey)" @click="saveAiKey">
+          <BaseButton variant="gradient" :disabled="aiKeySaving" @click="saveAiKey">
             {{ aiKeySaving ? '保存中…' : '保存' }}
           </BaseButton>
-          <BaseButton v-if="aiKeyConfigured" variant="ghost" :disabled="aiKeyTesting" @click="testAiKey">
-            {{ aiKeyTesting ? '测试中…' : '测试连通' }}
+          <BaseButton variant="ghost" :disabled="aiKeyTesting" @click="testAiKey" title="测试当前填写的 Key 与模型能否真实连通（未保存的新值也可先测）">
+            {{ aiKeyTesting ? '测试中…' : (aiKeyConfigured ? '测试连接' : '测试连接') }}
           </BaseButton>
           <BaseButton v-if="aiKeyConfigured" variant="ghost" :disabled="aiKeySaving" @click="clearAiKey">
             清除（回到平台额度）
@@ -227,15 +226,15 @@
             <BaseInput v-model="emailForm.email" type="email" autocomplete="email" block />
           </label>
           <div class="ai-key-actions">
-            <BaseButton variant="ghost" size="sm" :disabled="emailBusy || !emailForm.email.trim()" @click="sendEmailCode">
+            <BaseButton variant="ghost" size="sm" :disabled="emailBusy" @click="sendEmailCode">
               发送验证码
             </BaseButton>
           </div>
           <label class="ai-field"><span>6 位验证码</span>
-            <BaseInput v-model="emailForm.code" ::maxlength="6" block />
+            <BaseInput v-model="emailForm.code" :maxlength="6" block />
           </label>
           <div class="ai-key-actions">
-            <BaseButton variant="gradient" size="sm" :disabled="emailBusy || !emailForm.code.trim()" @click="verifyEmail">
+            <BaseButton variant="gradient" size="sm" :disabled="emailBusy" @click="verifyEmail">
               验证并绑定邮箱
             </BaseButton>
           </div>
@@ -312,7 +311,14 @@
           <BaseButton variant="gradient" size="sm" :disabled="prefBusy" @click="saveNotificationPreferences">
             {{ prefBusy ? '保存中…' : '保存通知偏好' }}
           </BaseButton>
+          <BaseButton variant="ghost" size="sm" :disabled="prefTestBusy" @click="sendTestNotification">
+            {{ prefTestBusy ? '发送中…' : '发送一条测试通知' }}
+          </BaseButton>
+          <BaseButton variant="ghost" size="sm" :disabled="prefTestBusy" @click="runNotificationCheck" title="立即扫描未来 48 小时日程与收藏岗位截止日，符合提醒条件即生成通知">
+            {{ prefTestBusy ? '处理中…' : '立即检查提醒' }}
+          </BaseButton>
         </div>
+        <p class="section-note">说明：「立即检查提醒」会按当前偏好即时扫描日程与收藏截止日（同一场面试只提醒一次）；也可点「发送一条测试通知」直接验证铃铛是否收到消息。提醒受「免打扰时段」与各自开关控制。</p>
         <div v-if="prefNote" class="data-note" :class="'note-' + prefNoteKind">{{ prefNote }}</div>
       </div>
     </section>
@@ -365,8 +371,9 @@
         <label class="ai-field"><span>联系方式（可选，方便回访）</span>
           <BaseInput v-model="fbForm.contact" block placeholder="邮箱 / 微信号" />
         </label>
+        <p class="section-note" style="margin: 0;">至少填写 10 个字再提交；提交失败或字数不足会直接给出原因提示。</p>
         <div class="ai-key-actions">
-          <BaseButton variant="gradient" :disabled="fbSubmitting || !canSubmitFeedback" @click="submitFeedback">
+          <BaseButton variant="gradient" :disabled="fbSubmitting" @click="submitFeedback">
             {{ fbSubmitting ? '提交中…' : '提交反馈' }}
           </BaseButton>
         </div>
@@ -422,9 +429,26 @@
           管理员账号不支持自助注销。
         </p>
         <div class="ai-key-actions">
-          <BaseButton variant="ghost" :disabled="deleting" @click="deleteAccount">
-            {{ deleting ? '注销中…' : '注销账号' }}
+          <BaseButton variant="ghost" :disabled="deleting" @click="deletePanelOpen = !deletePanelOpen">
+            {{ deletePanelOpen ? '取消注销' : '注销账号' }}
           </BaseButton>
+        </div>
+        <!-- 二次验证面板：展开后必须同时提供登录密码 + 手动输入完整用户名 -->
+        <div v-if="deletePanelOpen" class="delete-confirm-box" role="group" aria-label="注销二次验证">
+          <p class="field-label-danger"><b>二次验证（两步必填）：</b>请输入登录密码，并完整输入当前用户名「{{ authState.username }}」。</p>
+          <label class="ai-field"><span>登录密码（必填）</span>
+            <BaseInput v-model="deletePassword" type="password" autocomplete="current-password" block />
+          </label>
+          <label class="ai-field"><span>确认用户名：请输入 {{ authState.username }}</span>
+            <BaseInput v-model="deleteConfirmName" block />
+          </label>
+          <p v-if="deleteError" class="data-note note-error" role="alert">{{ deleteError }}</p>
+          <div class="ai-key-actions">
+            <BaseButton variant="ghost" :disabled="deleting" @click="resetDeletePanel">再想想，保留账号</BaseButton>
+            <BaseButton variant="gradient" :disabled="deleting" @click="confirmDeleteAccount">
+              {{ deleting ? '注销中…' : '永久删除我的账号与全部数据' }}
+            </BaseButton>
+          </div>
         </div>
       </div>
     </section>
@@ -480,6 +504,7 @@ import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, nextTick, reactive, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { validateEmailFormat, validateLengthRange } from '../utils/formFeedback'
 import api, { getErrMessage } from '../api'
 import { clearAuth, authState } from '../auth'
 import { EMPTY } from '../utils/format'
@@ -559,13 +584,28 @@ async function loadIdentity() {
     identity.value = null
   }
 }
+function showEmailWarn(msg: string) {
+  emailNoteKind.value = 'error'
+  emailNote.value = msg
+  ElMessage.warning(msg)
+}
+
 async function sendEmailCode() {
+  if (emailBusy.value) return
+  const emailErr = validateEmailFormat(emailForm.email, true)
+  if (emailErr) {
+    showEmailWarn(emailErr)
+    return
+  }
   emailBusy.value = true
   emailNote.value = ''
   try {
-    const r = (await api.post('/api/me/email/code', { email: emailForm.email.trim() })) as unknown as { sent?: boolean; emailMasked?: string }
+    const r = (await api.post('/api/me/email/code', { email: emailForm.email.trim() })) as unknown as { sent?: boolean; cooldown?: boolean; emailMasked?: string }
     emailNoteKind.value = 'ok'
-    emailNote.value = `验证码已发送至 ${r?.emailMasked || emailForm.email.trim()}，10 分钟内有效`
+    emailNote.value = r?.cooldown
+      ? '距离上次发送不足 60 秒，请直接查收邮箱中的最近一封验证码'
+      : `验证码已发送至 ${r?.emailMasked || emailForm.email.trim()}，10 分钟内有效`
+    ElMessage.success(r?.cooldown ? '请在 60 秒冷却后再重发（已发邮件仍有效）' : '验证码已发送，请查收邮件')
   } catch (e: unknown) {
     emailNoteKind.value = 'error'
     emailNote.value = getErrMessage(e, '验证码发送失败')
@@ -574,6 +614,10 @@ async function sendEmailCode() {
   }
 }
 async function verifyEmail() {
+  if (emailBusy.value) return
+  const emailErr = validateEmailFormat(emailForm.email, true)
+  if (emailErr) return showEmailWarn(emailErr)
+  if (!/^\d{6}$/.test(emailForm.code.trim())) return showEmailWarn('请输入 6 位数字验证码')
   emailBusy.value = true
   emailNote.value = ''
   try {
@@ -594,8 +638,15 @@ async function bindGithub() {
   oauthNote.value = ''
   try {
     const r = (await api.get('/api/me/oauth/github/bind-url')) as unknown as { authorizeUrl?: string }
-    if (r?.authorizeUrl) window.location.href = r.authorizeUrl
-    else throw new Error('未获取到授权地址')
+    if (r?.authorizeUrl) {
+      // 记录本次跳转属于「绑定流程」及其 state：回调页据此调用 /github/bind 而非 /github 登录接口，
+      // 修复此前绑定授权回跳被当成登录消费 state 导致「state 无效或已使用」的问题。
+      try {
+        const st = new URL(r.authorizeUrl).searchParams.get('state')
+        if (st) sessionStorage.setItem('offergo_oauth_bind_state', st)
+      } catch { /* URL 解析失败时仍允许跳转 */ }
+      window.location.href = r.authorizeUrl
+    } else throw new Error('未获取到授权地址')
   } catch (e: unknown) {
     oauthNoteKind.value = 'error'
     oauthNote.value = getErrMessage(e, '发起 GitHub 绑定失败')
@@ -650,11 +701,52 @@ async function saveNotificationPreferences() {
     Object.assign(pref, (await api.put('/api/me/notification-preferences', { ...pref })) as unknown as NotificationPrefs)
     prefNoteKind.value = 'ok'
     prefNote.value = '通知偏好已保存'
+    ElMessage.success('通知偏好已保存')
   } catch (e: unknown) {
     prefNoteKind.value = 'error'
     prefNote.value = getErrMessage(e, '保存通知偏好失败')
+    ElMessage.error(prefNote.value)
   } finally {
     prefBusy.value = false
+  }
+}
+
+const prefTestBusy = ref(false)
+async function sendTestNotification() {
+  if (prefTestBusy.value) return
+  prefTestBusy.value = true
+  try {
+    const r = (await api.post('/api/notifications/test')) as unknown as { sent?: boolean; message?: string }
+    prefNoteKind.value = r?.sent === false ? 'error' : 'ok'
+    prefNote.value = r?.sent
+      ? '测试通知已生成，请点右上角导航栏铃铛图标查看'
+      : (r?.message || '未发送：当前开启了「免打扰」或关闭了「开启站内通知」，请先调整偏好')
+    ElMessage[prefNoteKind.value === 'ok' ? 'success' : 'warning'](prefNote.value)
+    if (r?.sent) window.dispatchEvent(new Event('offergo:notifications-changed'))
+  } catch (e: unknown) {
+    prefNoteKind.value = 'error'
+    prefNote.value = getErrMessage(e, '测试通知发送失败')
+    ElMessage.error(prefNote.value)
+  } finally {
+    prefTestBusy.value = false
+  }
+}
+async function runNotificationCheck() {
+  if (prefTestBusy.value) return
+  prefTestBusy.value = true
+  try {
+    const r = (await api.post('/api/notifications/run-check')) as unknown as { created?: number; message?: string }
+    prefNoteKind.value = 'ok'
+    const n = Number(r?.created || 0)
+    prefNote.value = r?.message || (n > 0 ? `本次检查新增 ${n} 条提醒通知` : '本次扫描没有符合提醒条件的未提醒事项（48 小时内日程或临近截止收藏）')
+    ElMessage.info(prefNote.value)
+    if (Number(r?.created || 0) > 0) window.dispatchEvent(new Event('offergo:notifications-changed'))
+  } catch (e: unknown) {
+    prefNoteKind.value = 'error'
+    prefNote.value = getErrMessage(e, '提醒检查失败，请稍后重试')
+    ElMessage.error(prefNote.value)
+  } finally {
+    prefTestBusy.value = false
   }
 }
 
@@ -805,8 +897,7 @@ const fbNote = ref('')
 const fbNoteKind = ref<'ok' | 'error'>('ok')
 const myFeedback = ref<FeedbackItem[]>([])
 
-const canSubmitFeedback = computed(() =>
-  fbForm.content.trim().length >= 10 && fbForm.content.length <= 2000)
+// 反馈按钮不再因内容不足而禁用：保持可点击，点击后给出内联 + toast 双通道原因。
 
 async function loadMyFeedback() {
   try {
@@ -816,9 +907,11 @@ async function loadMyFeedback() {
 
 async function submitFeedback() {
   fbNote.value = ''
-  if (fbForm.content.trim().length < 10) {
-    fbNote.value = '反馈内容至少 10 个字，方便我们定位问题'
+  const lenErr = validateLengthRange(fbForm.content, 10, 2000, '反馈内容')
+  if (lenErr) {
+    fbNote.value = lenErr
     fbNoteKind.value = 'error'
+    ElMessage.warning(lenErr)
     return
   }
   fbSubmitting.value = true
@@ -886,93 +979,122 @@ function fmtTime(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('zh-CN', { hour12: false })
 }
 
-async function deleteAccount() {
-  try {
-    await ElMessageBox.confirm(
-      '注销后你的账号与全部数据将被永久删除，无法恢复。确定要继续吗？',
-      '注销账号', { type: 'warning', confirmButtonText: '继续', cancelButtonText: '取消' })
-  } catch { return }
+const deletePanelOpen = ref(false)
+const deletePassword = ref('')
+const deleteConfirmName = ref('')
+const deleteError = ref('')
 
-  let password = ''
-  try {
-    const r = await ElMessageBox.prompt(
-      '请输入登录密码，验证通过后才会执行注销',
-      '验证密码', {
-        inputType: 'password',
-        inputPlaceholder: '登录密码',
-        confirmButtonText: '下一步',
-        cancelButtonText: '取消',
-        inputValidator: (v: string) => (v && v.trim() ? true : '请输入密码'),
-      })
-    password = r.value
-  } catch { return }
+function resetDeletePanel() {
+  deletePanelOpen.value = false
+  deletePassword.value = ''
+  deleteConfirmName.value = ''
+  deleteError.value = ''
+}
 
+async function confirmDeleteAccount() {
+  if (deleting.value) return
+  deleteError.value = ''
+  const password = deletePassword.value
   const username = authState.username
-  try {
-    const r = await ElMessageBox.prompt(
-      `最后确认：请输入你的用户名「${username}」以执行注销`,
-      '输入用户名确认', {
-        confirmButtonText: '永久删除账号',
-        cancelButtonText: '取消',
-        inputValidator: (v: string) =>
-          (v || '').trim().toLowerCase() === username.toLowerCase() ? true : '用户名不一致',
-      })
-    if (!r.value) return
-  } catch { return }
+  if (!password) {
+    deleteError.value = '请填写登录密码后再确认注销'
+    ElMessage.warning(deleteError.value)
+    return
+  }
+  if ((deleteConfirmName.value || '').trim() !== username) {
+    deleteError.value = `输入的用户名不一致，请完整输入「${username}」（区分大小写）`
+    ElMessage.warning(deleteError.value)
+    return
+  }
 
   deleting.value = true
   try {
-    await api.delete('/api/me/account', { data: { password, confirmUsername: username } })
-    // 后端已删除账号并吊销全部 token：清本地凭证回登录页
+    await api.delete('/api/me/account', { data: { password, confirmUsername: deleteConfirmName.value.trim() } })
     ElMessage.success('账号已注销，所有数据已删除')
+    resetDeletePanel()
     clearAuth()
     router.push('/login')
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '注销失败，请稍后再试'))
+    deleteError.value = getErrMessage(e, '注销失败，请核对密码后重试')
+    ElMessage.error(deleteError.value)
   } finally {
     deleting.value = false
   }
 }
 
+function aiKeyValidationError(): string | null {
+  if (!aiKeyForm.baseUrl.trim()) return '请填写 Base URL（例如 https://open.bigmodel.cn/api/paas/v4）'
+  if (!/^https:\/\//i.test(aiKeyForm.baseUrl.trim())) return 'Base URL 必须以 https:// 开头'
+  if (!aiKeyForm.model.trim()) return '请填写模型名称（如 glm-4-flash）'
+  if (!aiKeyForm.apiKey.trim() && !aiKeyConfigured.value) return '首次保存请填写完整的 API Key'
+  return null
+}
+
 async function saveAiKey() {
-  if (!aiKeyForm.baseUrl || !aiKeyForm.model) return
-  if (!aiKeyForm.apiKey && !aiKeyConfigured.value) return
+  if (aiKeySaving.value) return
+  const err = aiKeyValidationError()
+  if (err) {
+    aiKeyNote.value = err
+    aiKeyNoteKind.value = 'error'
+    ElMessage.warning(err)
+    return
+  }
   aiKeySaving.value = true
+  aiKeyNote.value = ''
   try {
     const res = (await api.put('/api/me/ai-key', {
-      apiKey: aiKeyForm.apiKey || undefined,
-      baseUrl: aiKeyForm.baseUrl,
-      model: aiKeyForm.model,
+      apiKey: aiKeyForm.apiKey.trim() || undefined,
+      baseUrl: aiKeyForm.baseUrl.trim(),
+      model: aiKeyForm.model.trim(),
     })) as unknown as { keyMasked?: string }
     aiKeyConfigured.value = true
     aiKeyMasked.value = res?.keyMasked || ''
     aiKeyNote.value = '已保存。AI 调用将使用你的自持 Key（消耗你自己的额度）'
     aiKeyNoteKind.value = 'success'
+    ElMessage.success('自持 AI Key 已保存')
     await loadAiKey()
   } catch (e: unknown) {
     aiKeyNote.value = getErrMessage(e, '保存失败')
     aiKeyNoteKind.value = 'error'
+    ElMessage.error(aiKeyNote.value)
   } finally {
     aiKeySaving.value = false
   }
 }
 
 async function testAiKey() {
+  if (aiKeyTesting.value) return
+  const err = aiKeyValidationError()
+  if (err) {
+    aiKeyNote.value = err
+    aiKeyNoteKind.value = 'error'
+    ElMessage.warning(err)
+    return
+  }
   aiKeyTesting.value = true
+  aiKeyNote.value = '正在向该模型发起真实测试请求（最多等待数十秒）…'
+  aiKeyNoteKind.value = 'info'
   try {
-    const res = (await api.post('/api/me/ai-key/test')) as unknown as {
+    const res = (await api.post('/api/me/ai-key/test', {
+      apiKey: aiKeyForm.apiKey.trim() || undefined,
+      baseUrl: aiKeyForm.baseUrl.trim(),
+      model: aiKeyForm.model.trim(),
+    }, { timeout: 90000 })) as unknown as {
       ok?: boolean; reply?: string; message?: string; latencyMs?: number
     }
     if (res?.ok) {
-      aiKeyNote.value = `连通正常（${res.latencyMs}ms）：${res.reply || 'OK'}`
+      aiKeyNote.value = `连接成功（耗时 ${res.latencyMs}ms，模型回复：${res.reply || 'OK'}）`
       aiKeyNoteKind.value = 'success'
+      ElMessage.success(aiKeyNote.value)
     } else {
-      aiKeyNote.value = `连通失败：${res?.message || '未知错误'}`
+      aiKeyNote.value = `连接失败：${res?.message || '上游模型未返回可用结果'}`
       aiKeyNoteKind.value = 'error'
+      ElMessage.error(aiKeyNote.value)
     }
   } catch (e: unknown) {
-    aiKeyNote.value = getErrMessage(e, '测试失败')
+    aiKeyNote.value = `测试连接失败：${getErrMessage(e, '请求超时或服务暂不可用，请稍后重试')}`
     aiKeyNoteKind.value = 'error'
+    ElMessage.error(aiKeyNote.value)
   } finally {
     aiKeyTesting.value = false
   }
@@ -1533,7 +1655,8 @@ function fmtRelative(iso: string): string {
 
 .note-info { background: var(--c-info-light); color: var(--c-info); }
 .note-warn { background: var(--c-warning-light); color: var(--c-warning); }
-.note-ok { background: var(--c-success-light); color: var(--c-success); }
+.note-ok, .note-success { background: var(--c-success-light); color: var(--c-success); }
+.note-error { background: var(--c-danger-light); color: var(--c-danger); }
 
 /* ── 响应式 ── */
 @media (max-width: 768px) {
@@ -1569,6 +1692,8 @@ function fmtRelative(iso: string): string {
 .danger-zone { border: 1px solid var(--c-danger-border); border-radius: var(--radius-md); padding: 14px 16px; }
 .danger-desc { margin: 0 0 12px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.7; }
 .danger-desc b { color: var(--c-danger); }
+.delete-confirm-box { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 14px; border: 1px solid var(--c-danger-border); border-radius: var(--radius-md); background: var(--c-surface); }
+.field-label-danger { margin: 0; font-size: 13px; color: var(--c-danger); line-height: 1.6; }
 
 /* 意见反馈 / 自动备份（v1.103.0） */
 .fb-type-row { display: flex; gap: 8px; flex-wrap: wrap; }

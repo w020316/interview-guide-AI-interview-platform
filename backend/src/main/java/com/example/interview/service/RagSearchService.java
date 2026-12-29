@@ -279,6 +279,7 @@ public class RagSearchService {
                 Map<String, Object> item = new HashMap<>();
                 item.put("id", doc.getId());
                 item.put("content", doc.getText() == null ? "" : doc.getText());
+                item.put("category", categoryOf(doc.getMetadata()));
                 // v1.34.1 修复（P2-10）：原字段名为 score 但取值实为向量库的 distance
                 // （余弦距离，**越小越相似**），前端若按「分越高越好」渲染/排序会得到相反语义。
                 // 现补充语义明确的 distance 与 similarity，并保留 score 作为历史契约字段
@@ -302,9 +303,13 @@ public class RagSearchService {
             searchCache.put(cacheKey, json, SEARCH_CACHE_TTL_MS);
             return json;
         } catch (Exception e) {
-            // 检索失败不写缓存：异常态（如 embedding 尚未就绪）不应被固化 10 分钟
+            // 检索失败不写缓存；同时必须如实报错，绝不把「检索层故障」伪装成「没有匹配内容」（返回 []）。
+            lastSearchFailureAt = System.currentTimeMillis();
+            lastSearchErrorReason = e.getMessage() == null ? "向量检索异常" :
+                    (e.getMessage().length() > 120 ? e.getMessage().substring(0, 120) : e.getMessage());
             log.warn("RAG 检索失败 query='{}'：{}", query, e.getMessage());
-            return "[]";
+            throw new com.example.interview.common.BusinessException(
+                    "知识库检索服务暂时不可用（向量服务可能正在冷启动或网络波动），请点击「重试」；也可稍后再试", e);
         }
     }
 
@@ -328,7 +333,13 @@ public class RagSearchService {
      * 此时清除残留的运行期失败记录，并把「播种失败」升级为可用——
      * 播种本身幂等（确定性 ID 覆盖写），真正缺的预置知识会在补播中补齐。
      */
+    private volatile long lastSearchSuccessAt = 0L;
+    private volatile long lastSearchFailureAt = 0L;
+    private volatile String lastSearchErrorReason = null;
+
     private void markRetrievalHealthy() {
+        lastSearchSuccessAt = System.currentTimeMillis();
+        lastSearchErrorReason = null;
         if (ragHealthTracker == null) {
             return;
         }
@@ -337,6 +348,26 @@ public class RagSearchService {
             ragHealthTracker.markSeed(RagHealthTracker.SeedStatus.SUCCESS,
                     "检索链路自愈：一次成功检索证明 Embedding 与向量库当前可用");
         }
+    }
+
+    /** 是否有过真实检索尝试（没有检索样本时由调用方回退到播种健康快照判断） */
+    public boolean hasSearchSample() {
+        return lastSearchSuccessAt > 0 || lastSearchFailureAt > 0;
+    }
+
+    /** 检索链路当前是否健康：最近一次检索尝试距上次成功更近，且上次成功不早于上次失败 */
+    public boolean retrievalHealthy() {
+        return lastSearchFailureAt == 0 || lastSearchSuccessAt >= lastSearchFailureAt;
+    }
+
+    public String lastSearchErrorReason() {
+        return lastSearchErrorReason;
+    }
+
+    private static String categoryOf(Map<String, Object> meta) {
+        if (meta == null) return "通用";
+        Object c = meta.get("category");
+        return c == null || String.valueOf(c).isBlank() ? "通用" : String.valueOf(c);
     }
 
     /**
@@ -516,6 +547,8 @@ public class RagSearchService {
         }
         // 递减并钳到 0：重复删除或与启动恢复竞争时，计数可能被压到真实值以下
         storedDocs.updateAndGet(cur -> Math.max(0, cur - ids.size()));
+        // 知识库内容已变更：必须立即清检索缓存，否则删除的条目在缓存 TTL 内还能搜出来
+        clearSearchCache();
         return ids.size();
     }
 
@@ -705,6 +738,166 @@ public class RagSearchService {
             }
         }
         return null;
+    }
+
+    // ───────────────── 用户知识条目管理（编辑 / 我的条目 / 批删 / 分类管理） ─────────────────
+
+    public record OwnedItem(String id, String content, String category) {}
+
+    public record MyItemsView(List<OwnedItem> items, List<Map<String, Object>> categories, int totalOwned) {}
+
+    /**
+     * 读取一条本人拥有的条目（SimpleVectorStore 读内存 Map；pgvector 走 vector_store 表）。
+     * 非本人或不存在一律返回 null，不泄露存在性。
+     */
+    private OwnedItem findOwnedItem(String docId, String userId) {
+        if (docId == null || docId.isBlank() || userId == null || userId.isBlank()) return null;
+        String id = docId.trim();
+        if (vectorStore instanceof com.example.interview.ai.PersistentSimpleVectorStore pvs) {
+            Document d = pvs.findDocument(id);
+            if (d == null || d.getMetadata() == null) return null;
+            if (!userId.equals(String.valueOf(d.getMetadata().get(META_USER_ID)))) return null;
+            return new OwnedItem(id, d.getText() == null ? "" : d.getText(), categoryOf(d.getMetadata()));
+        }
+        if (jdbcTemplate != null) {
+            try {
+                java.util.UUID uuid = java.util.UUID.fromString(id);
+                String owner = jdbcTemplate.queryForObject(
+                        "SELECT metadata->>'userId' FROM vector_store WHERE id = ?", String.class, uuid);
+                if (!userId.equals(owner)) return null;
+                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                        "SELECT content, metadata->>'category' AS category FROM vector_store WHERE id = ?", uuid);
+                if (rows.isEmpty()) return null;
+                Map<String, Object> row = rows.get(0);
+                String content = row.get("content") == null ? "" : String.valueOf(row.get("content"));
+                String cat = row.get("category") == null || String.valueOf(row.get("category")).isBlank()
+                        ? "通用" : String.valueOf(row.get("category"));
+                return new OwnedItem(id, content, cat);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** 拉取本人拥有的全部原始条目（用于列表与分类聚合） */
+    private List<OwnedItem> listAllOwnedItems(String userId) {
+        List<OwnedItem> out = new ArrayList<>();
+        if (userId == null || userId.isBlank()) return out;
+        if (vectorStore instanceof com.example.interview.ai.PersistentSimpleVectorStore pvs) {
+            for (Document d : pvs.listAllDocuments()) {
+                if (d == null || d.getMetadata() == null) continue;
+                if (!userId.equals(String.valueOf(d.getMetadata().get(META_USER_ID)))) continue;
+                out.add(new OwnedItem(d.getId(), d.getText() == null ? "" : d.getText(), categoryOf(d.getMetadata())));
+            }
+            return out;
+        }
+        if (jdbcTemplate != null) {
+            try {
+                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                        "SELECT id, content, metadata->>'category' AS category FROM vector_store WHERE metadata->>'userId' = ?",
+                        userId);
+                for (Map<String, Object> row : rows) {
+                    Object id = row.get("id");
+                    if (id == null) continue;
+                    String cat = row.get("category") == null || String.valueOf(row.get("category")).isBlank()
+                            ? "通用" : String.valueOf(row.get("category"));
+                    out.add(new OwnedItem(String.valueOf(id),
+                            row.get("content") == null ? "" : String.valueOf(row.get("content")), cat));
+                }
+            } catch (Exception e) {
+                log.warn("查询本人知识条目列表失败：{}", e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    /** 我的知识条目 + 分类计数（分类筛选可空），按分类名排序稳定输出 */
+    public MyItemsView myItems(String categoryFilter, String userId, int limit) {
+        List<OwnedItem> all = listAllOwnedItems(userId);
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        for (OwnedItem it : all) counts.merge(it.category(), 1, Integer::sum);
+        String filter = categoryFilter == null ? "" : categoryFilter.trim();
+        int safeLimit = Math.max(1, Math.min(limit, 500));
+        List<OwnedItem> filtered = all.stream()
+                .filter(it -> filter.isEmpty() || filter.equals(it.category()))
+                .limit(safeLimit)
+                .toList();
+        List<Map<String, Object>> cats = new ArrayList<>();
+        counts.forEach((name, cnt) -> {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("name", name);
+            m.put("count", cnt);
+            cats.add(m);
+        });
+        return new MyItemsView(filtered, cats, all.size());
+    }
+
+    /** 编辑本人条目内容/分类（覆盖写同 ID 文档，向量库总条数不变；失败抛可重试业务异常） */
+    public boolean updateOwnedDocument(String docId, String content, String category, String userId) {
+        String text = content == null ? "" : content.trim();
+        if (text.isEmpty()) throw new com.example.interview.common.BusinessException(400, "知识内容不能为空");
+        if (text.length() > 8192) throw new com.example.interview.common.BusinessException(400, "单条知识内容不能超过 8192 字");
+        String cat = category == null || category.isBlank() ? "通用" : category.trim();
+        if (cat.length() > 60) throw new com.example.interview.common.BusinessException(400, "分类名称不能超过 60 字");
+
+        OwnedItem existing = findOwnedItem(docId, userId);
+        if (existing == null) return false;
+        try {
+            Document updated = Document.builder()
+                    .id(existing.id())
+                    .text(text)
+                    .metadata(Map.of(META_USER_ID, userId, "category", cat, "source", "user-edit"))
+                    .build();
+            vectorStore.add(List.of(updated));
+        } catch (Exception e) {
+            if (ragHealthTracker != null) ragHealthTracker.markFailure("编辑知识向量化失败：" + e.getMessage());
+            throw new com.example.interview.common.BusinessException(
+                    "保存失败：知识向量化服务暂时不可用，请稍后点击重试", e);
+        }
+        clearSearchCache();
+        markRetrievalHealthy();
+        return true;
+    }
+
+    /** 批量删除本人条目（逐条走 deleteOwnedDocument 归属校验），返回实际删除条数 */
+    public int batchDeleteOwnedDocuments(List<String> docIds, String userId) {
+        if (docIds == null || docIds.isEmpty()) return 0;
+        int removed = 0;
+        java.util.Set<String> unique = new java.util.LinkedHashSet<>();
+        for (String id : docIds) {
+            if (id != null && !id.isBlank() && unique.size() < 100) unique.add(id.trim());
+        }
+        for (String id : unique) {
+            if (deleteOwnedDocument(id, userId)) removed++;
+        }
+        clearSearchCache();
+        return removed;
+    }
+
+    /** 把本人某个分类下的全部条目改名到新分类（条数不变），返回更新条数 */
+    public int renameOwnedCategory(String fromCategory, String toCategory, String userId) {
+        String from = fromCategory == null || fromCategory.isBlank() ? "通用" : fromCategory.trim();
+        String to = toCategory == null ? "" : toCategory.trim();
+        if (to.isEmpty()) throw new com.example.interview.common.BusinessException(400, "新分类名称不能为空");
+        if (to.length() > 60) throw new com.example.interview.common.BusinessException(400, "分类名称不能超过 60 字");
+
+        List<OwnedItem> targets = listAllOwnedItems(userId).stream()
+                .filter(it -> from.equals(it.category())).limit(200).toList();
+        if (targets.isEmpty()) return 0;
+        try {
+            List<Document> docs = targets.stream()
+                    .map(it -> Document.builder().id(it.id()).text(it.content())
+                            .metadata(Map.of(META_USER_ID, userId, "category", to, "source", "category-rename")).build())
+                    .toList();
+            vectorStore.add(docs);
+        } catch (Exception e) {
+            throw new com.example.interview.common.BusinessException(
+                    "分类重命名失败：向量化服务暂时不可用，请稍后重试", e);
+        }
+        clearSearchCache();
+        markRetrievalHealthy();
+        return targets.size();
     }
 
 }

@@ -110,8 +110,9 @@
         </select>
       </div>
       <textarea v-model="manualForm.referenceAnswer" class="input ta" rows="3" placeholder="参考答案（可选）"></textarea>
+      <p v-if="manualError" class="manual-err" role="alert">{{ manualError }}</p>
       <div class="manual-actions">
-        <BaseButton variant="gradient" :disabled="manualSaving || !manualForm.question.trim()" @click="manualAdd">
+        <BaseButton variant="gradient" :disabled="manualSaving" @click="manualAdd">
           {{ manualSaving ? '保存中…' : '保存到题库' }}
         </BaseButton>
       </div>
@@ -403,10 +404,18 @@ async function startInterview() {
   }
 }
 
+const manualError = ref('')
+
 /** 手动添加自定义题目到题库（questionId 为空即新增） */
 async function manualAdd() {
+  if (manualSaving.value) return
+  manualError.value = ''
   const q = manualForm.question.trim()
-  if (!q) return ElMessage.warning('请填写题目内容')
+  if (!q) {
+    manualError.value = '请填写题目内容（必填）'
+    ElMessage.warning('请填写题目内容')
+    return
+  }
   manualSaving.value = true
   try {
     await api.post('/api/favorite/add', {
@@ -480,6 +489,7 @@ function fmtDate(dt?: string) {
 .block-text { font-size: 13px; line-height: 1.7; color: var(--c-text-secondary); white-space: pre-wrap; }
 .block-text.ref { color: var(--c-info); }
 .block-empty { font-size: 13px; color: var(--c-text-tertiary); font-style: italic; }
+.manual-err { font-size: 13px; color: var(--c-danger); margin: 8px 0 0; }
 
 .fav-foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid var(--c-border-light); }
 .fav-date { font-size: 12px; color: var(--c-text-quaternary); }

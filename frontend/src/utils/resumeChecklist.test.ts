@@ -15,6 +15,12 @@ import {
  * 输出必须确定：同一段原文永远得到同一份清单。
  */
 describe('countQuantifiedStats 量化数字计数', () => {
+  it('指标名在前数字在后（QPS 500→3000 / TPS 3000）不再误报 0 处量化', () => {
+    expect(countQuantifiedStats('负责秒杀系统，将接口 QPS 500→3000，性能提升 6 倍')).toBeGreaterThan(0)
+    expect(countQuantifiedStats('通过缓存优化实现 TPS 3000 的目标')).toBeGreaterThan(0)
+    // 重叠匹配不重复计数：3000 QPS 只算 1 处
+    expect(countQuantifiedStats('系统峰值 3000 QPS')).toBe(1)
+  })
   it('正例：数字 + 性能 / 百分比 / 季度 / 倍数单位各计 1 处', () => {
     const text = '接口响应从 800ms 优化到 120ms，转化率提升 15%，Q3 上线灰度，吞吐提升 3倍'
     // 800ms、120ms、15%、Q3、3倍 = 5 处

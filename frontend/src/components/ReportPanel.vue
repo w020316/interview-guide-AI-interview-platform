@@ -12,9 +12,10 @@
           <h3 class="report-title">模拟面试复盘报告</h3>
           <!-- 岗位名取不到时不渲染（报告是转发产物，不印占位行） -->
           <p v-if="jobTitle" class="report-job">{{ jobTitle }}</p>
-          <p class="report-sub">
+          <p class="report-sub" title="口径说明：本次作答＝本次进入后新完成的题数；历史已答＝续做前已评分、一并纳入复盘的题数。两者互不重叠。">
             <span class="report-star" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg></span> {{ scopeText }}
           </p>
+          <p v-if="scopeText" class="report-scope-note">口径：「本次作答」＝本次进入后新完成的题数；「历史已答」＝续做前已评分并纳入本次复盘的题数，同一道题不重复计入两项。</p>
         </div>
         <button class="report-close" aria-label="关闭" @click="emit('close')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -213,6 +214,12 @@ function clampPct(v: number) {
   font-size: 13px;
   color: var(--c-text-tertiary);
   margin: 0;
+}
+.report-scope-note {
+  font-size: 12px;
+  color: var(--c-text-tertiary);
+  margin: 4px 0 0;
+  line-height: 1.5;
 }
 .report-star {
   display: inline-flex;

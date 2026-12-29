@@ -93,11 +93,10 @@
             @keydown.enter.exact="onEnterKey"
           ></textarea>
           <BaseButton v-if="streaming" variant="ghost" @click="stopStreaming">停止生成</BaseButton>
-          <BaseButton v-else-if="messages.length > 0" variant="ghost" @click="messages = []">清空对话</BaseButton>
-          <BaseButton v-else variant="gradient" :disabled="!input.trim()" @click="send()">
-            发送
-          </BaseButton>
+          <BaseButton v-else variant="gradient" @click="send()">发送</BaseButton>
+          <BaseButton v-if="!streaming && messages.length > 0" variant="ghost" @click="clearLocalMessages" title="仅清空当前屏幕显示，会话记录仍保留在左侧历史列表">清空显示</BaseButton>
         </div>
+        <p v-if="sendError" class="agent-input-err" role="alert">{{ sendError }}</p>
         <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 对话记录自动保存</div>
       </div>
     </div>
@@ -148,6 +147,8 @@ const conversations = ref<ConversationItem[]>([])
 const conversationsLoaded = ref(false)
 const conversationId = ref<number | null>(null)
 const input = ref('')
+const sendError = ref('')
+let convRefreshTimer: ReturnType<typeof setTimeout> | null = null
 const streaming = ref(false)
 const thinking = ref(false)
 const chatBox = ref<HTMLElement | null>(null)
@@ -162,7 +163,13 @@ onBeforeUnmount(() => {
   // 离开页面时终止进行中的 SSE 流，避免继续更新已卸载组件
   abortController?.abort()
   abortController = null
+  if (convRefreshTimer) clearTimeout(convRefreshTimer)
 })
+
+function clearLocalMessages() {
+  messages.value = []
+  sendError.value = ''
+}
 
 /**
  * 渲染助手消息（仅用于**已结束**的消息）。
@@ -206,6 +213,7 @@ function handleAuthFailure(status: number): boolean {
 async function fetchConversations() {
   try {
     const res = await fetch(`${apiBaseUrl}/api/agent/conversations`, {
+      cache: 'no-store',
       headers: { Authorization: `Bearer ${authState.token}` },
     })
     if (handleAuthFailure(res.status)) return
@@ -315,8 +323,14 @@ function stopStreaming() {
 const STREAM_FLUSH_MS = 100
 
 async function send(preset?: string) {
-  const text = (preset || input.value).trim()
-  if (!text || streaming.value) return
+  if (streaming.value) return
+  const text = (preset !== undefined ? preset : input.value).trim()
+  if (!text) {
+    sendError.value = '请输入消息内容后再发送（也可以直接点击上方推荐问题开始对话）'
+    ElMessage.warning('请输入消息内容后再发送')
+    return
+  }
+  sendError.value = ''
   if (loadingConversation.value) {
     ElMessage.warning('会话正在加载，请稍候再发送')
     return
@@ -405,10 +419,19 @@ async function send(preset?: string) {
       const { done, value } = await reader.read()
       if (done) break
       for (const evt of parser.feed(decoder.decode(value, { stream: true }))) {
-        if (evt.event === 'meta') {
+          if (evt.event === 'meta') {
           try {
             const meta = JSON.parse(evt.data)
-            if (meta.conversationId) conversationId.value = meta.conversationId
+            if (meta.conversationId) {
+              conversationId.value = meta.conversationId
+              // 会话列表即时本地落位：不等整轮流结束就能在左侧看到当前会话
+              if (!conversations.value.some((c) => c.id === meta.conversationId)) {
+                conversations.value = [
+                  { id: meta.conversationId, title: text.slice(0, 20), updatedAt: new Date().toISOString() },
+                  ...conversations.value,
+                ]
+              }
+            }
           } catch { /* meta 解析失败忽略 */ }
         } else if (evt.event === 'token') {
           ensureBubble()
@@ -482,7 +505,10 @@ async function send(preset?: string) {
     if (bubblePushed && !completed && !wasAborted && !errorMsg) {
       ElMessage.warning('回答可能不完整（连接提前结束），建议重新发送')
     }
-    fetchConversations()
+    void fetchConversations()
+    // 首次会话标题由后端异步精炼生成：延迟再拉一次让新标题与 updatedAt 排序收敛
+    if (convRefreshTimer) clearTimeout(convRefreshTimer)
+    convRefreshTimer = setTimeout(() => { void fetchConversations() }, 1500)
     scrollToBottom()
   }
 }
@@ -779,6 +805,7 @@ onMounted(() => {
   border-color: var(--brand-primary);
 }
 
+.agent-input-err { margin: 6px 0 0; font-size: 13px; color: var(--c-danger); line-height: 1.5; }
 .input-hint {
   text-align: center;
   font-size: 12px;

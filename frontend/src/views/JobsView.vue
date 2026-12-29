@@ -76,30 +76,31 @@
       </div>
 
       <div v-if="advFilterOpen" class="adv-filter-panel">
+        <p class="adv-filter-tip">下方条件为待应用的草稿：调整下拉或城市后需点击「应用筛选」或上方「搜索」才会生效；「隐藏已截止」为勾选即生效。</p>
         <div class="filter-row">
-          <select v-model="industry" class="filter-input">
+          <select v-model="draftIndustry" class="filter-input" aria-label="行业筛选">
             <option value="">全部行业</option>
             <option v-for="i in meta.industries" :key="i" :value="i">{{ i }}</option>
           </select>
-          <select v-model="jobType" class="filter-input">
+          <select v-model="draftJobType" class="filter-input" aria-label="职位类型筛选">
             <option value="">全部职位类型</option>
             <option v-for="t in meta.jobTypes" :key="t" :value="t">{{ t }}</option>
           </select>
           <!-- v1.39.0：这里也必须用 visibleSources。 -->
-          <select v-model="source" class="filter-input">
+          <select v-model="draftSource" class="filter-input" aria-label="数据来源筛选">
             <option value="">全部来源</option>
             <option v-for="s in visibleSources" :key="s" :value="s">{{ s }}</option>
           </select>
-          <select v-model="degree" class="filter-input">
+          <select v-model="draftDegree" class="filter-input" aria-label="学历筛选">
             <option value="">学历不限</option>
             <option v-for="d in meta.degrees" :key="d" :value="d">{{ d }}</option>
           </select>
-          <select v-model="experience" class="filter-input">
+          <select v-model="draftExperience" class="filter-input" aria-label="经验筛选">
             <option value="">经验不限</option>
             <option v-for="e in meta.experiences" :key="e" :value="e">{{ e }}</option>
           </select>
           <input
-            v-model="location"
+            v-model="draftLocation"
             name="location"
             class="filter-input"
             placeholder="工作地点（如：深圳 / 杭州 / 北京）"
@@ -130,6 +131,22 @@
         </div>
       </div>
 
+      <div v-if="advFilterOpen" class="adv-apply-bar">
+        <BaseButton variant="gradient" size="sm" :disabled="loading" @click="applyAdvFilters">应用筛选</BaseButton>
+        <BaseButton variant="ghost" size="sm" :disabled="loading" @click="resetAdvFilters">重置筛选</BaseButton>
+        <span class="adv-apply-status" :class="{ 'is-pending': hasUnappliedAdv }" role="status">
+          {{ hasUnappliedAdv ? '筛选条件已修改、尚未生效：请点击「应用筛选」或上方「搜索」' : '当前筛选条件已生效' }}
+        </span>
+      </div>
+
+      <div v-if="activeAdvFilterCount > 0" class="active-filter-bar" aria-label="已生效的筛选条件">
+        <span class="active-filter-label">已生效条件：</span>
+        <button v-for="c in activeAdvChips" :key="c.key" type="button" class="active-filter-chip" :title="`点击移除筛选：${c.label}`" @click="removeAdvChip(c.key)">
+          {{ c.label }} <span aria-hidden="true">×</span>
+        </button>
+        <button type="button" class="link-btn" @click="resetAdvFilters">清空高级筛选</button>
+      </div>
+
       <!-- 分栏口径说明（v1.106.1）：此前「海外远程」大量条目的来源不可知，
            用户看到英文岗位与国内岗位混排时无法判断是不是分类错了 -->
       <p v-if="recruitType === 'OVERSEAS' && meta.overseasSources?.length" class="overseas-note">
@@ -141,18 +158,20 @@
       <div v-if="matchOpen" class="filter-row match-panel">
         <textarea v-model="matchResume" rows="3" class="filter-input ta"
           placeholder="粘贴简历核心内容（技能/项目/技术栈），自动为你推荐最吻合的岗位"></textarea>
+        <p v-if="matchPrefillNote" class="field-hint" role="status" aria-live="polite">{{ matchPrefillNote }}</p>
         <!-- P1-8：没有简历内容时必须告诉用户下一步，而不是静默无反应 -->
-        <p v-if="!matchResume.trim()" class="field-hint">
+        <p v-if="!matchResume.trim() && !matchPrefilling" class="field-hint">
           在上方粘贴简历核心内容即可开始匹配；也可以先到
           <button type="button" class="link-btn" @click="router.push('/resume')">「简历分析」</button>
           完成一次分析（上传文件或粘贴文本均可），回到这里会自动带入最近一份简历。
         </p>
         <div class="match-actions">
-          <BaseButton variant="gradient" :loading="matching" :disabled="matching || !matchResume.trim()" @click="runMatch">
-            {{ matching ? '匹配中...' : '开始匹配' }}
+          <BaseButton variant="gradient" :loading="matching" :disabled="matching || matchPrefilling" @click="runMatch">
+            {{ matchPrefilling ? '正在载入简历…' : (matching ? '匹配中...' : '开始匹配') }}
           </BaseButton>
           <BaseButton v-if="matchActive" variant="ghost" @click="exitMatch">返回列表</BaseButton>
         </div>
+        <p v-if="matchError" class="match-error" role="alert">{{ matchError }}</p>
       </div>
     </div>
 
@@ -205,19 +224,26 @@
     <!-- 空态 -->
     <div v-else-if="displayJobs.length === 0" class="empty-state">
       <div class="empty-icon-wrap" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <svg v-if="favoriteMode" width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.3 7.6 3.6 4.5 6.9 4.5c2 0 3.6 1 5.1 2.8 1.5-1.8 3.1-2.8 5.1-2.8 3.3 0 5.6 3.1 4.2 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"
+            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none">
           <path d="M21 21l-5.2-5.2 M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"
             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <p v-if="favoriteMode">
-        暂无收藏岗位，在岗位卡片上点击
-        <svg class="inline-heart" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-label="收藏图标" role="img">
-          <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.3 7.6 3.6 4.5 6.9 4.5c2 0 3.6 1 5.1 2.8 1.5-1.8 3.1-2.8 5.1-2.8 3.3 0 5.6 3.1 4.2 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"
-            stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        </svg>
-        收藏感兴趣的岗位，截止前会在此提醒
-      </p>
+      <template v-if="favoriteMode">
+        <template v-if="!isLoggedIn()">
+          <p class="empty-title">登录后查看我的收藏岗位</p>
+          <p class="empty-desc">收藏岗位后，这里会集中展示岗位清单、截止日期倒计时，并在截止前通过站内通知提醒你。</p>
+          <BaseButton variant="gradient" size="sm" @click="goLogin">登录后查看收藏</BaseButton>
+        </template>
+        <template v-else>
+          <p class="empty-title">还没有收藏任何岗位</p>
+          <p class="empty-desc">在岗位卡片右侧点击「心形」收藏按钮，即可把感兴趣的岗位收进这里，截止前会提醒你。</p>
+        </template>
+      </template>
       <p v-else>暂无匹配的岗位，试试调整筛选条件或刷新数据</p>
       <BaseButton v-if="!favoriteMode" variant="ghost" size="sm" style="margin-top: 12px;" @click="resetFilters">清空筛选条件</BaseButton>
     </div>
@@ -346,13 +372,15 @@
       </article>
     </div>
 
-    <!-- 分页：首页/末页直达 + 页码跳转（162 条岗位 = 9 页，只靠「下一页」要连点 8 次） -->
-    <div v-if="!favoriteMode && !matchActive && total > pageSize" class="pagination">
-      <button :disabled="page === 0 || loading" @click="goPage(0)">首页</button>
-      <button :disabled="page === 0 || loading" @click="goPage(page - 1)">上一页</button>
-      <span class="page-info">第 {{ page + 1 }} / {{ totalPages }} 页 · 共 {{ total }} 条</span>
-      <button :disabled="page >= totalPages - 1 || loading" @click="goPage(page + 1)">下一页</button>
-      <button :disabled="page >= totalPages - 1 || loading" @click="goPage(totalPages - 1)">末页</button>
+    <!-- 分页：首页/末页直达 + 页码跳转（移动端允许换行并隐藏首页/末页避免溢出） -->
+    <nav v-if="!favoriteMode && !matchActive && total > pageSize" class="pagination" aria-label="岗位分页">
+      <div class="page-buttons">
+        <button class="pg-edge" :disabled="page === 0 || loading" @click="goPage(0)">首页</button>
+        <button :disabled="page === 0 || loading" @click="goPage(page - 1)">上一页</button>
+        <span class="page-info">第 {{ page + 1 }} / {{ totalPages }} 页 · 共 {{ total }} 条</span>
+        <button :disabled="page >= totalPages - 1 || loading" @click="goPage(page + 1)">下一页</button>
+        <button class="pg-edge" :disabled="page >= totalPages - 1 || loading" @click="goPage(totalPages - 1)">末页</button>
+      </div>
       <span class="page-jump">
         跳至
         <input
@@ -367,7 +395,8 @@
         页
         <button :disabled="loading" @click="onJumpPage">跳转</button>
       </span>
-    </div>
+      <p v-if="jumpError" class="jump-error" role="alert">{{ jumpError }}</p>
+    </nav>
 
     <!-- 岗位详情弹窗（键盘可达）：role=dialog + aria-modal 让读屏识别为对话框，
          Esc 关闭、打开时焦点落在关闭按钮上；此前三者都没有（阶段四实测：Esc 无效，
@@ -381,7 +410,7 @@
       @click.self="detail = null"
     >
       <div class="modal-card">
-        <button ref="detailCloseBtn" class="modal-close" aria-label="关闭" @click="detail = null">
+        <button ref="detailCloseBtn" class="modal-close" aria-label="关闭" title="关闭岗位详情弹窗（快捷键 Esc）" @click="detail = null">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M18 6L6 18 M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -501,6 +530,13 @@
           >
             查看投递看板 →
           </button>
+          <button
+            class="apply-btn"
+            type="button"
+            :class="{ 'is-fav-on': favIds.has(detail.id) }"
+            :title="favIds.has(detail.id) ? '取消收藏该岗位' : '收藏该岗位，截止前站内提醒'"
+            @click="toggleFavorite(detail)"
+          >{{ favIds.has(detail.id) ? '已收藏（点击取消）' : '收藏岗位' }}</button>
           <!-- G-02：抽屉只放摘要，完整 JD 与可分享 URL 在独立详情页 -->
           <RouterLink class="apply-btn ghost" :to="`/jobs/${detail.id}`">
             查看完整详情页 →
@@ -515,7 +551,7 @@
 import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, MapOpenLink, SkeletonBlock } from '../components'
 import AiWaitHint from '../components/AiWaitHint.vue'
@@ -695,9 +731,93 @@ const advFilterOpen = ref(false)
 const activeAdvFilterCount = computed(() =>
   [industry.value, jobType.value, source.value, degree.value, experience.value, location.value].filter(Boolean).length
 )
+// 高级筛选草稿：下拉/输入改动先落在 draft，点「应用筛选」或「搜索」才写入生效值并查询。
+// 这避免「改了筛选以为已生效、实际列表没刷新」以及角标虚报生效数。
+const draftIndustry = ref('')
+const draftJobType = ref('')
+const draftSource = ref('')
+const draftDegree = ref('')
+const draftExperience = ref('')
+const draftLocation = ref('')
+
+const hasUnappliedAdv = computed(() =>
+  draftIndustry.value !== industry.value ||
+  draftJobType.value !== jobType.value ||
+  draftSource.value !== source.value ||
+  draftDegree.value !== degree.value ||
+  draftExperience.value !== experience.value ||
+  draftLocation.value.trim() !== location.value
+)
+
+const activeAdvChips = computed(() => {
+  const out: Array<{ key: string; label: string }> = []
+  if (industry.value) out.push({ key: 'industry', label: `行业：${industry.value}` })
+  if (jobType.value) out.push({ key: 'jobType', label: `类型：${jobType.value}` })
+  if (source.value) out.push({ key: 'source', label: `来源：${shortSource(source.value)}` })
+  if (degree.value) out.push({ key: 'degree', label: `学历：${degree.value}` })
+  if (experience.value) out.push({ key: 'experience', label: `经验：${experience.value}` })
+  if (location.value) out.push({ key: 'location', label: `地点：${location.value}` })
+  return out
+})
+
+function copyDraftToApplied() {
+  industry.value = draftIndustry.value
+  jobType.value = draftJobType.value
+  source.value = draftSource.value
+  degree.value = draftDegree.value
+  experience.value = draftExperience.value
+  location.value = draftLocation.value.trim()
+}
+
+function syncDraftFromApplied() {
+  draftIndustry.value = industry.value
+  draftJobType.value = jobType.value
+  draftSource.value = source.value
+  draftDegree.value = degree.value
+  draftExperience.value = experience.value
+  draftLocation.value = location.value
+}
+
+function applyAdvFilters() {
+  if (loading.value) return
+  copyDraftToApplied()
+  applyFilters()
+}
+
+function resetAdvFilters() {
+  if (loading.value) return
+  draftIndustry.value = ''
+  draftJobType.value = ''
+  draftSource.value = ''
+  draftDegree.value = ''
+  draftExperience.value = ''
+  draftLocation.value = ''
+  industry.value = ''
+  jobType.value = ''
+  source.value = ''
+  degree.value = ''
+  experience.value = ''
+  location.value = ''
+  page.value = 0
+  void fetchJobs()
+}
+
+function removeAdvChip(key: string) {
+  if (key === 'industry') draftIndustry.value = ''
+  if (key === 'jobType') draftJobType.value = ''
+  if (key === 'source') draftSource.value = ''
+  if (key === 'degree') draftDegree.value = ''
+  if (key === 'experience') draftExperience.value = ''
+  if (key === 'location') draftLocation.value = ''
+  copyDraftToApplied()
+  applyFilters()
+}
 const matchActive = ref(false)
 const matching = ref(false)
 const matchResume = ref('')
+const matchPrefilling = ref(false)
+const matchPrefillNote = ref('')
+const matchError = ref('')
 // 体验审计 #1：匹配是同步 AI 接口，等待期间必须有已用时长与停止出口（与简历分析页一致）
 const matchWait = useAiWait()
 const matchElapsedLabel = matchWait.elapsedLabel
@@ -723,7 +843,18 @@ async function toggleMatchPanel() {
     return
   }
   matchOpen.value = true
-  if (matchResume.value.trim()) return
+  matchError.value = ''
+  if (matchResume.value.trim()) {
+    matchPrefillNote.value = ''
+    return
+  }
+  // 未登录访客直接给出明确提示，不发必然 401 的简历历史请求
+  if (!isLoggedIn()) {
+    matchPrefillNote.value = '未登录状态无法自动读取简历，请登录后自动带入，或在上方手动粘贴简历内容。'
+    return
+  }
+  matchPrefilling.value = true
+  matchPrefillNote.value = '正在自动载入你最近一份简历，请稍候（载入完成后文本框会出现内容）…'
   try {
     const list = (await api.get('/api/resume/history')) as unknown as Array<{ id?: number }>
     const latest = Array.isArray(list) ? list.find((r) => r?.id != null) : null
@@ -732,24 +863,34 @@ async function toggleMatchPanel() {
       const text = (detail?.content || '').trim()
       if (text) {
         matchResume.value = text.slice(0, 4000)
-        ElMessage.success('已载入最近一次简历内容，可直接开始匹配')
+        // 先写值并等 DOM 更新完成，再提示「已载入」——杜绝 toast 先到而文本框仍为空
+        await nextTick()
+        matchPrefillNote.value = '已载入最近一次简历内容（已填入上方文本框），可直接点击「开始匹配」。'
+        ElMessage.success('简历内容已填入文本框，可直接开始匹配')
         return
       }
-      // v1.99.0：有历史记录但内容为空时，不能误报「还没有简历」误导用户
+      matchPrefillNote.value = ''
       ElMessage.warning('最近一份简历内容为空，请手动粘贴或重新上传')
       return
     }
+    matchPrefillNote.value = ''
     ElMessage.warning('还没有可用的简历，请先在「简历分析」上传或粘贴一份')
   } catch {
-    // v1.99.0：预填失败不再完全静默——线上实测（后端可用性中断期间）用户看到的是
-    // 一个空文本框加「会自动带入」的文案，无从判断是没简历还是加载失败。
-    // 面板内已有「去简历分析」的引导，这里只补一句失败原因，不打断操作。
+    matchPrefillNote.value = '简历自动带入失败（服务暂时波动），你可以直接在上方文本框手动粘贴简历内容。'
     ElMessage.warning('简历内容自动带入失败（可能是服务暂时不可用），请手动粘贴或稍后再试')
+  } finally {
+    matchPrefilling.value = false
   }
 }
 
 async function runMatch() {
-  if (!matchResume.value.trim()) return ElMessage.warning('请粘贴简历内容')
+  if (matching.value || matchPrefilling.value) return
+  matchError.value = ''
+  if (!matchResume.value.trim()) {
+    matchError.value = '请先粘贴简历核心内容再开始匹配（上方文本框当前为空）'
+    ElMessage.warning(matchError.value)
+    return
+  }
   matching.value = true
   const result = await matchWait.run(async (signal) =>
     api.post('/api/jobs/match', { resumeText: matchResume.value }, { signal }) as unknown as Promise<{ items?: MatchedResult[] }>,
@@ -760,7 +901,9 @@ async function runMatch() {
       // 取消只是前端停止等待（同步链路服务端仍在算），不进入匹配态，回原列表
       ElMessage.info('已停止等待，推荐结果出来后可在历史岗位中查看')
     } else {
-      ElMessage.error(getErrMessage(result.error, '匹配失败'))
+      const msg = getErrMessage(result.error, '匹配失败，请稍后重试')
+      matchError.value = msg
+      ElMessage.error(msg)
     }
     return
   }
@@ -843,8 +986,28 @@ async function loadFavorites() {
   }
 }
 
+function goLogin() {
+  router.push({ path: '/login', query: { redirect: route.fullPath || '/jobs' } })
+}
+
+/** 未登录点击收藏/加入投递计划时给出清晰指引并一键去登录（不发匿名 401 请求） */
+function promptLoginFor(action: string): Promise<boolean> {
+  return ElMessageBox.confirm(
+    `${action}需要先登录账号。登录成功后会自动回到当前页面。`,
+    '请先登录',
+    { confirmButtonText: '前往登录', cancelButtonText: '暂不，继续浏览', type: 'info' },
+  ).then(() => {
+    goLogin()
+    return true
+  }).catch(() => false)
+}
+
 /** 收藏/取消收藏（快照式：取消后该岗位的提醒同步消失） */
 async function toggleFavorite(job: JobPosting) {
+  if (!isLoggedIn()) {
+    await promptLoginFor('收藏岗位并接收截止提醒')
+    return
+  }
   try {
     const res = await api.post('/api/jobs/favorite/toggle', { jobId: job.id }) as unknown as { favorited: boolean; count: number }
     const ids = new Set(favIds.value)
@@ -871,6 +1034,10 @@ async function toggleFavorite(job: JobPosting) {
 async function addToPlan(job: JobPosting) {
   // P2-21：按钮位于可点击卡片内，快速双击会发出两次请求并弹两次 toast
   if (planning.value || addedPlanIds.value.has(job.id)) return
+  if (!isLoggedIn()) {
+    await promptLoginFor('加入投递计划并跟踪投递进度')
+    return
+  }
   planning.value = true
   try {
     await api.post('/api/application/draft', { jobId: job.id })
@@ -931,12 +1098,19 @@ const metaGuard = createLatestGuard()
 
 function resetFilters() {
   keyword.value = ''
+  draftIndustry.value = ''
+  draftJobType.value = ''
+  draftSource.value = ''
+  draftDegree.value = ''
+  draftExperience.value = ''
+  draftLocation.value = ''
   industry.value = ''
   jobType.value = ''
   location.value = ''
   source.value = ''
   degree.value = ''
   experience.value = ''
+  hideExpired.value = true
   page.value = 0
   fetchJobs()
 }
@@ -1047,6 +1221,8 @@ async function fetchMeta() {
 }
 
 function applyFilters() {
+  // 顶部「搜索」同时应用关键词与高级筛选面板里尚未生效的草稿改动
+  copyDraftToApplied()
   page.value = 0
   fetchJobs()
 }
@@ -1119,6 +1295,7 @@ function shortSource(s: string): string {
 /** 点击来源 chip：再点一次取消该来源筛选（「全部」chip 传空串） */
 function pickSource(s: string) {
   source.value = s !== '' && s === source.value ? '' : s
+  draftSource.value = source.value
   page.value = 0
   fetchJobs()
 }
@@ -1148,10 +1325,19 @@ function goPage(p: number) {
   fetchJobs()
 }
 
+const jumpError = ref('')
+
 function onJumpPage() {
   const t = jumpPage.value
-  if (typeof t !== 'number' || !Number.isFinite(t)) {
-    ElMessage.warning(`请输入 1-${totalPages.value} 之间的页码`)
+  jumpError.value = ''
+  if (typeof t !== 'number' || !Number.isFinite(t) || !Number.isInteger(t) || t < 1 || t > totalPages.value) {
+    jumpError.value = `页码超出范围：当前共 1-${totalPages.value} 页，请输入该区间内的整数页码`
+    ElMessage.warning(jumpError.value)
+    return
+  }
+  if (t - 1 === page.value) {
+    jumpError.value = `你已经在第 ${page.value + 1} 页了，无需重复跳转`
+    ElMessage.info(jumpError.value)
     return
   }
   goPage(t - 1)
@@ -1947,13 +2133,22 @@ onMounted(() => {
 .pagination {
   margin-top: 24px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 16px;
+  gap: 10px 14px;
 }
+.page-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.jump-error { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; color: var(--c-danger); }
 
 .pagination button {
-  padding: 8px 18px;
+  padding: 8px 14px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-md);
   background: transparent;
@@ -2179,5 +2374,36 @@ onMounted(() => {
   vertical-align: -2px;
   margin: 0 2px;
   color: var(--c-danger);
+}
+
+.adv-filter-tip { margin: 0 0 10px; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.6; }
+.adv-apply-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.adv-apply-status { font-size: 12px; color: var(--c-text-tertiary); line-height: 1.5; }
+.adv-apply-status.is-pending { color: var(--c-warning); font-weight: 600; }
+.active-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; }
+.active-filter-label { color: var(--c-text-secondary); }
+.active-filter-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: var(--radius-full);
+  border: 1px solid var(--brand-primary-200); background: var(--brand-primary-50);
+  color: var(--brand-primary); font-size: 12px; cursor: pointer;
+}
+.tag { white-space: nowrap; }
+/* 覆盖 workspace.css 的 `.filter-chips button { flex:1 1 92px; white-space:normal }`：
+   该全局规则会把「定向专项 / 我的收藏」挤成两行断字。胶囊按钮应整粒换行、文字不断行。 */
+.jobs-page .filter-chips { flex-wrap: wrap; }
+.jobs-page .filter-chips button { white-space: nowrap; flex: 0 0 auto; }
+.match-error { margin: 8px 0 0; font-size: 13px; color: var(--c-danger); line-height: 1.5; }
+.apply-btn.is-fav-on { border-color: var(--brand-primary); color: var(--brand-primary); }
+
+@media (max-width: 640px) {
+  .jobs-page { padding: 16px 12px 36px; }
+  .pagination { gap: 8px; margin-top: 16px; }
+  .page-buttons { gap: 6px; }
+  .pagination button { padding: 8px 10px; font-size: 12px; min-height: 40px; }
+  .pagination .pg-edge { display: none; }
+  .page-info { font-size: 12px; }
+  .page-jump { font-size: 12px; gap: 4px; }
+  .page-jump input { width: 48px; padding: 5px 4px; }
 }
 </style>

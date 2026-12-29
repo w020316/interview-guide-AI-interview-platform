@@ -24,8 +24,16 @@ export interface ChangelogEntry {
    */
   time?: string
   title: string
+  /** 可选：里程碑/版本短标签（如「里程碑版本」「功能迭代」），弹窗展示用 */
+  tag?: string
+  /** 可选：一句话导语（人话总结本次版本为用户解决什么） */
+  summary?: string
   items: Array<string | { text: string; level?: ChangelogLevel }>
 }
+
+/** 版本号规则说明（在更新弹窗里向用户透明展示「为什么是这个版本号」） */
+export const VERSION_SCHEME_TEXT =
+  '版本号采用「主版本.次版本.修订号」：主版本＝里程碑级体验/架构焕新（如 1.113.9 → 2.0.0）；次版本＝新增完整功能；修订号＝问题修复与小体验优化。'
 
 /**
  * 展示用日期文案：日期与时间之间必须有空格（v1.97.3）。
@@ -88,8 +96,16 @@ export interface ChangelogDecision {
   unread: boolean
 }
 
-export function decideChangelogAction(seen: string | null, sessionShown: boolean = false): ChangelogDecision {
+export function decideChangelogAction(
+  seen: string | null,
+  sessionShown: boolean = false,
+  skippedVersion: string | null = null,
+): ChangelogDecision {
   if (seen === CURRENT_VERSION) {
+    return { open: false, unread: false }
+  }
+  // 用户显式勾选「不再提醒此版本」：既不自动弹窗，也不亮未读小红点
+  if (skippedVersion === CURRENT_VERSION) {
     return { open: false, unread: false }
   }
   if (seen === null) {
@@ -109,9 +125,60 @@ export function decideChangelogAction(seen: string | null, sessionShown: boolean
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '1.113.9'
+export const CURRENT_VERSION = '2.0.0'
+
+export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
+export interface ChangelogGroup {
+  key: ChangelogGroupKey
+  label: string
+  items: string[]
+}
+
+/** 将普通用户可见的更新条目按「新增功能 / 体验优化 / 问题修复」确定性分组（供弹窗摘要统计与分块展示） */
+export function categorizeUserItems(items: string[]): ChangelogGroup[] {
+  const groups: Record<ChangelogGroupKey, string[]> = { feature: [], improve: [], fix: [] }
+  for (const raw of items) {
+    const s = raw.trim()
+    if (!s) continue
+    if (/修复|解决|纠正|误报|假成功|不再|消除|重复计数|残留|误判/.test(s)) groups.fix.push(s)
+    else if (/新增|支持|开放|补齐|上线|提供.*入口|自动导入|模板下载|批量/.test(s)) groups.feature.push(s)
+    else groups.improve.push(s)
+  }
+  return (['feature', 'improve', 'fix'] as ChangelogGroupKey[])
+    .map((key) => ({
+      key,
+      label: key === 'feature' ? '新增功能' : key === 'improve' ? '体验优化' : '问题修复',
+      items: groups[key],
+    }))
+    .filter((g) => g.items.length > 0)
+}
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.0.0',
+    date: '2026-12-29',
+    time: '13:45',
+    title: 'OfferGo 2.0 · 求职体验全面焕新',
+    tag: '里程碑版本',
+    summary: '版本号全新升级为「主版本.次版本.修订号」体系。本版集中完成求职全流程体验整治与功能补齐：逛岗位不再被误踢登录、表单不白填、数据写完即见。',
+    items: [
+      { text: '修复未登录浏览招聘广场或岗位详情时，切回页面被误判「登录已过期」并弹到登录页的问题', level: 'user' },
+      { text: '未登录点击收藏改为清晰提示「收藏需先登录」并提供一键去登录，不再弹出笼统报错，岗位详情也不再发出多余请求', level: 'user' },
+      { text: '修复找回密码「假成功」：邮件服务未开启、账号不存在或邮箱未验证时如实告知并前置说明，引导改用可用的备用方式重置', level: 'user' },
+      { text: '全站 8 个页面 12 处空提交统一给出必填/格式校验文案（页面内联提示与弹窗提示双保险），不再点了没反应', level: 'user' },
+      { text: '日历新增日程与投递看板新增记录保存后立即显示并自动对齐统计，保存面试日程 48 小时内即刻生成首次提醒', level: 'user' },
+      { text: '简历匹配推荐改为先完成简历内容回填再提示可开始匹配；冷启动或网络异常不再误提示「输入包含特殊符号」', level: 'user' },
+      { text: '高级筛选支持「应用筛选 / 重置筛选 / 已生效条件标签」，未点击应用时明确提示草稿尚未生效', level: 'user' },
+      { text: '岗位详情独立页补齐内容体检、三家地图搜索、数据来源说明与申请入口诊断，与列表弹窗能力对齐', level: 'user' },
+      { text: '知识库支持编辑个人条目、分类重命名、批量删除与「我的条目」管理；检索异常时提供重试并保留上次结果，状态提示更准确', level: 'user' },
+      { text: '简历分析评分建议可一键带入简历模板编辑器逐条对照修改，切换模板新增内容完整保留确认', level: 'user' },
+      { text: '模拟面试新增「暂停并稍后继续」显式入口；结束面试后未完成提示不再残留，复盘抬头「本次作答/历史已答」互不重复计数', level: 'user' },
+      { text: '修复个人中心通知开关「只开关不通知」：改为整点高频扫描（去重不轰炸），支持一键发送测试通知与立即检查提醒', level: 'user' },
+      { text: '投递表格导入提供 CSV 模板下载与字段规范说明，通知识别提供格式示例；补全各类「—」占位含义与量化统计口径说明', level: 'user' },
+      { text: 'GitHub 登录/绑定区分取消授权、授权过期、账号冲突并给处理指引与客服直达；修复绑定回跳误走登录接口的问题', level: 'user' },
+      { text: '移动端体验与细节修缮：分页与渠道表防溢出、分类标签不断行、收藏空态补全图标文案、通知铃铛加悬停说明、注销账号需密码加用户名二次验证、自持 Key 支持保存前测试连接', level: 'user' },
+    ],
+  },
   {
     version: '1.113.9',
     date: '2026-12-29',

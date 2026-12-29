@@ -1,86 +1,118 @@
 <template>
   <el-dialog
     :model-value="visible"
-    :title="''"
-    width="560px"
+    title=""
+    width="640px"
+    class="changelog-dialog"
     :show-close="true"
     :close-on-click-modal="false"
     :close-on-press-escape="true"
     align-center
-    class="changelog-dialog"
-    @update:model-value="(v: boolean) => emit('update:visible', v)"
-    @close="handleClose"
+    @update:model-value="(v: boolean) => onModelValueChange(v)"
+    @close="onDialogClosed"
   >
-    <div class="changelog-content">
-      <!-- 头部 -->
-      <div class="changelog-head">
-        <div class="head-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+    <div class="cl">
+      <!-- 里程碑头部 -->
+      <div class="cl-hero">
+        <div class="cl-hero-top">
+          <span class="cl-tag">{{ latest.tag || '版本更新' }}</span>
+          <span class="cl-version" title="语义化版本号：主版本.次版本.修订号">v{{ latest.version }}</span>
         </div>
-        <div class="head-text">
-          <div class="head-title">{{ latest.title }}</div>
-          <div class="head-meta">
-            <span class="version-badge">v{{ latest.version }}</span>
-            <!-- v1.97.0：日期旁补具体发布时间。同一天连发多版时，只写日期无法分辨先后；
-                 时间只在有值时渲染（历史条目当时未记录，不编造）。 -->
-            <time class="version-date" :datetime="isoOf(latest)">
-              {{ formatEntryDate(latest) }}
-            </time>
-          </div>
+        <h2 class="cl-title">{{ latest.title }}</h2>
+        <div class="cl-meta">
+          <time :datetime="isoOf(latest)">{{ formatEntryDate(latest) }}</time>
+          <span class="cl-dot">·</span>
+          <span>当前最新版本</span>
+        </div>
+        <p v-if="latest.summary" class="cl-summary">{{ latest.summary }}</p>
+
+        <!-- 分类统计胶囊 -->
+        <div v-if="groups.length" class="cl-stats">
+          <span v-for="g in groups" :key="g.key" class="cl-stat-pill" :data-kind="g.key">
+            {{ g.label }} <b>{{ g.items.length }}</b>
+          </span>
         </div>
       </div>
 
-      <!-- 更新内容列表（仅展示用户可感知的内容，技术细节对普通用户隐藏） -->
-      <div class="update-list" v-if="latestUserItems.length">
-        <div class="list-title">本次更新内容</div>
-        <ul>
-          <li v-for="(item, idx) in latestUserItems" :key="idx">
-            <span class="item-bullet">·</span>
-            <span class="item-text">{{ item }}</span>
-          </li>
-        </ul>
+      <!-- 显式双 Tab：本次更新 / 历史版本 -->
+      <div class="cl-tabs" role="tablist" aria-label="版本更新内容切换">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'latest'"
+          class="cl-tab"
+          :class="{ active: activeTab === 'latest' }"
+          @click="activeTab = 'latest'"
+        >
+          本次更新（{{ latestUserItems.length }}）
+        </button>
+        <button
+          v-if="historyWithUserItems.length"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'history'"
+          class="cl-tab"
+          :class="{ active: activeTab === 'history' }"
+          @click="activeTab = 'history'"
+        >
+          历史版本（{{ historyWithUserItems.length }}）
+        </button>
       </div>
 
-      <!-- 历史版本（同样只保留用户可见条目；全部为技术条目的版本整体不展示） -->
-      <details class="history-section" v-if="historyWithUserItems.length">
-        <summary>历史版本更新（{{ historyWithUserItems.length }} 个）</summary>
-        <div class="history-list">
-          <div v-for="entry in historyWithUserItems" :key="entry.version" class="history-item">
-            <div class="history-head">
-              <span class="version-badge sm">v{{ entry.version }}</span>
-              <time class="version-date" :datetime="isoOf(entry)">
-                {{ formatEntryDate(entry) }}
-              </time>
-            </div>
-            <ul class="history-items">
-              <li v-for="(item, idx) in entry.items" :key="idx">{{ item }}</li>
-            </ul>
-          </div>
+      <!-- 本次更新：按 新增功能 / 体验优化 / 问题修复 分组 -->
+      <div v-if="activeTab === 'latest'" class="cl-body" role="tabpanel" aria-label="本次更新内容">
+        <div v-for="g in groups" :key="g.key" class="cl-group">
+          <h3 class="cl-group-title">
+            <span class="group-bar" aria-hidden="true"></span>{{ g.label }}
+            <span class="group-count">{{ g.items.length }}</span>
+          </h3>
+          <ul class="cl-items">
+            <li v-for="(item, idx) in g.items" :key="idx">{{ item }}</li>
+          </ul>
         </div>
-      </details>
+        <p v-if="!groups.length" class="cl-empty">本次版本为内部稳定性优化，无界面变化。</p>
+      </div>
+
+      <!-- 历史版本：显式展开入口切换，逐版列出 -->
+      <div v-else class="cl-body cl-history-body" role="tabpanel" aria-label="历史版本列表">
+        <p class="version-rule-note">{{ VERSION_SCHEME_TEXT }}</p>
+        <div v-for="entry in historyWithUserItems" :key="entry.version" class="hist-item">
+          <div class="hist-head">
+            <span class="hist-ver">v{{ entry.version }}</span>
+            <time class="hist-date" :datetime="isoOf(entry)">{{ formatEntryDate(entry) }}</time>
+          </div>
+          <p v-if="entry.titleText" class="hist-title">{{ entry.titleText }}</p>
+          <ul class="hist-items">
+            <li v-for="(it, i) in entry.items" :key="i">{{ it }}</li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <template #footer>
-      <div class="dialog-footer">
-        <label class="dont-show">
-          <input type="checkbox" v-model="dontShowAgain" />
-          <span>不再提醒此版本</span>
-        </label>
-        <button class="btn-confirm" @click="handleClose">我知道了</button>
+      <div class="cl-footer">
+        <div class="dont-col">
+          <label class="dont-show" :class="{ 'is-checked': dontShowAgain }">
+            <input v-model="dontShowAgain" type="checkbox" @change="onSkipToggle" />
+            <span class="dont-label">不再提醒此版本</span>
+            <span class="dont-state">{{ dontShowAgain ? '已勾选' : '未勾选' }}</span>
+          </label>
+          <p class="dont-feedback" role="status" aria-live="polite">{{ skipFeedback }}</p>
+        </div>
+        <button type="button" class="btn-confirm" @click="confirmClose">我知道了</button>
       </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   CHANGELOG,
   CHANGELOG_AUTO_OPEN_DELAY_MS,
   CURRENT_VERSION,
+  VERSION_SCHEME_TEXT,
+  categorizeUserItems,
   decideChangelogAction,
   formatEntryDate,
   isTechItem,
@@ -91,78 +123,58 @@ const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{ 'update:visible': [boolean]; 'unread-change': [boolean] }>()
 
 const STORAGE_KEY = 'interview_guide_seen_version'
-/** 会话级标记：本会话已自动弹过/确认过则不再自动弹（QA 反馈：同会话重复弹窗打断操作） */
 const SESSION_KEY = 'interview_guide_changelog_session_shown'
-
-// 自动弹窗延迟与决策逻辑均在 changelog.ts 中定义（便于单测锁定交互决策）
+/** 「不再提醒此版本」持久化键：记录被跳过的具体版本号 */
+const SKIP_KEY = 'interview_guide_skipped_version'
 
 const dontShowAgain = ref(false)
-/** 待触发的自动弹窗定时器：关闭弹窗时清除，防止「点了我知道了又被定时器重新打开」的竞态 */
+const skipTouched = ref(false)
+const activeTab = ref<'latest' | 'history'>('latest')
 let autoOpenTimer: number | null = null
 
 const latest = computed(() => CHANGELOG[0])
 
-/** 过滤出普通用户可见的条目（架构/依赖/测试/内部实现等技术细节一律隐藏） */
 function userItemsOf(entry: { items: Array<string | { text: string; level?: 'user' | 'tech' }> }): string[] {
   return entry.items.filter((it) => !isTechItem(it)).map(itemText)
 }
 
 const latestUserItems = computed(() => userItemsOf(latest.value))
+const groups = computed(() => categorizeUserItems(latestUserItems.value))
 
-/** `<time datetime>` 需要合法值：有具体时间时用 ISO 形式，否则只到日 */
 function isoOf(entry: { date: string; time?: string }): string {
   return entry.time ? `${entry.date}T${entry.time}` : entry.date
 }
 
-/** 历史版本：仅保留仍有用户可见条目的版本 */
 const historyWithUserItems = computed(() =>
   CHANGELOG.slice(1)
-    .map((e) => ({ version: e.version, date: e.date, time: e.time, items: userItemsOf(e) }))
-    .filter((e) => e.items.length > 0)
+    .map((e) => ({ version: e.version, date: e.date, time: e.time, titleText: e.title || '', items: userItemsOf(e) }))
+    .filter((e) => e.items.length > 0),
 )
 
-/**
- * 检查版本并按访问类型决定是否自动弹窗。
- *
- * v1.34.1 修复（UX P2-3）：此前只要 localStorage 版本与当前版本不同就**立即**自动弹窗，
- * 于是**首次访问**的用户一进站就被模态框盖住 hero 与主 CTA（实测评审截图确认遮挡），
- * 且模态遮罩会强制用户先处理弹窗才能看到产品在做什么。
- *
- * 现按两种情况区分：
- * - **首次访问**（localStorage 无记录）：不自动弹窗，只在版本入口标一个「有更新」小红点，
- *   把「要不要看更新」的决定权交回用户——第一次来的人更需要先看懂产品。
- * - **老用户遇到新版本**（有记录且与当前不同）：延迟 {@link AUTO_OPEN_DELAY_MS} 后再弹，
- *   既保留「更新提醒」的产品意图，又让首屏先完成渲染、用户先看到页面再看到弹窗。
- */
-function checkVersion() {
-  let seen: string | null = null
-  let sessionShown = false
-  try {
-    seen = localStorage.getItem(STORAGE_KEY)
-    // 会话级去重：sessionStorage 每次新开标签页/重启浏览器都会重置，
-    // 因此「每次会话最多自动弹一次」，同一会话内无论刷新多少次都不再打扰
-    sessionShown = sessionStorage.getItem(SESSION_KEY) === CURRENT_VERSION
-  } catch {
-    // 存储不可用（隐私模式）：不做任何自动行为，仅保留手动入口
-    return
+/** 勾选状态的即时文字反馈：让用户一眼确认当前是「已跳过」还是「正常提醒」 */
+const skipFeedback = computed(() => {
+  if (dontShowAgain.value) {
+    return skipTouched.value
+      ? `已设置为不再自动提醒 v${CURRENT_VERSION}，关闭窗口后生效（页脚仍可随时手动查看）`
+      : `当前已跳过 v${CURRENT_VERSION} 的自动提醒（取消勾选可恢复默认规则）`
   }
+  return skipTouched.value
+    ? '已取消跳过：关闭本窗口后按默认规则提醒'
+    : '勾选后关闭窗口，本版本不再自动弹出提醒，也不再亮未读红点'
+})
 
-  // 决策逻辑抽在 changelog.ts 的纯函数中（见 decideChangelogAction 的注释）
-  const { open, unread } = decideChangelogAction(seen, sessionShown)
-  if (unread) {
-    emit('unread-change', true)
-  }
-  if (open) {
-    // 老用户 + 新版本：延迟弹出，避免与首屏渲染抢注意力
-    autoOpenTimer = window.setTimeout(() => {
-      autoOpenTimer = null
-      markSessionShown()
-      emit('update:visible', true)
-    }, CHANGELOG_AUTO_OPEN_DELAY_MS)
+function readSkipState(): boolean {
+  try {
+    return localStorage.getItem(SKIP_KEY) === CURRENT_VERSION
+  } catch {
+    return false
   }
 }
 
-/** 把「本会话已处理过弹窗」写入 sessionStorage（写入失败静默忽略） */
+function onSkipToggle() {
+  skipTouched.value = true
+}
+
 function markSessionShown() {
   try {
     sessionStorage.setItem(SESSION_KEY, CURRENT_VERSION)
@@ -171,274 +183,198 @@ function markSessionShown() {
   }
 }
 
-function handleClose() {
-  // 清除待触发的自动弹窗定时器：用户已经看过/关掉弹窗，不能被定时器重新打开
+function clearAutoTimer() {
   if (autoOpenTimer !== null) {
     window.clearTimeout(autoOpenTimer)
     autoOpenTimer = null
   }
-  // v1.23.1 修复（P1）：任何主动关闭（我知道了/×/ESC）均记录当前版本。
-  // 此前仅勾选「不再提醒」才写入，导致直接关闭的用户每次路由切换/刷新都重复弹窗
-  // QA 反馈（2026-12-12）：同时写会话级标记——本会话内不再自动弹第二次
+}
+
+/** 关闭前持久化「不再提醒此版本」选择与已读状态 */
+function confirmClose() {
+  clearAutoTimer()
   markSessionShown()
   try {
     localStorage.setItem(STORAGE_KEY, CURRENT_VERSION)
+    if (dontShowAgain.value) {
+      localStorage.setItem(SKIP_KEY, CURRENT_VERSION)
+    } else if (localStorage.getItem(SKIP_KEY) === CURRENT_VERSION) {
+      localStorage.removeItem(SKIP_KEY)
+    }
   } catch {
-    // 忽略写入失败
+    // 存储不可用时静默降级为本次会话不弹
   }
   emit('unread-change', false)
   emit('update:visible', false)
 }
 
-// 组件挂载时检查版本（仅一次）
-let checked = false
-onMounted(() => {
-  if (!checked) {
-    checked = true
-    checkVersion()
+/** 用户点右上角 × / 按 ESC 关闭：同样保存勾选项，避免「勾选后点 × 不生效」 */
+function onDialogClosed() {
+  confirmClose()
+}
+
+function onModelValueChange(v: boolean) {
+  if (!v) {
+    clearAutoTimer()
   }
-})
+  emit('update:visible', v)
+}
+
+function checkVersion() {
+  let seen: string | null = null
+  let skipped: string | null = null
+  let sessionShown = false
+  try {
+    seen = localStorage.getItem(STORAGE_KEY)
+    skipped = localStorage.getItem(SKIP_KEY)
+    sessionShown = sessionStorage.getItem(SESSION_KEY) === CURRENT_VERSION
+  } catch {
+    return
+  }
+  dontShowAgain.value = skipped === CURRENT_VERSION
+  const { open, unread } = decideChangelogAction(seen, sessionShown, skipped)
+  if (unread) emit('unread-change', true)
+  if (open) {
+    autoOpenTimer = window.setTimeout(() => {
+      autoOpenTimer = null
+      markSessionShown()
+      activeTab.value = 'latest'
+      emit('update:visible', true)
+    }, CHANGELOG_AUTO_OPEN_DELAY_MS)
+  }
+}
+
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) {
+      activeTab.value = 'latest'
+      dontShowAgain.value = readSkipState()
+      skipTouched.value = false
+    }
+  },
+)
+
+onMounted(checkVersion)
 </script>
 
 <style scoped>
-.changelog-content {
-  padding: 0 4px;
-}
+.cl { padding: 0 2px; }
 
-/* ── 头部 ── */
-.changelog-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--c-border-light);
-  margin-bottom: 20px;
+.cl-hero {
+  padding: 20px 22px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-primary-50);
+  border: 1px solid var(--brand-primary-200);
+  margin-bottom: 16px;
 }
-
-.head-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  background: var(--brand-primary);
-  color: var(--c-on-primary);
-  flex-shrink: 0;
+.cl-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.cl-tag {
+  display: inline-flex; align-items: center; padding: 3px 10px;
+  border-radius: var(--radius-full); background: var(--brand-primary);
+  color: var(--c-on-primary); font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
 }
+.cl-version { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--brand-primary); }
+.cl-title { margin: 0 0 6px; font-family: var(--font-title); font-size: 20px; font-weight: 600; color: var(--c-text); line-height: 1.35; }
+.cl-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-tertiary); }
+.cl-dot { color: var(--c-border); }
+.cl-summary { margin: 10px 0 0; font-size: 13px; color: var(--c-text-secondary); line-height: 1.65; }
 
-.head-text {
-  flex: 1;
-  min-width: 0;
+.cl-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cl-stat-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: var(--radius-full);
+  background: var(--c-surface); border: 1px solid var(--c-border);
+  font-size: 12px; color: var(--c-text-secondary);
 }
+.cl-stat-pill b { color: var(--brand-primary); font-family: var(--font-mono); }
 
-.head-title {
-  font-family: var(--font-title);
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--c-text);
-  margin-bottom: 8px;
-  letter-spacing: -0.2px;
-  line-height: 1.4;
+.cl-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--c-border); margin-bottom: 12px; }
+.cl-tab {
+  padding: 8px 14px; background: transparent; border: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  font-family: var(--font-sans); font-size: 13px; font-weight: 500;
+  color: var(--c-text-secondary); cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
+.cl-tab:hover { color: var(--brand-primary); }
+.cl-tab.active { color: var(--brand-primary); border-bottom-color: var(--brand-primary); font-weight: 700; }
 
-.head-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.cl-body { max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.cl-group { margin-bottom: 14px; }
+.cl-group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--c-text); }
+.group-bar { width: 4px; height: 14px; border-radius: var(--radius-sm); background: var(--brand-primary); }
+.group-count { font-size: 12px; color: var(--c-text-tertiary); font-weight: 500; }
+.cl-items { list-style: none; margin: 0; padding: 0; }
+.cl-items li {
+  position: relative; padding: 6px 0 6px 18px;
+  font-size: 13px; color: var(--c-text); line-height: 1.65;
 }
-
-.version-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--brand-primary);
-  background: var(--brand-primary-light);
-  border-radius: var(--radius-full);
-  letter-spacing: 0.3px;
+.cl-items li::before {
+  content: ''; position: absolute; left: 3px; top: 14px;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--brand-primary);
 }
+.cl-empty { padding: 16px 0; font-size: 13px; color: var(--c-text-tertiary); }
 
-.version-badge.sm {
-  font-size: 12px;
-  padding: 2px 8px;
+.version-rule-note {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--c-bg-alt); font-size: 12px; color: var(--c-text-secondary); line-height: 1.7;
 }
+.hist-item { padding: 12px 0; border-top: 1px solid var(--c-border-light); }
+.hist-item:first-of-type { border-top: none; }
+.hist-head { display: flex; align-items: center; gap: 10px; }
+.hist-ver { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--brand-primary); }
+.hist-date { font-size: 12px; color: var(--c-text-tertiary); }
+.hist-title { margin: 4px 0 6px; font-size: 13px; font-weight: 600; color: var(--c-text); }
+.hist-items { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--c-text-secondary); line-height: 1.7; }
 
-.version-date {
-  font-size: 12px;
-  color: var(--c-text-tertiary);
-}
-
-/* ── 更新列表 ── */
-.update-list {
-  margin-bottom: 20px;
-}
-
-.list-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-text-secondary);
-  margin-bottom: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.update-list ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.update-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--c-text);
-  line-height: 1.6;
-  padding: 6px 0;
-}
-
-.item-bullet {
-  color: var(--brand-primary);
-  font-weight: 700;
-  flex-shrink: 0;
-  line-height: 1.6;
-}
-
-.item-text {
-  flex: 1;
-}
-
-/* ── 历史版本 ── */
-.history-section {
-  background: var(--c-bg-alt);
-  border-radius: var(--radius-md);
-  padding: 12px 16px;
-}
-
-.history-section summary {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--c-text-secondary);
-  cursor: pointer;
-  user-select: none;
-  padding: 4px 0;
-}
-
-.history-section summary:hover {
-  color: var(--brand-primary);
-}
-
-.history-list {
-  margin-top: 12px;
-  max-height: 280px;
-  overflow-y: auto;
-}
-
-.history-item {
-  padding: 12px 0;
-  border-top: 1px solid var(--c-border-light);
-}
-
-.history-item:first-child {
-  border-top: none;
-}
-
-.history-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.history-items {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.history-items li {
-  font-size: 12px;
-  color: var(--c-text-secondary);
-  line-height: 1.6;
-  padding: 3px 0;
-  padding-left: 12px;
-  position: relative;
-}
-
-.history-items li::before {
-  content: '·';
-  position: absolute;
-  left: 2px;
-  color: var(--c-text-tertiary);
-}
-
-/* ── 底部 ── */
-.dialog-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
+.cl-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dont-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dont-show {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--c-text-secondary);
-  cursor: pointer;
-  user-select: none;
+  display: inline-flex; align-items: center; align-self: flex-start;
+  gap: 8px; padding: 6px 10px; border-radius: var(--radius-md);
+  border: 1px solid var(--c-border); background: var(--c-surface);
+  font-size: 13px; color: var(--c-text-secondary); cursor: pointer; user-select: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
-
-.dont-show input {
-  cursor: pointer;
-  accent-color: var(--brand-primary);
+.dont-show.is-checked {
+  background: var(--brand-primary-50);
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
 }
+.dont-show input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand-primary); cursor: pointer; }
+.dont-state {
+  font-size: 12px; padding: 1px 6px; border-radius: var(--radius-sm);
+  background: var(--c-bg-alt); color: var(--c-text-tertiary);
+}
+.dont-show.is-checked .dont-state { background: var(--brand-primary); color: var(--c-on-primary); }
+.dont-feedback { margin: 0; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.5; }
 
 .btn-confirm {
-  padding: 9px 24px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-on-primary);
-  background: var(--brand-primary);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-  font-family: inherit;
+  flex-shrink: 0; min-height: 44px; padding: 9px 24px;
+  font-family: var(--font-sans); font-size: 14px; font-weight: 600;
+  color: var(--c-on-primary); background: var(--brand-primary);
+  border: none; border-radius: var(--radius-md); cursor: pointer;
+  transition: background-color var(--transition-fast);
 }
+.btn-confirm:hover { background: var(--brand-primary-hover); }
 
-.btn-confirm:hover {
-  background: var(--brand-primary-hover);
-}
-
-/* ── 响应式 ── */
 @media (max-width: 640px) {
-  .changelog-dialog :deep(.el-dialog) {
-    width: 92% !important;
-  }
-  .head-title {
-    font-size: 15px;
-  }
-  .update-list li {
-    font-size: 13px;
-  }
+  .cl-hero { padding: 16px; }
+  .cl-title { font-size: 17px; }
+  .cl-body { max-height: 46vh; }
+  .cl-footer { flex-direction: column; align-items: stretch; }
+  .btn-confirm { width: 100%; }
 }
 </style>
 
 <style>
-/* 全局样式：弹窗遮罩 */
-.changelog-dialog .el-dialog__header {
-  padding: 0;
-  margin: 0;
-}
-.changelog-dialog .el-dialog__body {
-  padding: 24px 28px 8px;
-}
-.changelog-dialog .el-dialog__footer {
-  padding: 12px 28px 24px;
+.changelog-dialog { max-width: calc(100vw - 32px); }
+.changelog-dialog .el-dialog__header { padding: 8px 12px 0; margin: 0; }
+.changelog-dialog .el-dialog__body { padding: 12px 24px 8px; }
+.changelog-dialog .el-dialog__footer { padding: 12px 24px 20px; border-top: 1px solid var(--c-border-light); }
+@media (max-width: 640px) {
+  .changelog-dialog .el-dialog__body { padding: 10px 16px 6px; }
+  .changelog-dialog .el-dialog__footer { padding: 10px 16px 16px; }
 }
 </style>

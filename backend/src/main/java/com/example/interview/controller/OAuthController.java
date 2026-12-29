@@ -84,7 +84,8 @@ public class OAuthController {
     public Result<Map<String, Object>> githubCallback(@RequestBody Map<String, Object> req,
                                                       jakarta.servlet.http.HttpServletRequest request) {
         if (!githubOAuthService.enabled()) {
-            return Result.error(400, "GitHub 登录未配置");
+            return Result.error(400, "GitHub 登录未配置", java.util.Map.of(
+                    "reason", "DISABLED", "hint", "平台当前未开启 GitHub 登录，请使用账号密码登录或注册。"));
         }
         if (!limiter().allow(clientIp(request))) {
             throw new com.example.interview.common.RateLimitExceededException("操作过于频繁，请稍后再试");
@@ -93,7 +94,9 @@ public class OAuthController {
         String state = str(req.get("state"));
         // 参数门卫：空 code/state 不打 service（state 校验/换码都是远程或敏感操作）
         if (code.isBlank() || state.isBlank()) {
-            return Result.error(400, "code/state 缺失，请从登录页重新发起 GitHub 登录");
+            throw new GithubOAuthService.OAuthExchangeException(
+                    "授权参数缺失，请从登录页重新发起 GitHub 登录",
+                    GithubOAuthService.OAuthFailReason.STATE_INVALID);
         }
         githubOAuthService.consumeState(state);
         GithubOAuthService.GithubProfile profile = githubOAuthService.exchange(code);

@@ -132,9 +132,12 @@
         </div>
 
         <div class="editor-actions">
-          <select v-model="templateId" class="tpl-select" aria-label="切换模板">
+          <select :value="templateId" class="tpl-select" aria-label="切换模板" title="切换模板只改变排版样式，正文内容完整保留（切换前会确认）" @change="onTemplateSelect">
             <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option>
           </select>
+          <BaseButton variant="ghost" size="sm" :disabled="adviceOpen && !adviceItems.length" :title="adviceItems.length ? '查看/对照简历分析评分建议' : '展开分析建议面板（可载入最近一次分析）'" @click="toggleAdvicePanel">
+            {{ adviceItems.length ? `评分建议 (${adviceItems.length})` : '评分建议' }}
+          </BaseButton>
           <BaseButton variant="ghost" size="sm" :disabled="autofilling" @click="onAutofill">
             {{ autofilling ? '正在读取…' : '从已有简历填充' }}
           </BaseButton>
@@ -143,6 +146,42 @@
           <BaseButton variant="primary" size="sm" @click="onExportPdf">导出 PDF</BaseButton>
         </div>
       </header>
+
+      <p class="tpl-preserve-hint">提示：切换模板只改变排版样式，正文内容始终完整保留；切换前会弹出内容保留确认。</p>
+
+      <!-- 简历分析评分建议对照面板（与 /resume 简历分析页双向打通） -->
+      <section v-if="adviceOpen" class="advice-panel" aria-label="简历分析评分建议对照">
+        <div class="advice-head">
+          <div>
+            <h3 class="advice-title">简历分析评分建议对照（已完成 {{ doneAdvice.length }} / {{ adviceItems.length }}）</h3>
+            <p class="advice-sub">在下方左侧表单逐项修改简历正文，右边预览实时同步；改完一条勾一条，修改记得点「保存」。</p>
+          </div>
+          <div class="advice-actions">
+            <BaseButton variant="ghost" size="sm" :disabled="adviceLoading" @click="loadLatestAdvice">
+              {{ adviceLoading ? '载入中…' : '重新载入最近分析建议' }}
+            </BaseButton>
+            <BaseButton variant="ghost" size="sm" @click="adviceOpen = false">收起</BaseButton>
+          </div>
+        </div>
+        <p v-if="adviceError" class="advice-err" role="alert">{{ adviceError }}</p>
+        <ul v-if="adviceItems.length" class="advice-list">
+          <li v-for="(item, idx) in adviceItems" :key="idx" :class="{ done: doneAdvice.includes(idx) }">
+            <label>
+              <input type="checkbox" :checked="doneAdvice.includes(idx)" @change="toggleAdviceDone(idx)" />
+              <span>{{ item }}</span>
+            </label>
+          </li>
+        </ul>
+        <div v-else class="advice-empty">
+          还没有载入建议。可从「简历分析」页点「带入建议到模板编辑器」，或点上方「重新载入最近分析建议」。
+        </div>
+        <div class="advice-foot">
+          <BaseButton variant="gradient" size="sm" :disabled="autofilling" @click="onAutofill">
+            {{ autofilling ? '正在读取已有简历…' : 'AI 填充已有简历正文到编辑器' }}
+          </BaseButton>
+          <button type="button" class="link-btn" @click="router.push('/resume')">去简历分析页重新分析 / 上传简历 →</button>
+        </div>
+      </section>
 
       <!-- 移动端：编辑 / 预览 切换（分段控件；桌面端两栏并排，此控件隐藏） -->
       <div class="mobile-switch" role="tablist" aria-label="编辑与预览切换">
@@ -217,7 +256,9 @@ import WorkspaceLead from '../components/WorkspaceLead.vue'
  *    简历编辑中途被静默覆盖的代价太高，宁可让用户明确点保存。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { extractResumeAdvice } from '../utils/resumeAnalysis'
 import BaseButton from '../components/BaseButton.vue'
 import ExportCheckDialog from '../components/ExportCheckDialog.vue'
 import ResumeDocForm from '../components/ResumeDocForm.vue'
@@ -599,11 +640,113 @@ function measure() {
   viewportWidth.value = Math.max(240, el.clientWidth - 2)
 }
 
+const route = useRoute()
+const router = useRouter()
+const adviceOpen = ref(false)
+const adviceItems = ref<string[]>([])
+const doneAdvice = ref<number[]>([])
+const adviceLoading = ref(false)
+const adviceError = ref('')
+
+/** 模板切换确认：正文 doc 始终是同一份数据，确认后仅切换渲染模板并明确告知内容已保留 */
+async function onTemplateSelect(ev: Event) {
+  const selectEl = ev.target as HTMLSelectElement
+  const nextId = selectEl.value
+  if (nextId === templateId.value) return
+  const meta = findTemplate(nextId)
+  try {
+    await ElMessageBox.confirm(
+      `切换为「${meta.name}」只改变排版样式，你的个人资料、经历、项目与技能等全部正文内容都会完整保留，不会清空。确定切换吗？`,
+      '切换模板 · 内容保留确认',
+      { confirmButtonText: '保留全部内容并切换', cancelButtonText: '保持当前模板', type: 'info' },
+    )
+  } catch {
+    // 用户取消：手动把原生 select 的 DOM 值拉回旧模板（:value 单向绑定在取消时不会自动回写 DOM）
+    selectEl.value = templateId.value
+    return
+  }
+  templateId.value = nextId
+  selectEl.value = nextId
+  ElMessage.success(`已切换为「${meta.name}」，全部正文内容已完整保留（记得点击「保存」入库）`)
+}
+
+function toggleAdvicePanel() {
+  adviceOpen.value = !adviceOpen.value
+  if (adviceOpen.value && !adviceItems.value.length) void loadLatestAdvice()
+}
+
+function toggleAdviceDone(idx: number) {
+  doneAdvice.value = doneAdvice.value.includes(idx)
+    ? doneAdvice.value.filter((i) => i !== idx)
+    : [...doneAdvice.value, idx]
+}
+
+async function loadLatestAdvice(): Promise<boolean> {
+  if (adviceLoading.value) return false
+  adviceLoading.value = true
+  adviceError.value = ''
+  try {
+    const list = (await api.get('/api/resume/history')) as unknown as Array<{ id?: number }>
+    const latest = Array.isArray(list) ? list.find((r) => r?.id != null) : null
+    if (!latest?.id) {
+      adviceError.value = '还没有简历分析记录，可先到「简历分析」上传或粘贴简历完成一次分析。'
+      return false
+    }
+    const detail = (await api.get(`/api/resume/${latest.id}`)) as unknown as Record<string, unknown>
+    const items = extractResumeAdvice(detail)
+    if (!items.length) {
+      adviceError.value = '最近一次分析没有可提取的建议条目（可能是解析失败的历史记录），可在「简历分析」重新分析后再试。'
+      return false
+    }
+    adviceItems.value = items
+    doneAdvice.value = []
+    adviceOpen.value = true
+    ElMessage.success(`已载入最近一次简历分析的 ${items.length} 条修改建议`)
+    return true
+  } catch (e) {
+    adviceError.value = getErrMessage(e, '载入简历分析建议失败，请稍后重试')
+    return false
+  } finally {
+    adviceLoading.value = false
+  }
+}
+
+/** 从 /resume 带建议跳转过来时：读 sessionStorage 的建议包，自动进入编辑器并打开建议对照面板 */
+async function openFromAdviceHandoff(): Promise<boolean> {
+  let items: string[] = []
+  try {
+    const raw = sessionStorage.getItem('resume_studio_advice_v1')
+    if (raw) {
+      const parsed = JSON.parse(raw) as { items?: string[] }
+      items = Array.isArray(parsed.items) ? parsed.items.filter((s) => typeof s === 'string') : []
+    }
+  } catch { /* 忽略解析异常 */ }
+  if (items.length) {
+    adviceItems.value = items
+    doneAdvice.value = []
+  } else {
+    await loadLatestAdvice()
+  }
+  adviceOpen.value = true
+  // 优先直接打开最近一份简历文档；没有则新建空白编辑态（正文可用「AI 填充已有简历」一键补齐）
+  if (documents.value.length > 0) {
+    await openDocument(documents.value[0].id)
+  } else {
+    await createFromTemplate(templates.value[0]?.id || 'classic-single')
+  }
+  adviceOpen.value = true
+  return true
+}
+
 onMounted(async () => {
   loadingGuard = true
   await Promise.all([loadDocuments(), loadTemplates()])
   await nextTick()
   loadingGuard = false
+  if (route.query.advice === '1') {
+    await openFromAdviceHandoff()
+    router.replace({ path: '/resume/studio' }).catch(() => {})
+  }
 
   ro = new ResizeObserver(measure)
   if (viewportRef.value) ro.observe(viewportRef.value)
@@ -933,6 +1076,21 @@ watch(mode, async () => {
 }
 
 /* ── 编辑态头部 ── */
+.tpl-preserve-hint { margin: 0 0 10px; font-size: 12px; color: var(--c-text-tertiary); }
+.advice-panel { margin-bottom: 16px; padding: 16px 18px; border: 1px solid var(--brand-primary-200); border-radius: var(--radius-lg); background: var(--c-surface); }
+.advice-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.advice-title { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--c-text); }
+.advice-sub { margin: 0; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.6; }
+.advice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.advice-list { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.advice-list li { padding: 8px 10px; border-radius: var(--radius-md); background: var(--c-bg-alt); font-size: 13px; line-height: 1.6; }
+.advice-list li.done { color: var(--c-text-tertiary); text-decoration: line-through; }
+.advice-list label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.advice-list input { margin-top: 4px; accent-color: var(--brand-primary); flex-shrink: 0; }
+.advice-err { margin: 10px 0; font-size: 13px; color: var(--c-danger); }
+.advice-empty { margin: 12px 0; font-size: 13px; color: var(--c-text-tertiary); line-height: 1.6; }
+.advice-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+
 .editor-head {
   display: flex;
   align-items: center;

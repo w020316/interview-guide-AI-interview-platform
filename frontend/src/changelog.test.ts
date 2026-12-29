@@ -133,4 +133,24 @@ describe('版本更新自动弹出决策 decideChangelogAction', () => {
   it('自动弹窗存在延迟，给首屏渲染留出时间', () => {
     expect(CHANGELOG_AUTO_OPEN_DELAY_MS).toBeGreaterThanOrEqual(1000)
   })
+
+  it('显式勾选「不再提醒此版本」后：既不自动弹出也不亮小红点', () => {
+    expect(decideChangelogAction('1.113.9', false, CURRENT_VERSION)).toEqual({ open: false, unread: false })
+    // 只跳过旧版本不影响新版本提醒
+    expect(decideChangelogAction('1.113.9', false, '1.113.8').open).toBe(true)
+  })
+})
+
+describe('版本更新弹窗分组统计 categorizeUserItems', () => {
+  it('按 新增功能 / 体验优化 / 问题修复 分组且只保留非空组', async () => {
+    const { categorizeUserItems } = await import('./changelog')
+    const groups = categorizeUserItems([
+      '新增批量删除能力',
+      '高级筛选条件摘要更直观，操作更顺手',
+      '修复分页越界不提示的问题',
+      '',
+    ])
+    expect(groups.map((g) => g.key)).toEqual(['feature', 'improve', 'fix'])
+    expect(groups.map((g) => g.items.length)).toEqual([1, 1, 1])
+  })
 })

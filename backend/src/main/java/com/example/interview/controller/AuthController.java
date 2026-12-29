@@ -743,26 +743,35 @@ public class AuthController {
         resetCodeLimiter = new com.example.interview.util.PerUserRateLimiter(resetCodeLimitPerHour, 60 * 60 * 1000L);
     }
 
+    /** 邮件服务能力公开探测（找回密码页据此展示前置说明，避免用户点了发码才踩空） */
+    @Operation(summary = "查询邮件服务是否可用（找回密码前置说明）")
+    @GetMapping("/mail-capability")
+    public Result<Map<String, Object>> mailCapability() {
+        return Result.success(Map.of("enabled", mailService != null && mailService.enabled()));
+    }
+
     /**
      * 发送密码重置验证码
      * POST /api/auth/forgot-password-code
      * Body: {"username":"alice"}
      *
-     * <p>防枚举与防骚扰设计：
-     * <ul>
-     *   <li>验证码发到该账号的**注册邮箱**（不从请求读收件地址——不给任何人用
-     *       「任意用户名 × 任意邮箱」发邮件的能力）；</li>
-     *   <li>用户不存在 / 无邮箱 / 已封禁 / IP 不可靠时返回**同一条**成功响应
-     *       （掩码邮箱用占位），请求者无法据此区分账号是否存在；</li>
-     *   <li>同账号 60 秒重发冷却 + 5 次/小时上限。</li>
-     * </ul>
+     * <p>真实性优先（修复 QA P1「找回密码假成功」）：
+     * 邮箱服务未配置、用户名不存在、未绑定邮箱、邮箱未验证或账号封禁时，
+     * 明确返回对应错误原因与「备用方式」出口，绝不返回 {@code sent:true, emailMasked:"a***@***"}
+     * 的假成功让用户对着永远收不到的邮件干等。频率限制保留 60 秒冷却 + 5 次/小时上限。
      */
-    @Operation(summary = "发送密码重置验证码（发到注册邮箱）")
+    @Operation(summary = "发送密码重置验证码（发到已验证注册邮箱）")
     @PostMapping("/forgot-password-code")
     public Result<Map<String, Object>> sendResetCode(@RequestBody Map<String, String> req) {
         String username = req.get("username") == null ? "" : req.get("username").trim();
-        if (username.isEmpty() || username.length() > 64) {
-            return Result.error(400, "用户名不能为空");
+        if (username.isEmpty()) {
+            return Result.error(400, "请填写需要找回的用户名");
+        }
+        if (username.length() > 64) {
+            return Result.error(400, "用户名长度超限（最多 64 个字符）");
+        }
+        if (mailService == null || !mailService.enabled()) {
+            return Result.error(503, "邮件服务暂未配置，无法发送验证码。请切换到「备用方式」用用户名 + 注册邮箱 + 新密码重置");
         }
         if (!resetCodeLimiter.allow(username.toLowerCase(java.util.Locale.ROOT))) {
             throw new RateLimitExceededException("验证码发送过于频繁，请一小时后再试");
@@ -770,30 +779,32 @@ public class AuthController {
 
         String accountKey = username.toLowerCase(java.util.Locale.ROOT);
         UserEntity user = userRepository.findByUsername(username).orElse(null);
-        boolean sendable = mailService.enabled()
-                && user != null
-                && user.getEmail() != null && !user.getEmail().isBlank()
-                && !userBanRegistry.isBanned(user.getId());
-        String emailMasked = sendable ? MailService.maskEmail(user.getEmail().trim()) : "a***@***";
-
-        if (sendable) {
-            try {
-                if (!resetCodeService.issue(accountKey)) {
-                    // 冷却期内：与成功同文案（不暴露冷却状态，防爆破探测）
-                    return Result.success(Map.of("sent", true, "emailMasked", emailMasked));
-                }
-                String code = lastIssuedCode(accountKey);
-                mailService.sendVerificationCode(user.getEmail().trim(), code);
-                log.info("重置验证码已发送 account={} userId={} 掩码={}", accountKey, user.getId(), emailMasked);
-            } catch (MailService.MailSendException e) {
-                // 未验证域名时 Resend 拒绝发往非账号本人邮箱：明确降级提示
-                log.warn("重置验证码发送失败 account={} 原因={}", accountKey, e.getMessage());
-                return Result.error(503,
-                        "验证码邮件发送失败（" + e.getMessage() + "）。"
-                                + "请稍后重试，或使用下方「用户名 + 注册邮箱 + 新密码」的备用方式重置");
-            }
+        if (user == null) {
+            return Result.error(404, "未找到该用户名的账号，请检查用户名是否正确；若已忘记用户名请联系管理员（1181264839@qq.com）");
         }
-        // 统一成功文案：sendable=false（用户不存在/无邮箱/封禁/服务未配置）与成功完全同构
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
+            return Result.error(400, "该账号未绑定邮箱，无法接收验证码。请改用「备用方式」或联系管理员");
+        }
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            return Result.error(400, "该账号的邮箱尚未完成验证，不能发送验证码。请使用「备用方式」重置，或登录后在「个人中心 → 邮箱验证」完成验证");
+        }
+        if (userBanRegistry.isBanned(user.getId())) {
+            return Result.error(403, "账号已被禁用，请联系管理员（1181264839@qq.com）");
+        }
+
+        String emailMasked = MailService.maskEmail(user.getEmail().trim());
+        try {
+            if (!resetCodeService.issue(accountKey)) {
+                return Result.success(Map.of("sent", true, "cooldown", true, "emailMasked", emailMasked));
+            }
+            String code = lastIssuedCode(accountKey);
+            mailService.sendVerificationCode(user.getEmail().trim(), code);
+            log.info("重置验证码已发送 account={} userId={} 掩码={}", accountKey, user.getId(), emailMasked);
+        } catch (MailService.MailSendException e) {
+            log.warn("重置验证码发送失败 account={} 原因={}", accountKey, e.getMessage());
+            return Result.error(503,
+                    "验证码邮件发送失败，请稍后重试，或使用下方「用户名 + 注册邮箱 + 新密码」的备用方式重置");
+        }
         return Result.success(Map.of("sent", true, "emailMasked", emailMasked));
     }
 

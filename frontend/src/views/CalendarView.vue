@@ -147,7 +147,7 @@
     <div v-if="showDialog" class="modal-mask" @click.self="closeDialog">
       <div class="modal">
         <h3 class="modal-title">{{ editingId ? '编辑日程' : '新增日程' }}</h3>
-        <form class="event-form" @submit.prevent="submit">
+        <form class="event-form" @submit.prevent="submit" novalidate>
           <label class="field">
             <span class="field-label">面试标题 <em>*</em></span>
             <input v-model="form.title" class="field-input" placeholder="如：字节跳动 · 产品经理一面" required maxlength="60" />
@@ -190,6 +190,7 @@
             <span class="field-label">备注</span>
             <textarea v-model="form.note" class="field-input field-textarea" placeholder="准备要点、携带资料、注意事项…" rows="3" maxlength="300"></textarea>
           </label>
+          <p v-if="formError" class="event-form-error" role="alert">{{ formError }}</p>
           <div class="modal-actions">
             <BaseButton variant="ghost" size="md" type="button" @click="closeDialog">取消</BaseButton>
             <BaseButton variant="primary" size="md" type="submit" :loading="submitting">保存</BaseButton>
@@ -248,6 +249,7 @@ const applications = ref<ApplicationOption[]>([])
 
 const showDialog = ref(false)
 const submitting = ref(false)
+const formError = ref('')
 const editingId = ref<number | null>(null)
 const form = reactive({
   title: '', interviewAt: '', location: '', interviewer: '', status: 'UPCOMING', note: '',
@@ -359,6 +361,7 @@ async function loadApplications(ticket: number = loadGuard.begin()) {
 
 function openCreate() {
   editingId.value = null
+  formError.value = ''
   form.title = ''
   form.interviewAt = toDatetimeLocal(new Date(`${selectedDate.value}T09:00`))
   form.location = ''
@@ -371,6 +374,7 @@ function openCreate() {
 
 function openEdit(e: CalendarEvent) {
   editingId.value = e.id
+  formError.value = ''
   form.title = e.title
   form.interviewAt = e.interviewAt.slice(0, 16)
   form.location = e.location || ''
@@ -383,49 +387,81 @@ function openEdit(e: CalendarEvent) {
 
 function closeDialog() {
   if (submitting.value) return
+  formError.value = ''
   showDialog.value = false
 }
 
+/** 将写接口返回的实体立即落到本地列表（本地先行，随后后台静默对齐服务端） */
+function upsertLocalEvent(ev: CalendarEvent) {
+  if (!ev || ev.id == null) return
+  const idx = events.value.findIndex((x) => x.id === ev.id)
+  if (idx >= 0) events.value.splice(idx, 1, ev)
+  else events.value.push(ev)
+}
+
+function focusDateOf(iso: string) {
+  const day = (iso || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return
+  const [y, m] = day.split('-').map(Number)
+  viewYear.value = y
+  viewMonth.value = m - 1
+  selectedDate.value = day
+}
+
 async function submit() {
-  if (!form.title.trim() || !form.interviewAt) return
+  if (submitting.value) return
+  formError.value = ''
+  if (!form.title.trim()) {
+    formError.value = '请填写面试标题（必填），例如「字节跳动 · 产品经理一面」'
+    ElMessage.warning(formError.value)
+    return
+  }
+  if (!form.interviewAt || Number.isNaN(new Date(form.interviewAt).getTime())) {
+    formError.value = '请选择有效的面试时间（必填）'
+    ElMessage.warning(formError.value)
+    return
+  }
   submitting.value = true
+  let saved: CalendarEvent | null = null
   try {
     const payload = {
       title: form.title.trim(),
-      interviewAt: form.interviewAt,
+      interviewAt: form.interviewAt.length === 16 ? `${form.interviewAt}:00` : form.interviewAt,
       location: form.location.trim(),
       interviewer: form.interviewer.trim(),
       status: form.status,
       note: form.note.trim(),
-      // v1.61.0：显式提交 applicationId（包含 null = 取消关联）。
-      // 后端按「请求体是否带该字段」区分「不改动」与「清除」，
-      // 所以这里必须始终带上——漏带会让用户「取消关联」的操作被静默忽略。
       applicationId: form.applicationId,
     }
     if (editingId.value) {
-      await api.put(`/api/calendar/event/${editingId.value}`, payload)
-      ElMessage.success('日程已更新')
+      saved = (await api.put(`/api/calendar/event/${editingId.value}`, payload)) as unknown as CalendarEvent
     } else {
-      try {
-        await api.post('/api/calendar/event', payload)
-      } catch (e: unknown) {
-        // 第三批收口：去重由后端负责（同标题 + 同时刻 → 409）。
-        // 命中时明确告知「已存在」并**保持弹窗打开**，便于用户改时间后重试；
-        // 不静默去重、也不当成保存失败（那会误导用户以为数据坏了）。
-        if (isConflictError(e)) {
-          ElMessage.warning('已存在「同标题 + 同时刻」的日程，未重复创建')
-          return
-        }
-        throw e
-      }
-      ElMessage.success('日程已添加')
+      saved = (await api.post('/api/calendar/event', payload)) as unknown as CalendarEvent
     }
-    showDialog.value = false
+  } catch (e: unknown) {
+    if (isConflictError(e)) {
+      formError.value = '日历中已存在「同标题 + 同时刻」的日程，请修改标题或时间后重试'
+      ElMessage.warning('已存在「同标题 + 同时刻」的日程，未重复创建')
+    } else {
+      formError.value = getErrMessage(e, '保存失败，请稍后重试')
+      ElMessage.error(formError.value)
+    }
+    submitting.value = false
+    return
+  }
+  submitting.value = false
+  // 写库已成功：立即本地落位 + 聚焦到该日程所在日期，用户马上就能看到，不再依赖二次拉取
+  if (saved) {
+    upsertLocalEvent(saved)
+    focusDateOf(saved.interviewAt || form.interviewAt)
+  }
+  showDialog.value = false
+  ElMessage.success(editingId.value ? '日程已更新' : '日程已添加')
+  // 后台静默对齐：失败只提示同步稍后重试，绝不把已成功保存的日程从界面上抹掉或误报「保存失败」
+  try {
     await itemsReload()
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '保存失败'))
-  } finally {
-    submitting.value = false
+    ElMessage.warning(`日程已保存到服务器，但列表自动刷新未完成（${getErrMessage(e, '网络波动')}），可稍后手动刷新页面核对`)
   }
 }
 
@@ -536,6 +572,7 @@ onMounted(load)
 .field-input:focus { outline: none; border-color: var(--brand-primary); box-shadow: 0 0 0 3px var(--brand-primary-100); }
 .field-textarea { resize: vertical; min-height: 64px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.event-form-error { margin: 0; font-size: 13px; color: var(--c-danger); line-height: 1.5; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
 @media (max-width: 640px) {

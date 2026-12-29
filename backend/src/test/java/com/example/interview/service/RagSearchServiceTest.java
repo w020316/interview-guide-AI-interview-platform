@@ -67,12 +67,13 @@ class RagSearchServiceTest {
     }
 
     @Test
-    @DisplayName("search: 异常时应返回 []")
-    void search_exception_shouldReturnEmptyArray() {
+    @DisplayName("search: 检索层异常应抛 503 业务异常，绝不伪装成 []（假无结果）")
+    void search_exception_shouldThrowBusinessErrorInsteadOfEmptyArray() {
         when(vectorStore.similaritySearch(any(SearchRequest.class)))
                 .thenThrow(new RuntimeException("sim failed"));
-        String result = service.search("test", 5, USER_ID);
-        assertThat(result).isEqualTo("[]");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search("test", 5, USER_ID))
+                .isInstanceOf(com.example.interview.common.BusinessException.class)
+                .hasMessageContaining("检索服务暂时不可用");
     }
 
     @Test
@@ -105,7 +106,8 @@ class RagSearchServiceTest {
         when(vectorStore.similaritySearch(any(SearchRequest.class)))
                 .thenThrow(new RuntimeException("sim failed"));
 
-        service.search("test", 5, USER_ID);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search("test", 5, USER_ID))
+                .isInstanceOf(com.example.interview.common.BusinessException.class);
 
         verify(ragHealthTracker, never()).clearFailure();
         verify(ragHealthTracker, never()).markSeed(any(), anyString());
@@ -197,16 +199,22 @@ class RagSearchServiceTest {
     }
 
     @Test
-    @DisplayName("P2-09: 检索失败不写缓存——异常态（embedding 未就绪）不得被固化 10 分钟")
+    @DisplayName("P2-09 + 检索真实性: 检索失败不写缓存且抛 503 业务异常（不伪装成空结果），恢复后重试立即可用")
     void search_failureIsNotCached() {
         when(vectorStore.similaritySearch(any(SearchRequest.class)))
-                .thenThrow(new IllegalStateException("embedding 未就绪"));
+                .thenThrow(new IllegalStateException("embedding 未就绪"))
+                .thenThrow(new IllegalStateException("embedding 未就绪"))
+                .thenReturn(List.of());
 
-        assertThat(service.search("Java 并发", 5, USER_ID)).isEqualTo("[]");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search("Java 并发", 5, USER_ID))
+                .isInstanceOf(com.example.interview.common.BusinessException.class)
+                .hasMessageContaining("检索服务暂时不可用");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.search("Java 并发", 5, USER_ID))
+                .isInstanceOf(com.example.interview.common.BusinessException.class);
+        // 恢复后第三次重试立即成功（异常态未被缓存固化 10 分钟）
         assertThat(service.search("Java 并发", 5, USER_ID)).isEqualTo("[]");
 
-        // 两次都应真正尝试检索：若把失败结果缓存住，恢复后 10 分钟内都会返回空
-        verify(vectorStore, times(2)).similaritySearch(any(SearchRequest.class));
+        verify(vectorStore, times(3)).similaritySearch(any(SearchRequest.class));
     }
 
     @Test

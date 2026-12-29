@@ -157,8 +157,26 @@ public class UserAiKeyService {
      * 无论成功失败都返回结构化结果（不抛异常），由前端直接展示。
      */
     public Map<String, Object> testCall(String userId) {
-        Setting s = settingOf(userId)
-                .orElseThrow(() -> new IllegalArgumentException("尚未配置自持 AI Key"));
+        return testCall(userId, null, null, null);
+    }
+
+    /**
+     * 测试自持 Key 连通性：支持直接测试表单里尚未保存的值。
+     * apiKey 留空且已保存过配置时复用已保存的 Key，方便只改模型/BaseUrl 后测试。
+     */
+    public Map<String, Object> testCall(String userId, String apiKey, String baseUrl, String modelName) {
+        Setting saved = settingOf(userId).orElse(null);
+        String key = (apiKey == null || apiKey.isBlank()) ? (saved != null ? saved.apiKey() : null) : apiKey.trim();
+        String url = (baseUrl == null || baseUrl.isBlank()) ? (saved != null ? saved.baseUrl() : null) : baseUrl.trim();
+        String mdl = (modelName == null || modelName.isBlank()) ? (saved != null ? saved.model() : null) : modelName.trim();
+        if (key == null || url == null || mdl == null) {
+            throw new IllegalArgumentException("请先完整填写 Base URL、模型名称和 API Key 后再测试连接");
+        }
+        String err = validate(key, url, mdl);
+        if (err != null) {
+            return Map.of("ok", false, "latencyMs", 0L, "message", err);
+        }
+        Setting s = new Setting(key, url, mdl);
         long t0 = System.currentTimeMillis();
         try {
             // R10-F01：必须带超时。连通性测试打的是用户填写的任意公网地址，
@@ -182,9 +200,35 @@ public class UserAiKeyService {
                     "reply", reply.length() > 60 ? reply.substring(0, 60) : reply);
         } catch (Exception e) {
             String msg = String.valueOf(e.getMessage() == null ? e : e.getMessage());
+            String friendly = friendlyTestError(msg);
             return Map.of("ok", false, "latencyMs", System.currentTimeMillis() - t0,
-                    "message", msg.length() > 200 ? msg.substring(0, 200) : msg);
+                    "message", friendly.length() > 200 ? friendly.substring(0, 200) : friendly);
         }
+    }
+
+    /** 把上游英文/HTTP 异常翻译成用户能直接据此修改配置的中文原因。 */
+    static String friendlyTestError(String raw) {
+        String m = raw == null ? "" : raw;
+        String lower = m.toLowerCase(java.util.Locale.ROOT);
+        if (m.contains("401") || lower.contains("invalid_api_key") || lower.contains("unauthorized")) {
+            return "API Key 无效或鉴权失败（401），请检查 Key 是否复制完整、是否属于该 Base URL 对应的服务商";
+        }
+        if (m.contains("403") || lower.contains("forbidden")) {
+            return "无权访问该模型或额度受限（403），请确认 Key 权限与模型名称";
+        }
+        if (m.contains("404") || lower.contains("model not found")) {
+            return "接口或模型不存在（404），请检查 Base URL（通常以 /v1 或 /paas/v4 结尾）与模型名称拼写";
+        }
+        if (m.contains("429") || lower.contains("rate limit")) {
+            return "触发上游限流或账户额度不足（429），请稍后再试或检查 Key 所属账户余额";
+        }
+        if (lower.contains("timeout") || lower.contains("timed out")) {
+            return "连接上游模型超时，请检查 Base URL 是否公网可达或稍后重试";
+        }
+        if (lower.contains("connection") && (lower.contains("refused") || lower.contains("reset") || lower.contains("failed"))) {
+            return "无法连接该 Base URL，请检查域名与路径是否正确";
+        }
+        return m;
     }
 
     /** 解密后的自持配置（供 AI 路由使用） */

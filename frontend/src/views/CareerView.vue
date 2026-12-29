@@ -20,10 +20,11 @@
       ></textarea>
       <div class="row">
         <input v-model="targetTrack" class="input" placeholder="期望方向（可选），如：Java 后端 / 数据分析 / 产品" />
-        <BaseButton variant="gradient" :disabled="mining || !narrative.trim()" @click="doMine">
+        <BaseButton variant="gradient" :disabled="mining" @click="doMine">
           {{ mining ? '正在挖掘（预计 30–60 秒）…' : '挖掘我的职业资产' }}
         </BaseButton>
       </div>
+      <p v-if="mineError" class="form-err" role="alert">{{ mineError }}</p>
       <div class="hint">提示：这是 AI 分析，首次调用可能因后端冷启动需要 1–3 分钟，请耐心等待。</div>
     </section>
 
@@ -92,10 +93,11 @@
       <textarea v-model="targetJob" class="input ta" rows="3" placeholder="目标岗位，可粘贴 JD，例：Java 后端开发（要求熟悉 Spring Boot、MySQL、Redis，有分布式经验优先）"></textarea>
       <textarea v-model="resumeText" class="input ta" rows="4" placeholder="你的简历要点 / 项目经历（可与上面一致）"></textarea>
       <div class="row">
-        <BaseButton variant="gradient" :disabled="planning || !targetJob.trim()" @click="doPlan">
+        <BaseButton variant="gradient" :disabled="planning" @click="doPlan">
           {{ planning ? '正在生成…' : '生成 30 天求职节奏计划' }}
         </BaseButton>
       </div>
+      <p v-if="planError" class="form-err" role="alert">{{ planError }}</p>
     </section>
 
     <!-- 计划结果 -->
@@ -185,10 +187,11 @@
       ></textarea>
       <div class="row">
         <input v-model="storyTrack" class="input" placeholder="目标岗位/赛道（可选，质检时用于判断「是否贴合岗位」）" />
-        <BaseButton variant="gradient" :disabled="extracting || !storyNarrative.trim()" @click="doExtractStories">
+        <BaseButton variant="gradient" :disabled="extracting" @click="doExtractStories">
           {{ extracting ? '正在提炼…' : '提炼 STAR 故事候选' }}
         </BaseButton>
       </div>
+      <p v-if="extractError" class="form-err" role="alert">{{ extractError }}</p>
     </section>
 
     <!-- 提炼候选 -->
@@ -324,6 +327,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, BaseTag, LoadErrorState } from '../components'
 import { asArray } from '../utils/safeData'
+import { validateRequired, firstValidationError, showFormError, clearFormError } from '../utils/formFeedback'
+
+const mineError = ref('')
+const planError = ref('')
+const extractError = ref('')
 
 interface Asset {
   evidence?: string
@@ -412,8 +420,12 @@ onMounted(() => {
 
 /** 职业资产四层挖掘 */
 async function doMine() {
+  if (mining.value) return
+  clearFormError(mineError)
   const n = narrative.value.trim()
-  if (!n) return ElMessage.warning('请先描述你的真实经历')
+  const err = firstValidationError(validateRequired(n, '个人经历描述（必填）'))
+  if (err) return showFormError(mineError, err)
+  if (n.length < 10) return showFormError(mineError, '请至少写 10 个字的具体经历（如做了什么、结果如何），方便 AI 挖掘证据')
   mining.value = true
   try {
     mineResult.value = (await api.post('/api/career/mine', {
@@ -448,8 +460,11 @@ function useMineForPlan() {
 
 /** 岗位节奏计划 */
 async function doPlan() {
+  if (planning.value) return
+  clearFormError(planError)
   const job = targetJob.value.trim()
-  if (!job) return ElMessage.warning('请填写目标岗位')
+  const err = validateRequired(job, '目标岗位')
+  if (err) return showFormError(planError, err)
   planning.value = true
   try {
     planResult.value = (await api.post('/api/career/plan', {
@@ -543,8 +558,11 @@ async function loadStories() {
 
 /** 提炼 STAR 故事候选（不入库，由用户确认后保存） */
 async function doExtractStories() {
+  if (extracting.value) return
+  clearFormError(extractError)
   const n = storyNarrative.value.trim()
-  if (!n) return ElMessage.warning('请先描述你的真实经历')
+  const err = validateRequired(n, '经历描述')
+  if (err) return showFormError(extractError, err)
   extracting.value = true
   try {
     const r = (await api.post('/api/story-bank/extract', {
@@ -689,6 +707,7 @@ async function doFollowUp(s: StoryItem) {
 .row { display: flex; gap: 12px; align-items: center; }
 .row .input { flex: 1; }
 .hint { font-size: 12px; color: var(--c-text-quaternary); margin-top: 10px; }
+.form-err { font-size: 13px; color: var(--c-danger); margin: 8px 0 0; line-height: 1.5; }
 
 .result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 /* v1.76.0：原先 padding:0 → 命中区只有 13px 文字高（实测 26×17），

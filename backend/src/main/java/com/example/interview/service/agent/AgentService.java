@@ -294,8 +294,11 @@ public class AgentService {
                 }
                 return;
             }
-            onComplete.run();
+            // 先落库并 bump 会话 updated_at，再推 SSE done 事件：
+            // 原顺序（先 onComplete 再 saveMessages）导致前端收到 done 立刻拉会话列表时，
+            // 读到的是消息未入库、updatedAt 未更新的旧列表，必须手动刷新才看得到新会话/新排序。
             saveMessages(conversation, session.userMessage(), finalAnswer);
+            onComplete.run();
             // 新建会话（无历史）首次回复后，异步用模型生成精炼标题，替代截断的首条消息
             if (session.history().isEmpty()) {
                 renameConversationAsync(conversation.getId(), session.userMessage());

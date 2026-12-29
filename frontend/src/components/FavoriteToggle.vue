@@ -21,8 +21,13 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useRouter, useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
+import { isLoggedIn } from '../auth'
+
+const router = useRouter()
+const route = useRoute()
 
 /**
  * 收藏按钮
@@ -55,7 +60,7 @@ function fetchFavIds(): Promise<number[]> {
 }
 
 async function loadState() {
-  if (!props.questionId) return
+  if (!props.questionId || !isLoggedIn()) return
   try {
     const ids = await fetchFavIds()
     favorited.value = Array.isArray(ids) && ids.includes(props.questionId)
@@ -66,6 +71,15 @@ async function loadState() {
 
 async function onToggle() {
   if (!props.questionId || loading.value) return
+  if (!isLoggedIn()) {
+    ElMessage.warning('收藏题目需要先登录账号')
+    ElMessageBox.confirm('收藏题目需要登录后才能保存到个人题库，是否前往登录？', '请先登录', {
+      confirmButtonText: '前往登录', cancelButtonText: '暂不', type: 'info',
+    }).then(() => {
+      router.push({ path: '/login', query: { redirect: route.fullPath } })
+    }).catch(() => {})
+    return
+  }
   loading.value = true
   try {
     const res = (await api.post('/api/favorite/toggle', {

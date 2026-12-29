@@ -41,10 +41,12 @@ describe('utils/sessionGuard · evaluateSessionRecovery（纯函数）', () => {
     expect(d.redirectTo).toBe(`${LOGIN_PATH}?${SESSION_EXPIRED_FLAG}=1&redirect=${encodeURIComponent('/resume')}`)
   })
 
-  it('token 为空 → 跳登录', () => {
+  it('受保护页 token 为空（从未登录）→ 跳登录但绝不带 expired=1', () => {
     const d = evaluateSessionRecovery('', '/resume')
     expect(d.action).toBe('redirect-login')
-    expect(d.reason).toBe('expired')
+    expect(d.reason).toBe('login-required')
+    expect(d.redirectTo).toBe(`${LOGIN_PATH}?redirect=${encodeURIComponent('/resume')}`)
+    expect(d.redirectTo).not.toContain('expired=1')
   })
 
   it('token 格式非法 → 跳登录', () => {
@@ -66,8 +68,21 @@ describe('utils/sessionGuard · evaluateSessionRecovery（纯函数）', () => {
   })
 
   it('redirect 参数携带查询串（登录后能回到原页面）', () => {
-    const d = evaluateSessionRecovery(expiredToken(), '/jobs', '/jobs?type=campus&page=2')
-    expect(d.redirectTo).toBe(`${LOGIN_PATH}?${SESSION_EXPIRED_FLAG}=1&redirect=${encodeURIComponent('/jobs?type=campus&page=2')}`)
+    const d = evaluateSessionRecovery(expiredToken(), '/resume', '/resume?type=campus&page=2')
+    expect(d.redirectTo).toBe(`${LOGIN_PATH}?${SESSION_EXPIRED_FLAG}=1&redirect=${encodeURIComponent('/resume?type=campus&page=2')}`)
+  })
+
+  it('匿名访客在 /jobs 与 /jobs/:id 切回标签页/聚焦 → 不跳登录、不提示过期（P0 回归）', () => {
+    for (const p of ['/jobs', '/jobs/123', '/jobs/999999']) {
+      const d = evaluateSessionRecovery('', p)
+      expect(d.action).toBe('none')
+      expect(d.reason).toBe('public-route')
+      const dirty = handleSessionRecovery({
+        getToken: () => expiredToken(),
+        getPathname: () => p,
+      })
+      expect(dirty.action).toBe('clear-and-stay')
+    }
   })
 
   it('redirect 传空串时回退到 pathname', () => {

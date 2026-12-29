@@ -350,10 +350,17 @@ public class MeController {
         return Result.success(Map.of("configured", false));
     }
 
-    @Operation(summary = "测试自持 AI Key 连通性（消耗你自己的额度，不消耗平台额度）")
+    @Operation(summary = "测试自持 AI Key 连通性（支持未保存的表单值，消耗你自己的额度）")
     @PostMapping("/ai-key/test")
-    public Result<Map<String, Object>> testAiKey() {
-        return Result.success(userAiKeyService.testCall(currentUserId()));
+    public Result<Map<String, Object>> testAiKey(
+            @RequestBody(required = false) Map<String, Object> req) {
+        Map<String, Object> body = req == null ? Map.of() : req;
+        try {
+            return Result.success(userAiKeyService.testCall(currentUserId(),
+                    str(body.get("apiKey")), str(body.get("baseUrl")), str(body.get("model"))));
+        } catch (IllegalArgumentException e) {
+            return Result.error(400, e.getMessage());
+        }
     }
 
     private static String str(Object o) {

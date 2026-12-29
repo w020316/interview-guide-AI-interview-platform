@@ -51,22 +51,27 @@ public class NotificationService {
     @Autowired
     private NotificationPreferenceService preferenceService;
 
+    private static final java.time.ZoneId REMINDER_ZONE = java.time.ZoneId.of("Asia/Shanghai");
+
     /**
      * 写入一条通知。任何异常只留日志——通知是增强能力，不能让投递/日程主链路因它失败。
+     *
+     * @return true=实际写入；false=被偏好/免打扰拦截或写入异常
      */
-    public void notify(String userId, String type, String title, String body, String refId, String link) {
+    public boolean notify(String userId, String type, String title, String body, String refId, String link) {
         try {
             var pref = prefs(userId);
             if (!Boolean.TRUE.equals(pref.getInAppEnabled())
-                    || (preferenceService != null && preferenceService.inQuietHours(pref, LocalDateTime.now().getHour()))) {
-                return;
+                    || (preferenceService != null && preferenceService.inQuietHours(
+                            pref, LocalDateTime.now(REMINDER_ZONE).getHour()))) {
+                return false;
             }
             if (NotificationEntity.TYPE_EVENT_REMINDER.equals(type) && !Boolean.TRUE.equals(pref.getEventReminder())) {
-                return;
+                return false;
             }
             if (NotificationEntity.TYPE_APPLICATION_STATUS.equals(type)
                     && !Boolean.TRUE.equals(pref.getApplicationReminder())) {
-                return;
+                return false;
             }
             repository.save(NotificationEntity.builder()
                     .userId(userId)
@@ -76,9 +81,33 @@ public class NotificationService {
                     .refId(refId)
                     .link(link)
                     .build());
+            return true;
         } catch (Exception e) {
             log.warn("通知写入失败（不阻断主流程）：userId={} type={} 原因={}", userId, type, e.getMessage());
+            return false;
         }
+    }
+
+    /** 返回当前用户通知被拦截的原因；可正常接收时返回 null（供测试通知给出精确解释） */
+    public String suppressionReason(String userId) {
+        var pref = prefs(userId);
+        if (!Boolean.TRUE.equals(pref.getInAppEnabled())) {
+            return "未发送：你关闭了「开启站内通知」，请先勾选并保存通知偏好";
+        }
+        if (preferenceService != null && preferenceService.inQuietHours(
+                pref, LocalDateTime.now(REMINDER_ZONE).getHour())) {
+            return "未发送：当前处于你设置的「免打扰时段」（" + pref.getDndStartHour() + ":00 至 "
+                    + pref.getDndEndHour() + ":00），可关闭免打扰后重试";
+        }
+        return null;
+    }
+
+    /** 手动发送一条测试通知（type=TEST，不受单个提醒子开关限制，受总开关与免打扰控制） */
+    public boolean sendTestNotification(String userId) {
+        return notify(userId, "TEST",
+                "测试通知 · 站内消息已连通",
+                "这是一条手动发送的测试通知。面试日程临近、投递状态更新或收藏岗位临近截止时，消息会出现在这里。",
+                "test-" + System.currentTimeMillis(), "/calendar");
     }
 
     /** 投递状态回执的便捷入口（refId 带 applicationId，避免同一次状态机回退重复轰炸） */
@@ -88,7 +117,7 @@ public class NotificationService {
                 "投递状态更新",
                 companyTitle + " 状态变更为「" + statusLabel + "」",
                 "app-" + applicationId + "-" + statusLabel,
-                "/board");
+                "/applications");
     }
 
     /** 我的最近通知 + 未读数（一次返回，导航铃铛单次拉取） */
@@ -113,17 +142,24 @@ public class NotificationService {
     }
 
     /**
-     * 每日日程提醒（09:05）：扫描未来 48h 内的 UPCOMING 日程，逐条判重后提醒。
-     * 用户量小、窗口内日程通常个位数，直接串行即可。
+     * 日程提醒：每小时第 5 分扫描（Asia/Shanghai 时区），未来 48h 内的 UPCOMING 日程。
+     * 同一场面试以 refId 去重只提醒一次——原「每日 09:05」单次 cron 在 Render 免费实例休眠
+     * 或 JVM 默认 UTC 时区下会整周错过；改小时级扫描 + refId 判重后既不漏也不重复。
      */
-    @Scheduled(cron = "0 5 9 * * *")
-    public void remindUpcomingEvents() {
+    @Scheduled(cron = "0 5 * * * *", zone = "Asia/Shanghai")
+    public int remindUpcomingEvents() {
+        return remindUpcomingEvents(null);
+    }
+
+    /** 扫描提醒（可限定单个 userId 供「立即检查提醒」按需触发），返回实际生成条数 */
+    public int remindUpcomingEvents(String onlyUserId) {
         try {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(REMINDER_ZONE);
             List<InterviewEventEntity> events = eventRepository.findByStatusAndInterviewAtBetween(
                     "UPCOMING", now, now.plusHours(REMINDER_WINDOW_HOURS));
             int sent = 0;
             for (InterviewEventEntity e : events) {
+                if (onlyUserId != null && !onlyUserId.equals(e.getUserId())) continue;
                 var pref = prefs(e.getUserId());
                 if (!Boolean.TRUE.equals(pref.getEventReminder())) continue;
                 String refId = "event-" + e.getId();
@@ -131,39 +167,46 @@ public class NotificationService {
                         e.getUserId(), NotificationEntity.TYPE_EVENT_REMINDER, refId)) {
                     continue;
                 }
-                notify(e.getUserId(), NotificationEntity.TYPE_EVENT_REMINDER,
+                boolean ok = notify(e.getUserId(), NotificationEntity.TYPE_EVENT_REMINDER,
                         "面试日程提醒",
                         "「" + e.getTitle() + "」将于 "
-                                + e.getInterviewAt().toString().replace('T', ' ') + " 进行，记得准备",
+                                + e.getInterviewAt().toLocalDate() + " " + String.format("%02d:%02d",
+                                        e.getInterviewAt().getHour(), e.getInterviewAt().getMinute())
+                                + " 进行，记得准备",
                         refId,
                         "/calendar");
-                sent++;
+                if (ok) sent++;
             }
             if (sent > 0) {
                 log.info("日程提醒已发送 {} 条（窗口 {} 小时）", sent, REMINDER_WINDOW_HOURS);
             }
+            return sent;
         } catch (Exception e) {
             log.warn("日程提醒扫描失败：{}", e.getMessage());
+            return 0;
         }
     }
 
     /**
-     * 收藏岗位截止提醒（每日 09:10）。
-     *
-     * <p>按每个用户的偏好（提前天数、总开关、截止提醒开关、免打扰）扫描收藏快照，
-     * 以 {@code deadline-{favoriteId}-{date}} 判重，避免同一天重复提醒。
+     * 收藏岗位截止提醒：每小时第 15 分扫描（Asia/Shanghai），按天 refId 判重每天至多一条。
      */
-    @Scheduled(cron = "0 10 9 * * *")
-    public void remindFavoriteDeadlines() {
+    @Scheduled(cron = "0 15 * * * *", zone = "Asia/Shanghai")
+    public int remindFavoriteDeadlines() {
+        return remindFavoriteDeadlines(null);
+    }
+
+    public int remindFavoriteDeadlines(String onlyUserId) {
         try {
-            java.time.LocalDate today = java.time.LocalDate.now();
+            java.time.LocalDate today = java.time.LocalDate.now(REMINDER_ZONE);
             int sent = 0;
             for (com.example.interview.entity.JobFavoriteEntity f : favoriteRepository.findAll()) {
                 if (f.getDeadline() == null) continue;
+                if (onlyUserId != null && !onlyUserId.equals(f.getUserId())) continue;
                 var pref = prefs(f.getUserId());
                 if (!Boolean.TRUE.equals(pref.getInAppEnabled())
                         || !Boolean.TRUE.equals(pref.getDeadlineReminder())
-                        || (preferenceService != null && preferenceService.inQuietHours(pref, LocalDateTime.now().getHour()))) {
+                        || (preferenceService != null && preferenceService.inQuietHours(
+                                pref, LocalDateTime.now(REMINDER_ZONE).getHour()))) {
                     continue;
                 }
                 long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, f.getDeadline());
@@ -175,18 +218,26 @@ public class NotificationService {
                     continue;
                 }
                 String when = daysLeft == 0 ? "今天截止" : (daysLeft + " 天后截止");
-                notify(f.getUserId(), NotificationEntity.TYPE_DEADLINE_REMINDER,
+                boolean ok = notify(f.getUserId(), NotificationEntity.TYPE_DEADLINE_REMINDER,
                         "收藏岗位截止提醒",
                         "「" + f.getTitle() + " @ " + f.getCompanyName() + "」" + when + "（" + f.getDeadline() + "）",
                         refId, "/favorites");
-                sent++;
+                if (ok) sent++;
             }
             if (sent > 0) {
                 log.info("收藏岗位截止提醒已发送 {} 条", sent);
             }
+            return sent;
         } catch (Exception e) {
             log.warn("收藏岗位截止提醒扫描失败：{}", e.getMessage());
+            return 0;
         }
+    }
+
+    /** 按需为单个用户立即执行一次提醒扫描，返回两类提醒合计新增条数 */
+    public int runReminderCheckFor(String userId) {
+        int n = remindUpcomingEvents(userId) + remindFavoriteDeadlines(userId);
+        return n;
     }
 
     /** 偏好服务缺省时按默认策略（全部开启，无免打扰）处理，兼容纯单测切片 */

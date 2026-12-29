@@ -65,4 +65,30 @@ public class NotificationController {
         int n = notificationService.markAllRead(currentUserId());
         return Result.success(Map.of("marked", n));
     }
+
+    /** 发送一条测试通知（受总开关与免打扰约束，返回未发送的具体原因）。POST /api/notifications/test */
+    @Operation(summary = "发送测试通知（验证铃铛与偏好是否生效）")
+    @org.springframework.web.bind.annotation.PostMapping("/test")
+    public Result<Map<String, Object>> sendTest() {
+        String userId = currentUserId();
+        boolean sent = notificationService.sendTestNotification(userId);
+        String reason = sent ? null : notificationService.suppressionReason(userId);
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("sent", sent);
+        data.put("message", sent ? "测试通知已发送" : (reason != null ? reason : "发送失败，请稍后再试"));
+        return Result.success(data);
+    }
+
+    /** 立即执行一次提醒扫描（日程 + 收藏截止，去重保护）。POST /api/notifications/run-check */
+    @Operation(summary = "立即检查提醒（按需扫描当前用户未来 48h 日程与收藏截止）")
+    @org.springframework.web.bind.annotation.PostMapping("/run-check")
+    public Result<Map<String, Object>> runCheck() {
+        int created = notificationService.runReminderCheckFor(currentUserId());
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("created", created);
+        data.put("message", created > 0
+                ? "本次新增 " + created + " 条提醒通知，请点右上角铃铛查看"
+                : "扫描完成：未来 48 小时内暂无未提醒的面试日程或临近截止的收藏岗位（已提醒过的不会重复推送）");
+        return Result.success(data);
+    }
 }

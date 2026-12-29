@@ -263,7 +263,8 @@
       <div v-if="parsed.dimensions?.length" class="dimensions">
         <h4 class="block-title">各维度问题与建议</h4>
         <p class="dim-legend" style="font-size: 12px; color: var(--c-text-tertiary); margin: -4px 0 12px;">
-          评分综合考量：完整性（信息齐备度 25%）、准确性（技术表述与事实清晰度 25%）、相关性（目标岗位匹配度 30%）、表达力（量化成果与结构化 20%）。
+          评分综合考量：完整性（信息齐备度 25%）、准确性（技术表述与事实清晰度 25%）、相关性（目标岗位匹配度 30%）、表达力（量化成果与结构化 20%）。<br />
+          量化统计口径：规则按你简历原文中的「数字+单位（含 QPS/TPS/ms/百分比等）」与「QPS/TPS 等指标名+数字」计数（不含年份与「N 年经验」）；AI 评分按语义理解识别（如把「QPS 500→3000」整体视为增长亮点），两者口径不同——若提示「0 处量化」，可将原文写成「QPS 从 500 提升到 3000」等带单位的明确句式。
         </p>
         <div class="dim-grid">
           <div v-for="(d, idx) in parsed.dimensions" :key="idx" class="dim-card">
@@ -379,6 +380,7 @@
             </svg>
             {{ optimizing ? '生成中…' : '生成优化简历' }}
           </button>
+          <BaseButton v-if="result" variant="ghost" size="sm" @click="goStudioWithAdvice">带入建议到模板编辑器</BaseButton>
           <BaseButton v-if="resumeText" variant="ghost" size="sm" :disabled="loading" @click="analyzeText">重新分析</BaseButton>
         </div>
 
@@ -432,6 +434,22 @@ import api, { AI_TIMEOUT, getErrMessage } from '../api'
 import { repairAndCheck } from '../utils/jsonRepair'
 import { getScoreColor, getScoreGradient } from '../utils/score'
 import { checklistForDimension, type ResumeChecklistItem } from '../utils/resumeChecklist'
+import { extractResumeAdvice } from '../utils/resumeAnalysis'
+
+/** 将当前简历分析的建议清单带入「简历模板编辑器」逐条对照修改 */
+function goStudioWithAdvice() {
+  const items = extractResumeAdvice(result.value)
+  try {
+    sessionStorage.setItem('resume_studio_advice_v1', JSON.stringify({
+      items,
+      savedAt: Date.now(),
+    }))
+  } catch { /* 存储不可用时仍可跳转编辑器手动载入 */ }
+  ElMessage.success(items.length
+    ? `已打包 ${items.length} 条修改建议，即将进入简历模板编辑器`
+    : '即将进入简历模板编辑器，可在编辑器内重新载入分析建议')
+  router.push({ path: '/resume/studio', query: { advice: '1' } })
+}
 import { EMPTY } from '../utils/format'
 import { JOB_SUGGESTIONS } from '../utils/jobOptions'
 import {

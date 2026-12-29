@@ -68,9 +68,15 @@ describe('SalaryView —— 谈薪助手', () => {
     expect(text).toContain('不会替你决定接或不接')
   })
 
-  it('目标岗位为空时生成按钮禁用', () => {
+  it('目标岗位为空时按钮保持可点，点击给出内联 + toast 必填提示且不请求接口', async () => {
     const w = mountView()
-    expect(genButton(w).attributes('disabled')).toBeDefined()
+    expect(genButton(w).attributes('disabled')).toBeUndefined()
+    await genButton(w).trigger('click')
+    await flushPromises()
+    expect(warning).toHaveBeenCalledWith('请填写目标岗位')
+    expect(w.find('.form-error').exists()).toBe(true)
+    expect(w.find('.form-error').text()).toBe('请填写目标岗位')
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('本地校验拦下非数字，不发起请求、不消耗配额', async () => {

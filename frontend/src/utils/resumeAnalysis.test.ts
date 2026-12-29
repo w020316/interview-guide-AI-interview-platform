@@ -91,3 +91,27 @@ describe('isParseFailed', () => {
     expect(isParseFailed({ overallScore: 55, analysisResult: partial })).toBe(false)
   })
 })
+
+describe('extractResumeAdvice 打通分析到模板编辑器的建议提取', () => {
+  it('支持 analysisResult 字符串包装、去重、合并 improvements 与 dimensions.suggestions', async () => {
+    const { extractResumeAdvice } = await import('./resumeAnalysis')
+    const detail = {
+      analysisResult: JSON.stringify({
+        improvements: ['补充项目量化指标', '精简个人优势段落'],
+        dimensions: [{ name: '含金量', suggestions: ['补充项目量化指标', '写明 QPS 提升倍数'] }],
+      }),
+    }
+    expect(extractResumeAdvice(detail)).toEqual([
+      '补充项目量化指标', '精简个人优势段落', '写明 QPS 提升倍数',
+    ])
+  })
+
+  it('兼容纯 JSON 字符串与直接对象；无法解析或失败兜底返回空数组', async () => {
+    const { extractResumeAdvice } = await import('./resumeAnalysis')
+    expect(extractResumeAdvice('{"improvements":["A"]}')).toEqual(['A'])
+    expect(extractResumeAdvice({ improvements: ['B'] })).toEqual(['B'])
+    expect(extractResumeAdvice('not json')).toEqual([])
+    expect(extractResumeAdvice({ improvements: ['AI 返回内容无法解析'] })).toEqual([])
+    expect(extractResumeAdvice(null)).toEqual([])
+  })
+})

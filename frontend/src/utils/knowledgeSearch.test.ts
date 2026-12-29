@@ -9,7 +9,7 @@ describe('parseSearchHits', () => {
   it('解析后端原样返回的 JSON 字符串', () => {
     const raw = '[{"id":"a1","content":"HashMap 底层是数组+链表","distance":0.2,"similarity":0.8}]'
     expect(parseSearchHits(raw)).toEqual([
-      { id: 'a1', content: 'HashMap 底层是数组+链表', similarity: 0.8, owned: false },
+      { id: 'a1', content: 'HashMap 底层是数组+链表', similarity: 0.8, owned: false, category: '通用' },
     ])
   })
 
@@ -30,8 +30,12 @@ describe('parseSearchHits', () => {
   it('已经是数组时直接归一（上层可能先 parse 过）', () => {
     const arr = [{ id: 1, content: '  Spring 事务  ', similarity: 0.5 }]
     expect(parseSearchHits(arr)).toEqual([
-      { id: '1', content: '  Spring 事务  ', similarity: 0.5, owned: false },
+      { id: '1', content: '  Spring 事务  ', similarity: 0.5, owned: false, category: '通用' },
     ])
+  })
+
+  it('带 category 时保留分类并去除首尾空白', () => {
+    expect(parseSearchHits('[{"id":"c","content":"A","category":" Spring "}]')[0].category).toBe('Spring')
   })
 
   it('只有 distance 时按 1-d 兜底（distance 越小越相似）', () => {

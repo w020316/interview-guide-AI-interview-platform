@@ -51,8 +51,9 @@ public class KnowledgeController {
     @org.springframework.beans.factory.annotation.Value("${app.ai.embedding.base-url:}")
     private String embeddingBaseUrl;
 
-    /** 探测结果缓存时长：15 分钟。仅在「健康快照判定不可用」时才会真正发探测请求 */
+    /** 探测结果缓存时长：阳性 15 分钟；阴性只缓存 20 秒（避免恢复后仍长时间误报不可用） */
     private static final long EMBEDDING_PROBE_CACHE_MS = 15 * 60 * 1000L;
+    private static final long EMBEDDING_NEGATIVE_CACHE_MS = 20_000L;
 
     /** 最近一次 embedding 探测时间与结果（volatile，读写无锁；探测本身被缓存节流） */
     private volatile long embeddingProbeAt = 0L;
@@ -74,8 +75,9 @@ public class KnowledgeController {
             return false;
         }
         long now = System.currentTimeMillis();
-        if (embeddingProbeOk != null && now - embeddingProbeAt < EMBEDDING_PROBE_CACHE_MS) {
-            return embeddingProbeOk;
+        if (embeddingProbeOk != null) {
+            long ttl = embeddingProbeOk ? EMBEDDING_PROBE_CACHE_MS : EMBEDDING_NEGATIVE_CACHE_MS;
+            if (now - embeddingProbeAt < ttl) return embeddingProbeOk;
         }
         boolean ok;
         try {
@@ -114,10 +116,13 @@ public class KnowledgeController {
 
     // ─────────────────────────────── RAG 知识库 ───────────────────────────────
 
-    @Operation(summary = "知识库语义检索")
+    @Operation(summary = "知识库语义检索（检索层异常时返回 503 中文说明，不伪装成空结果）")
     @GetMapping("/search")
-    public Result<String> search(@RequestParam String query,
+    public Result<String> search(@RequestParam(required = false) String query,
                                  @RequestParam(defaultValue = "5") int topK) {
+        if (query == null || query.isBlank()) {
+            return Result.error(400, "请输入要检索的关键词");
+        }
         return Result.success(ragSearchService.search(query, topK, currentUserId()));
     }
 
@@ -220,6 +225,8 @@ public class KnowledgeController {
         int stored;
         try {
             stored = ragSearchService.addToVectorStore(docs);
+            // 导入后新内容立即可被检索：清掉旧检索缓存，避免空结果缓存把新条目挡住 10 分钟
+            ragSearchService.clearSearchCache();
         } catch (Exception e) {
             throw new com.example.interview.common.BusinessException(
                     "AI 服务暂时不可用，知识导入失败，请稍后重试");
@@ -251,15 +258,19 @@ public class KnowledgeController {
                 : ragHealthTracker.snapshot(documents, ragSearchService.maxDocuments());
 
         String health = rag == null ? "UNKNOWN" : String.valueOf(rag.getOrDefault("status", "UNKNOWN"));
-        // 对用户而言「播种失败」与「运行期向量化失败」都是同一件事：库不可用
-        boolean available = "UP".equals(health) || "UNKNOWN".equals(health);
-        // v1.99.0：快照判不可用时探测 embedding 当前可达性——向量库有文档 + embedding
-        // 可达 ⇒ 检索链路实际可用。播种历史失败（通常是启动时 embedding 休眠）不该
-        // 永久压制状态；探测通过的同时触发一次幂等补播，把缺失的预置知识补齐。
-        if (!available && embeddingReachable()) {
-            available = true;
-            if (knowledgeSeedInitializer != null) {
-                knowledgeSeedInitializer.triggerSeedRetryAsync();
+        // 状态以「真实检索是否健康」为第一判据，不再把「某次导入失败 / 启动播种历史失败」
+        // 混同为「当前检索不可用」（误报根因）；没有检索样本时才回退到播种健康快照。
+        boolean legacyOk = "UP".equals(health) || "UNKNOWN".equals(health) || "DISABLED".equals(health);
+        boolean available;
+        if (ragSearchService.hasSearchSample()) {
+            available = ragSearchService.retrievalHealthy();
+        } else {
+            available = legacyOk;
+            if (!available && embeddingReachable()) {
+                available = true;
+                if (knowledgeSeedInitializer != null) {
+                    knowledgeSeedInitializer.triggerSeedRetryAsync();
+                }
             }
         }
 
@@ -267,10 +278,72 @@ public class KnowledgeController {
         data.put("available", available);
         data.put("documents", documents);
         if (!available) {
-            data.put("notice", "知识库暂时不可用，AI 问答将基于通用知识作答；"
-                    + "你仍可正常提问，也可稍后在「导入知识」中重试。");
+            data.put("notice", "知识库检索刚才未成功（向量服务可能正在冷启动或网络波动）。"
+                    + "请点「重试检索」再试；恢复前 AI 问答会基于通用知识作答（不编造参考来源）。");
         }
         return Result.success(data);
+    }
+
+    /** 我的知识条目与分类统计（仅本人导入的条目，用于编辑/分类/批删） GET /api/knowledge/my-items */
+    @Operation(summary = "我的知识条目与分类统计")
+    @GetMapping("/my-items")
+    public Result<Map<String, Object>> myItems(@RequestParam(required = false) String category,
+                                               @RequestParam(defaultValue = "200") int limit) {
+        var view = ragSearchService.myItems(category, currentUserId(), limit);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("items", view.items());
+        data.put("categories", view.categories());
+        data.put("totalOwned", view.totalOwned());
+        return Result.success(data);
+    }
+
+    /** 编辑本人知识条目内容与分类 PUT /api/knowledge/{docId} */
+    @Operation(summary = "编辑本人知识条目")
+    @PutMapping("/{docId}")
+    public Result<Map<String, Object>> updateDocument(@PathVariable String docId,
+                                                      @RequestBody Map<String, Object> body) {
+        Object c = body.get("content");
+        String content = c instanceof String s ? s : "";
+        Object cat = body.get("category");
+        String category = cat == null ? "通用" : cat.toString();
+        boolean ok = ragSearchService.updateOwnedDocument(docId, content, category, currentUserId());
+        if (!ok) {
+            throw new com.example.interview.common.ResourceNotFoundException("知识点不存在或无权编辑");
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("updated", true);
+        result.put("content", content.trim());
+        result.put("category", category.isBlank() ? "通用" : category.trim());
+        return Result.success(result);
+    }
+
+    /** 批量删除本人知识条目 POST /api/knowledge/batch-delete Body: {ids:[...]} */
+    @Operation(summary = "批量删除本人知识条目（逐条归属校验）")
+    @PostMapping("/batch-delete")
+    public Result<Map<String, Object>> batchDelete(@RequestBody Map<String, Object> body) {
+        Object idsRaw = body.get("ids");
+        if (!(idsRaw instanceof List<?> list) || list.isEmpty()) {
+            return Result.error(400, "请先选择要删除的知识条目");
+        }
+        List<String> ids = new ArrayList<>();
+        for (Object o : list) {
+            if (!(o instanceof String s)) return Result.error(400, "ids 必须是字符串数组");
+            ids.add(s);
+        }
+        int removed = ragSearchService.batchDeleteOwnedDocuments(ids, currentUserId());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("removed", removed);
+        return Result.success(result);
+    }
+
+    /** 重命名本人某分类下所有条目的分类 PUT /api/knowledge/category/rename Body: {from, to} */
+    @Operation(summary = "重命名我的知识分类（批量迁移该分类下我的条目）")
+    @PutMapping("/category/rename")
+    public Result<Map<String, Object>> renameCategory(@RequestBody Map<String, Object> body) {
+        String from = body.get("from") == null ? "通用" : body.get("from").toString();
+        String to = body.get("to") == null ? "" : body.get("to").toString();
+        int updated = ragSearchService.renameOwnedCategory(from, to, currentUserId());
+        return Result.success(Map.of("updated", updated));
     }
 
     // ─────────────────────────── 关联模拟面试 ───────────────────────────

@@ -199,6 +199,9 @@
             </BaseButton>
             <BaseButton v-if="hasNextMain" variant="ghost" :disabled="evalLoading" @click="nextQuestion">跳过本题</BaseButton>
             <BaseButton v-if="!hasNextMain" variant="success" @click="finishSession">结束面试</BaseButton>
+            <BaseButton variant="ghost" :disabled="evalLoading" title="已提交的作答与分数会自动保存在云端，稍后从本页「继续作答」接着练" @click="pauseAndSaveSession">
+              暂停并稍后继续
+            </BaseButton>
           </div>
 
           <!-- E-09：评分失败 → 页面内一条提示 + 原地重试（答案与附图已保留，无需重录） -->
@@ -668,6 +671,8 @@ async function resumeSession(targetId: string) {
       return
     }
     sessionId.value = targetId
+    // 已进入续做答题：清掉设置页的「未完成面试」入口缓存，避免结束面试返回设置页后仍显示旧提示
+    ongoingSession.value = null
     questions.value = qs
     planCount.value = qs.length
     // E-02：落点 = 首个未作答的题；若全部已作答，落到最后一题（那里才有「结束面试」入口）。
@@ -1574,10 +1579,14 @@ async function finishSession() {
       // P3-03：在 resetSession() 清空 questions/historyAnsweredCount 之前先算好抬头口径
       // P1-7：题量按计划题量统计，追问单独注明，避免把追问算成「本场第 6 题」
       const followUpCount = questions.value.filter((q) => q.isFollowUp).length
+      // 口径互不重叠：sessionEvals 在续做时已包含历史已答题，故「本次作答」只计新增部分
+      // （本次新作答 = 当前已评总数 - 进入时已答历史数），避免「本次 1 + 历史 1 = 2」重复计数。
+      const historyN = Math.min(historyAnsweredCount.value, sessionEvals.value.length)
+      const newN = Math.max(0, sessionEvals.value.length - historyN)
       reportScopeText.value = buildScopeText(
         planCount.value || questions.value.length,
-        sessionEvals.value.length,
-        historyAnsweredCount.value,
+        newN,
+        historyN,
       ) + (followUpCount > 0 ? ` · 含追问 ${followUpCount}` : '')
       reportOpen.value = true
       // 拉取历史成绩用于“多轮对比”展示（在当前会话 id 被清空前传入）
@@ -1613,6 +1622,34 @@ function resetSession() {
   streamContent.value = ''
   persistWarned.value = false
   historyAnsweredCount.value = 0
+  // 重新从服务端拉取未完成会话：刚结束的会话已 FINISHED，提示不会残留；
+  // 若强制退出且后端未保存结束状态，仍按真实状态提示可继续作答。
+  void loadOngoingSession()
+}
+
+/** 模拟面试「暂停并稍后继续 / 保存退出」：已作答题目均已在提交评分时落库，本地退回设置页并置顶该场续做入口 */
+async function pauseAndSaveSession() {
+  if (!sessionId.value || evalLoading.value) return
+  if (userAnswer.value.trim() && !evalResult.value) {
+    try {
+      await ElMessageBox.confirm(
+        '当前题目还有未提交的作答草稿，「保存并退出」只保留已提交并评分的作答，未提交草稿不会保存。确定先暂停吗？',
+        '暂停并稍后继续',
+        { confirmButtonText: '保存已提交进度并退出', cancelButtonText: '继续作答本题', type: 'info' },
+      )
+    } catch {
+      return
+    }
+  }
+  const sid = sessionId.value
+  const jd = jobDesc.value
+  const hasQuestions = questions.value.length > 0
+  resetSession()
+  // 优先把刚暂停的会话设为续做候选（后端状态仍为 ONGOING），立即就能一键接着练
+  if (hasQuestions) {
+    ongoingSession.value = { sessionId: sid, jobDescription: jd }
+  }
+  ElMessage.success('已保存并退出答题。已提交的作答分数均保留，点上方「继续作答」即可接着练')
 }
 
 /**

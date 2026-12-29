@@ -95,11 +95,12 @@
       </div>
 
       <div class="actions">
-        <BaseButton variant="gradient" :disabled="generating || !form.targetJob.trim()" @click="doCoach">
+        <BaseButton variant="gradient" :disabled="generating" @click="doCoach">
           {{ generating ? '正在生成…' : '生成谈薪建议' }}
         </BaseButton>
         <span class="hint">AI 生成，首次调用可能因后端冷启动需要 1–3 分钟；不会编造任何市场行情，也不会替你决定接或不接。</span>
       </div>
+      <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
     </section>
 
     <!-- ── 结果 ── -->
@@ -217,6 +218,7 @@ import {
 
 const form = reactive<SalaryForm>(emptySalaryForm())
 const generating = ref(false)
+const formError = ref('')
 const report = ref<SalaryReport | null>(null)
 
 const currentMode = computed(() => modeMeta(form.mode))
@@ -235,8 +237,11 @@ function toneOf(v: number | null): string {
 }
 
 async function doCoach(): Promise<void> {
+  if (generating.value) return
+  formError.value = ''
   const { payload, error } = buildSalaryPayload(form)
   if (error) {
+    formError.value = error
     ElMessage.warning(error)
     return
   }
@@ -251,7 +256,10 @@ async function doCoach(): Promise<void> {
     report.value = normalized
     ElMessage.success('建议已生成')
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '生成失败，请稍后重试'))
+    // 后端服务/冷启动故障如实提示服务原因，不误导用户去改输入内容
+    const msg = getErrMessage(e, '生成失败，请稍后重试')
+    formError.value = msg
+    ElMessage.error(msg)
   } finally {
     generating.value = false
   }
@@ -262,6 +270,13 @@ async function doCoach(): Promise<void> {
 .salary-page {
   max-width: 900px;
   margin: 0 auto;
+}
+
+.form-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--c-danger);
+  line-height: 1.5;
 }
 
 .card {

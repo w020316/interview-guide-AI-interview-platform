@@ -75,3 +75,51 @@ export function isParseFailed(record?: ResumeAnalysisLike | null): boolean {
   }
   return false
 }
+
+/**
+ * 从简历分析结果中提取「可执行的修改建议清单」，用于打通「简历分析 ↔ 模板编辑器」。
+ *
+ * 兼容三种入参：
+ * - 后端详情记录：`{ analysisResult: '{"improvements":[...]}' }`（analysisResult 为 JSON 字符串）
+ * - 已解析的分析 JSON 字符串
+ * - 分析对象本身：`{ improvements: [...], dimensions: [...] }`
+ * 汇总 improvements、各维度的 suggestion / suggestions，去重、剔除失败兜底串、上限 15 条。
+ */
+export function extractResumeAdvice(raw: unknown): string[] {
+  let root: unknown = raw
+  if (root && typeof root === 'object' && !Array.isArray(root)) {
+    const rec = root as Record<string, unknown>
+    if (typeof rec.analysisResult === 'string' && rec.analysisResult.trim()) root = rec.analysisResult
+    else if (rec.analysisResult && typeof rec.analysisResult === 'object') root = rec.analysisResult
+  }
+  if (typeof root === 'string') {
+    try { root = JSON.parse(root) } catch { return [] }
+  }
+  if (!root || typeof root !== 'object' || Array.isArray(root)) return []
+  const obj = root as Record<string, unknown>
+  const out: string[] = []
+  const push = (v: unknown) => {
+    let s = ''
+    if (typeof v === 'string') s = v.trim()
+    else if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>
+      const cand = o.suggestion ?? o.text ?? o.title ?? o.problem ?? o.improvement
+      if (typeof cand === 'string') s = cand.trim()
+    }
+    if (!s || s.includes(UNPARSEABLE_HINT) || s === AI_PARSE_FAILED) return
+    if (!out.includes(s) && out.length < 15) out.push(s)
+  }
+
+  if (Array.isArray(obj.improvements)) obj.improvements.forEach(push)
+  if (Array.isArray(obj.suggestions)) obj.suggestions.forEach(push)
+  if (Array.isArray(obj.dimensions)) {
+    for (const d of obj.dimensions) {
+      if (!d || typeof d !== 'object') continue
+      const dim = d as Record<string, unknown>
+      if (typeof dim.suggestion === 'string') push(dim.suggestion)
+      if (Array.isArray(dim.suggestions)) dim.suggestions.forEach(push)
+      if (Array.isArray(dim.improvements)) dim.improvements.forEach(push)
+    }
+  }
+  return out
+}

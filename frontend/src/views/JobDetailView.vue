@@ -69,6 +69,47 @@
         </div>
       </section>
 
+      <!-- 与列表详情弹窗同口径：地图搜索 / 内容体检 / 来源与申请入口诊断 -->
+      <section v-if="job.location" class="detail-section">
+        <h2>工作地点地图</h2>
+        <MapOpenLink :keyword="job.location" />
+      </section>
+
+      <JobPostingScanBlock v-if="detailScan" :report="detailScan" :company-name="job.companyName" :job-title="job.title" />
+
+      <section class="detail-section">
+        <h2>数据来源说明与申请入口诊断</h2>
+        <div class="trust-rows">
+          <div class="trust-row">
+            <span class="trust-key">来源渠道</span>
+            <span class="trust-val">{{ job.platform || '未知来源' }}</span>
+          </div>
+          <div class="trust-row">
+            <span class="trust-key">来源类型</span>
+            <span class="trust-val">
+              <span class="tag-pill">{{ trustOf(job).kindLabel }}</span>
+              <span class="trust-note">{{ trustOf(job).kindHint }}</span>
+            </span>
+          </div>
+          <div class="trust-row">
+            <span class="trust-key">有效期</span>
+            <span class="trust-val">
+              <span class="tag-pill" :class="{ 'is-warn': freshnessOf(job).urgent }">{{ freshnessOf(job).label }}</span>
+            </span>
+          </div>
+          <div class="trust-row">
+            <span class="trust-key">入口诊断</span>
+            <span class="trust-val">
+              <span class="tag-pill" :class="{ 'is-warn': !safeApplyUrl }">{{ trustOf(job).applyLabel }}</span>
+              <span class="trust-note">{{ applyDiagnosisText }}</span>
+            </span>
+          </div>
+        </div>
+        <p v-if="trustOf(job).needsVerify" class="trust-warn">
+          该岗位来自社区发帖且没有直达申请入口，岗位详情由发帖人提供，建议点开原始链接核实后再投递。
+        </p>
+      </section>
+
       <!-- JD 正文：保留换行（详情页的核心价值就是完整 JD） -->
       <section v-if="job.description" class="detail-section">
         <h2>岗位描述</h2>
@@ -91,22 +132,22 @@
 import JourneyArt from '../components/JourneyArt.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
-import { BaseButton, BaseTag, LoadErrorState } from '../components'
+import { BaseButton, BaseTag, LoadErrorState, MapOpenLink } from '../components'
+import JobPostingScanBlock from '../components/JobPostingScanBlock.vue'
 import { recruitTypeLabel } from '../utils/recruitType'
 import { safeExternalUrl } from '../utils/safeLink'
+import { isLoggedIn } from '../auth'
+import { jobTrust, jobFreshness, classifySource } from '../utils/jobTrust'
+import { scanJobPosting } from '../utils/jobPostingScan'
 
 /**
- * 岗位详情页（G-02，2026-10-30 质量循环）。
+ * 岗位详情页（公开可读，完整 JD + 可分享 URL）。
  *
- * ── 为什么要补这一页 ────────────────────────────────────────────────
- * 后端 `GET /api/jobs/{id}` 早已实现并有测试，但前端只有列表卡片 + 抽屉摘要，
- * 长 JD 被截断、分享只能分享列表页、SEG 落地还得自己找。这一页把「完整 JD + 可分享 URL」
- * 补上，且完全复用现成接口，零后端改动。
- *
- * ⚠️ 当前路由 `requiresAuth: true`：后端岗位详情接口在 `anyRequest().authenticated()` 之下，
- * 匿名访问会 401。若未来要对搜索引擎/未登录访客开放，需要同时调整 SecurityConfig 白名单。
+ * SecurityConfig 已对 GET `/api/jobs/**` permitAll，因此未登录访客可直接浏览 JD、
+ * 地图、内容体检、来源与申请入口诊断；仅收藏 / 加入投递计划等个人动作要求登录，
+ * 未登录点击时引导去登录，绝不匿名请求 `/api/jobs/favorite` 制造控制台 401。
  */
 
 interface JobDetail {
@@ -142,8 +183,51 @@ function jobId(): number {
   return Number(route.params.id)
 }
 
-/** 读取收藏状态（失败静默：动作条仍可用，点击时会给出错误提示） */
+const detailScan = computed(() => (job.value
+  ? scanJobPosting({
+      title: job.value.title,
+      companyName: job.value.companyName,
+      description: job.value.description ?? null,
+      requirements: job.value.requirements ?? null,
+      salary: job.value.salary ?? null,
+      applyUrl: job.value.applyUrl ?? null,
+    })
+  : null))
+const safeApplyUrl = computed(() => (job.value ? safeExternalUrl(job.value.applyUrl) : null))
+
+function trustOf(j: { platform?: string | null; applyUrl?: string | null }) {
+  return jobTrust(j.platform, j.applyUrl)
+}
+function freshnessOf(j: { deadline?: string | null; platform?: string | null }) {
+  return jobFreshness(j.deadline, new Date(), classifySource(j.platform))
+}
+const applyDiagnosisText = computed(() => {
+  const j = job.value
+  if (!j) return ''
+  const raw = (j.applyUrl || '').trim()
+  if (!raw) return '该岗位未附带直达申请链接：这不代表已下架，建议到来源渠道搜索「公司名 + 岗位名」核实。'
+  if (!safeApplyUrl.value) return '原始申请链接协议不合法（仅允许 http/https），已拦截直接跳转以防风险。'
+  if (trustOf(j).kind === 'community') return '链接指向社区招聘原帖而非官方投递表单，进入后请先核实帖内的投递方式与邮箱再投。'
+  return '链接通过 http/https 协议白名单校验，可新标签页打开官方申请入口；跳转后请核对域名是否为招聘方官网。'
+})
+
+async function promptLogin(action: string): Promise<boolean> {
+  return ElMessageBox.confirm(
+    `${action}需要先登录账号。登录成功后会回到当前岗位详情页。`,
+    '请先登录',
+    { confirmButtonText: '前往登录', cancelButtonText: '暂不', type: 'info' },
+  ).then(() => {
+    router.push({ path: '/login', query: { redirect: `/jobs/${jobId()}` } })
+    return true
+  }).catch(() => false)
+}
+
+/** 读取收藏状态（仅登录后请求，未登录不发匿名请求） */
 async function loadFavoriteState() {
+  if (!isLoggedIn()) {
+    favorited.value = false
+    return
+  }
   try {
     const res = (await api.get('/api/jobs/favorite')) as unknown as {
       items?: Array<{ jobId?: number }>
@@ -155,6 +239,10 @@ async function loadFavoriteState() {
 }
 
 async function toggleFavorite() {
+  if (!isLoggedIn()) {
+    await promptLogin('收藏岗位并接收截止提醒')
+    return
+  }
   favLoading.value = true
   try {
     const res = (await api.post('/api/jobs/favorite/toggle', { jobId: jobId() })) as unknown as {
@@ -172,6 +260,10 @@ async function toggleFavorite() {
 async function addToPlan() {
   // P2-21：防止双击造成重复请求与重复 toast
   if (planLoading.value || planned.value) return
+  if (!isLoggedIn()) {
+    await promptLogin('加入投递计划')
+    return
+  }
   planLoading.value = true
   try {
     await api.post('/api/application/draft', { jobId: jobId() })
@@ -333,6 +425,15 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 8px;
 }
+.tag-row :deep(*) { white-space: nowrap; }
+.trust-rows { display: flex; flex-direction: column; gap: 10px; }
+.trust-row { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; }
+.trust-key { flex: 0 0 68px; color: var(--c-text-tertiary); }
+.trust-val { flex: 1; color: var(--c-text); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.trust-note { color: var(--c-text-tertiary); font-size: 12px; line-height: 1.6; }
+.tag-pill { display: inline-block; padding: 2px 8px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); font-size: 12px; color: var(--c-text-secondary); }
+.tag-pill.is-warn { color: var(--c-warning); border-color: var(--c-warning-border); }
+.trust-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--c-warning-light); color: var(--c-text-secondary); font-size: 13px; line-height: 1.7; }
 
 /* 完整 JD 必须保留换行：列表/抽屉里被压成一段正是本页要解决的问题 */
 .detail-body {

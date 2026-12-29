@@ -149,7 +149,7 @@
         <h2 class="channel-title">渠道效果</h2>
         <span class="channel-hint">按来源统计回复情况——回复率高的渠道，值得多投一些</span>
       </div>
-      <div class="channel-scroll">
+      <div class="channel-scroll" tabindex="0" role="region" aria-label="渠道效果统计表（窄屏可左右滑动）">
         <table class="channel-table">
           <thead>
             <tr>
@@ -178,6 +178,7 @@
           </tbody>
         </table>
       </div>
+      <p class="table-foot-note">窄屏提示：表格较宽时可按住表格左右滑动查看「回复率 / 面试率」等右侧列。带「—」的比率表示计算基数为 0（如「已投出」为 0 时回复率尚无法定义），不代表真实的零转化率。</p>
     </section>
 
     <!-- P2-19：加载失败 ≠ 没有投递记录 -->
@@ -406,10 +407,21 @@
           把邮件 / 站内信原文粘贴进来，本地识别「公司 / 岗位 / 阶段 / 时间」。
           <b>识别完全在本机进行，不联网、不上传、不调用 AI</b>；识别结果需你确认后才写入。
         </div>
+        <details class="notice-example">
+          <summary>格式示例与识别技巧（展开查看，一键填入示例）</summary>
+          <ul>
+            <li><b>面试邀请</b>：「【字节跳动】您应聘的 Java 后端工程师 已进入面试环节，面试时间 2026-12-30 14:00，地点：北京/腾讯会议」</li>
+            <li><b>笔试通知</b>：「美团 校招 测试开发工程师 笔试邀请，请于 2026-12-30 19:00 前完成在线测评」</li>
+            <li><b>结果通知</b>：「感谢您应聘贵司产品助理岗位，很遗憾本次面试未通过 / 恭喜您已通过面试，进入 offer 审批阶段」</li>
+            <li>提示：原文同时包含<b>公司名、岗位名、阶段关键词（笔试/一面/二面/HR面/offer/拒信）和时间</b>时识别最完整。</li>
+          </ul>
+          <button type="button" class="link-btn" @click="fillNoticeExample">填入一条示例文本试试</button>
+        </details>
         <textarea v-model="noticeText" class="input ta" rows="5"
-          placeholder="例：【字节跳动】感谢您的投递，应聘的「Java 后端工程师」岗位已进入面试环节，面试时间 2026-09-05 14:00，地点：北京"></textarea>
+          placeholder="例：【字节跳动】感谢您的投递，应聘的「Java 后端工程师」岗位已进入面试环节，面试时间 2026-12-30 14:00，地点：北京"></textarea>
+        <p v-if="noticeInputError" class="notice-err" role="alert">{{ noticeInputError }}</p>
         <div class="modal-actions">
-          <BaseButton variant="gradient" :disabled="!noticeText.trim()" @click="runNoticeParse">识别</BaseButton>
+          <BaseButton variant="gradient" :disabled="false" @click="runNoticeParse">识别</BaseButton>
         </div>
 
         <template v-if="noticeResult">
@@ -453,14 +465,12 @@
             面试日历中已存在「同标题 + 同时刻」的日程，未重复创建（不静默去重，已在此明确提示）。
           </div>
 
-          <p v-if="noticeTargetId == null" style="font-size: 13px; color: var(--c-warning); margin: 8px 0 0;">
-            请先选择或创建一条投递记录后再确认写入
+          <p v-if="noticeTargetId == null || !noticeForm.stage" style="font-size: 13px; color: var(--c-warning); margin: 8px 0 0;">
+            {{ [noticeTargetId == null ? '请选择或创建一条投递记录' : '', !noticeForm.stage ? '请选择投递阶段' : ''].filter(Boolean).join('；') }}后再确认写入
           </p>
           <div class="modal-actions">
             <BaseButton variant="ghost" @click="noticeOpen = false">取消</BaseButton>
-            <BaseButton variant="gradient"
-              :disabled="noticePushing || !noticeForm.stage || noticeTargetId == null"
-              @click="confirmNotice">
+            <BaseButton variant="gradient" :disabled="noticePushing" @click="confirmNotice">
               {{ noticePushing ? '写入中…' : '确认写入' }}
             </BaseButton>
           </div>
@@ -492,11 +502,10 @@
           <label>投递链接<input v-model="manualForm.applyUrl" class="input" maxlength="500" placeholder="https://（可选）" /></label>
           <label>备注<input v-model="manualForm.note" class="input" maxlength="200" placeholder="内推人 / 渠道 / 面试反馈（可选）" /></label>
         </div>
+        <p v-if="manualError" class="notice-err" role="alert">{{ manualError }}</p>
         <div class="modal-actions">
           <BaseButton variant="ghost" @click="manualOpen = false">取消</BaseButton>
-          <BaseButton variant="gradient"
-            :disabled="manualSaving || !manualForm.companyName.trim() || !manualForm.title.trim()"
-            @click="submitManual">
+          <BaseButton variant="gradient" :disabled="manualSaving" @click="submitManual">
             {{ manualSaving ? '保存中…' : '保存记录' }}
           </BaseButton>
         </div>
@@ -513,6 +522,20 @@
         <div class="modal-sub">
           支持 <b>.xlsx / .xls / .csv / .tsv</b>，单次最多 {{ MAX_IMPORT_ROWS }} 行。
           <b>导入只写入本地台账，不代替你投递</b>。流程：选择文件 → 核对列映射 → 预览 → 确认导入。
+        </div>
+        <div class="import-guide">
+          <div class="import-guide-actions">
+            <BaseButton variant="ghost" size="sm" @click="downloadCsvTemplate">下载 CSV 导入模板</BaseButton>
+            <button type="button" class="link-btn" @click="importSpecOpen = !importSpecOpen">
+              {{ importSpecOpen ? '收起字段规范' : '查看字段规范与状态取值' }}
+            </button>
+          </div>
+          <div v-if="importSpecOpen" class="import-spec-body">
+            <p><b>必填列</b>：公司名称（别名：公司/企业/单位）、岗位名称（别名：岗位/职位/Title）；缺任一项该行为致命错误，整批阻止导入。</p>
+            <p><b>可选列</b>：工作地点、薪资、截止日期（格式 YYYY-MM-DD，如 2026-12-31）、投递链接（http/https 开头）、当前状态、备注。首行表头支持上方别名自动映射，导入前可在下方手动改列。</p>
+            <p><b>状态写法</b>：可直接填中文「待投递 / 计划中、已投递 / 已提交、已查看、有回复、已笔试 / 笔试、面试中 / 面试、Offer / 已录用、已淘汰 / 未通过 / 已拒绝、已放弃」，也支持英文编码（PLANNED / APPLIED / VIEWED / REPLIED / WRITTEN_TEST / INTERVIEW / OFFER / REJECTED / WITHDRAWN）；无法识别的状态会提示并按「待投递」导入。</p>
+            <p><b>编码与去重</b>：CSV 请用 UTF-8（含 BOM 亦可），逗号分隔；同公司+同岗位的历史导入行按规则合并或跳过，不会替你投递。</p>
+          </div>
         </div>
 
         <input type="file" :accept="IMPORT_ACCEPT" class="input" @change="onImportFile" />
@@ -1037,6 +1060,7 @@ const noticeText = ref('')
 const noticeResult = ref<NoticeParse | null>(null)
 const noticeTargetId = ref<number | null>(null)
 const noticePushing = ref(false)
+const noticeInputError = ref('')
 const noticeExistingEvent = ref(false)
 const noticeForm = reactive({ company: '', title: '', stage: '', interviewAt: '' })
 
@@ -1082,6 +1106,7 @@ function exportCsv() {
 function openNotice() {
   noticeOpen.value = true
   noticeText.value = ''
+  noticeInputError.value = ''
   noticeResult.value = null
   noticeTargetId.value = null
   noticeExistingEvent.value = false
@@ -1094,6 +1119,7 @@ function openNotice() {
 // ───────────────────────── 手动新增投递（P0-4） ─────────────────────────
 const manualOpen = ref(false)
 const manualSaving = ref(false)
+const manualError = ref('')
 /** 是否从「粘贴通知识别」弹窗跳转而来：保存后自动回填为目标记录 */
 const manualFromNotice = ref(false)
 const manualForm = ref({
@@ -1108,6 +1134,7 @@ const manualForm = ref({
 })
 
 function openManual(prefill?: { companyName?: string; title?: string; location?: string; status?: string }) {
+  manualError.value = ''
   manualFromNotice.value = false
   manualForm.value = {
     companyName: prefill?.companyName || '',
@@ -1124,6 +1151,7 @@ function openManual(prefill?: { companyName?: string; title?: string; location?:
 
 /** 从通知识别弹窗新建：带上已识别的公司 / 岗位 / 阶段，保存后自动选中该记录 */
 function openManualFromNotice() {
+  manualError.value = ''
   manualFromNotice.value = true
   manualForm.value = {
     companyName: noticeForm.company || '',
@@ -1140,42 +1168,76 @@ function openManualFromNotice() {
 
 async function submitManual() {
   if (manualSaving.value) return
-  if (!manualForm.value.companyName.trim() || !manualForm.value.title.trim()) {
-    ElMessage.warning('请填写公司名称与岗位名称')
+  manualError.value = ''
+  const company = manualForm.value.companyName.trim()
+  const title = manualForm.value.title.trim()
+  const url = manualForm.value.applyUrl.trim()
+  if (!company && !title) {
+    manualError.value = '请填写公司名称与岗位名称（均为必填）'
+  } else if (!company) {
+    manualError.value = '请填写公司名称（必填）'
+  } else if (!title) {
+    manualError.value = '请填写岗位名称（必填）'
+  } else if (company.length > 200 || title.length > 200) {
+    manualError.value = '公司名称或岗位名称超长（最多 200 字）'
+  } else if (url && !/^https?:\/\//i.test(url)) {
+    manualError.value = '投递链接格式不正确：需以 http:// 或 https:// 开头，也可留空'
+  }
+  if (manualError.value) {
+    ElMessage.warning(manualError.value)
     return
   }
   manualSaving.value = true
+  let created: Application | null = null
   try {
-    const created = (await api.post('/api/application/manual', {
-      companyName: manualForm.value.companyName.trim(),
-      title: manualForm.value.title.trim(),
+    created = (await api.post('/api/application/manual', {
+      companyName: company,
+      title,
       location: manualForm.value.location.trim() || undefined,
       salary: manualForm.value.salary.trim() || undefined,
       deadline: manualForm.value.deadline || undefined,
-      applyUrl: manualForm.value.applyUrl.trim() || undefined,
+      applyUrl: url || undefined,
       status: manualForm.value.status,
       note: manualForm.value.note.trim() || undefined,
     })) as unknown as Application
-    manualOpen.value = false
-    await load()
-    if (manualFromNotice.value && created?.id) {
-      // 回到通知识别弹窗：直接选中刚创建的记录，用户只需点「确认写入」
-      noticeTargetId.value = created.id
-      noticeForm.company = created.companyName
-      noticeForm.title = created.title
-      ElMessage.success('已创建投递记录，请确认写入')
-    } else {
-      ElMessage.success('已新增投递记录')
-    }
   } catch (e: unknown) {
-    ElMessage.error(getErrMessage(e, '新增投递记录失败'))
-  } finally {
+    manualError.value = getErrMessage(e, '新增投递记录失败，请稍后重试')
+    ElMessage.error(manualError.value)
     manualSaving.value = false
+    return
+  }
+  manualSaving.value = false
+  manualOpen.value = false
+  // 先把服务端返回的实体插到列表最前：立刻可见，随后用静默模式刷新统计/漏斗/列表
+  if (created && created.id != null) {
+    items.value = [created, ...items.value.filter((x) => x.id !== created!.id)]
+  }
+  await load(true)
+  if (manualFromNotice.value && created?.id) {
+    noticeTargetId.value = created.id
+    noticeForm.company = created.companyName
+    noticeForm.title = created.title
+    ElMessage.success('已创建投递记录，请确认写入')
+  } else {
+    ElMessage.success('已新增投递记录')
   }
 }
 
 /** 纯本地识别：调用期间 Network 面板不应出现任何 XHR */
+function fillNoticeExample() {
+  noticeText.value = '【字节跳动】感谢您的投递，您应聘的「Java 后端工程师」岗位已进入面试环节，面试时间 2026-12-30 14:00，地点：北京海淀（线上腾讯会议同步进行）'
+  noticeInputError.value = ''
+  runNoticeParse()
+}
+
 function runNoticeParse() {
+  if (!noticeText.value.trim()) {
+    noticeResult.value = null
+    noticeInputError.value = '请先粘贴邮件或站内信原文，或点上方「填入一条示例文本试试」'
+    ElMessage.warning(noticeInputError.value)
+    return
+  }
+  noticeInputError.value = ''
   const r = parseNotice(noticeText.value)
   noticeResult.value = r
   noticeExistingEvent.value = false
@@ -1291,6 +1353,26 @@ const importError = ref('')
 
 function resetImportMapping() {
   for (const k of Object.keys(importMapping)) delete (importMapping as Record<string, unknown>)[k]
+}
+
+const importSpecOpen = ref(false)
+
+function downloadCsvTemplate() {
+  const header = ['公司名称', '岗位名称', '工作地点', '薪资', '截止日期', '投递链接', '当前状态', '备注']
+  const sample = [
+    ['示例科技', 'Java 后端工程师', '深圳', '20-30K·14薪', '2026-12-31', 'https://example.com/careers/123', '已投递', '内推 / 官网投递'],
+    ['示例银行', '数据分析师', '上海', '面议', '2027-01-15', '', '待投递', '校招提前批'],
+  ]
+  const csv = toCsv([header, ...sample])
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = '投递记录导入模板.csv'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+  ElMessage.success('模板已下载：替换示例数据后选择该文件导入即可')
 }
 
 function openImport() {
@@ -1440,7 +1522,17 @@ function actionVariant(action: string) {
 </script>
 
 <style scoped>
-.app-page { max-width: 1080px; margin: 0 auto; }
+.app-page { max-width: 1080px; margin: 0 auto; min-width: 0; }
+.app-page .card { min-width: 0; }
+.table-foot-note { margin: 8px 0 0; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.6; }
+.notice-err { margin: 8px 0 0; font-size: 13px; color: var(--c-danger); line-height: 1.5; }
+.notice-example { margin: 8px 0; font-size: 12px; color: var(--c-text-secondary); line-height: 1.7; }
+.notice-example summary { cursor: pointer; color: var(--brand-primary); font-weight: 600; }
+.notice-example ul { margin: 6px 0; padding-left: 18px; }
+.import-guide { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-bg-alt); }
+.import-guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.import-spec-body { margin-top: 8px; font-size: 12px; color: var(--c-text-secondary); line-height: 1.7; }
+.import-spec-body p { margin: 4px 0; }
 .card { background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 18px 20px; margin-bottom: 16px; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; margin-bottom: 16px; }
@@ -1473,8 +1565,9 @@ function actionVariant(action: string) {
 .channel-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .channel-title { font-size: 15px; font-weight: 600; color: var(--c-text); margin: 0; }
 .channel-hint { font-size: 12px; color: var(--c-text-tertiary); }
-.channel-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.channel-scroll { overflow-x: auto; max-width: 100%; min-width: 0; -webkit-overflow-scrolling: touch; }
 .channel-table { width: 100%; min-width: 460px; border-collapse: collapse; font-size: 13px; }
+.channel-table th, .channel-table td { white-space: nowrap; }
 .channel-table th {
   text-align: right; font-weight: 500; font-size: 12px; color: var(--c-text-tertiary);
   padding: 6px 10px; border-bottom: 1px solid var(--c-border-light); white-space: nowrap;

@@ -32,7 +32,16 @@
             <path d="M12 7.5v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             <circle cx="12" cy="16.5" r="1.1" fill="currentColor"/>
           </svg>
-          <span>登录已过期，请重新登录</span>
+          <span>登录状态已过期，请重新登录后继续</span>
+        </div>
+
+        <!-- 未登录访问受保护页（带 redirect 但无 expired 参数）：与「登录已过期」明确区分 -->
+        <div v-else-if="loginRequiredTip" class="session-expired-tip" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 7.5v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>该页面需要登录后使用（你当前未登录），登录成功后将自动返回原页面</span>
         </div>
 
         <!-- 持久错误条（C13）：错误原因此前只通过 ElMessage 弹出，3 秒后消失，
@@ -225,11 +234,17 @@
           </button>
         </form>
 
-        <form v-if="isForgotPage" class="auth-form" @submit.prevent="forgotMode === 'code' ? handleResetByCode() : handleForgotReset()">
+        <form v-if="isForgotPage" class="auth-form" @submit.prevent="forgotMode === 'code' ? handleResetByCode() : handleForgotReset()" novalidate>
+          <!-- 邮件服务前置说明：服务未配置时直接告知并默认落到可用方式，杜绝「假成功发码」 -->
+          <div v-if="mailEnabled === false" class="mail-service-notice" role="note">
+            <b>邮件服务暂未开启：</b>平台当前未配置邮件通道，<b>无法发送重置验证码邮件</b>。
+            请直接使用下方「备用方式」（用户名 + 注册邮箱 + 新密码）重置；若提示需验证码或核验失败，请联系管理员邮箱
+            <a href="mailto:1181264839@qq.com">1181264839@qq.com</a>。
+          </div>
           <!-- v1.104.0：找回方式双模式 —— 邮箱验证码（推荐）优先，三要素核验降级为备用 -->
           <div class="filter-chips" style="margin-bottom: 14px;">
-            <button type="button" :class="{ active: forgotMode === 'code' }" @click="forgotMode = 'code'">邮箱验证码</button>
-            <button type="button" :class="{ active: forgotMode === 'legacy' }" @click="forgotMode = 'legacy'">备用方式</button>
+            <button type="button" :class="{ active: forgotMode === 'code' }" @click="switchForgotMode('code')">邮箱验证码</button>
+            <button type="button" :class="{ active: forgotMode === 'legacy' }" @click="switchForgotMode('legacy')">备用方式</button>
           </div>
 
           <template v-if="forgotMode === 'code'">
@@ -245,12 +260,13 @@
                 <input v-model="codeForm.code" type="text" inputmode="numeric" maxlength="6"
                   placeholder="6 位数字验证码" autocomplete="one-time-code" style="letter-spacing: 4px;" />
                 <button type="button" class="pwd-toggle" style="width: auto; padding: 0 10px; font-size: 12px;"
-                  :disabled="sendingCode || codeCountdown > 0 || !codeForm.username.trim()"
+                  :disabled="sendingCode || codeCountdown > 0"
                   @click="handleSendCode">
                   {{ sendingCode ? '发送中…' : codeCountdown > 0 ? `${codeCountdown}s` : '发送验证码' }}
                 </button>
               </div>
               <span v-if="codeSent" class="field-ok">已发送到 {{ codeSentTo }}，请查收（可能进入垃圾邮件）</span>
+              <p v-else class="submit-hint">验证码仅发送至已完成验证的注册邮箱，10 分钟有效；未收到请先检查垃圾邮件箱</p>
             </div>
             <div class="field">
               <label>新密码（6–64 位）</label>
@@ -268,7 +284,8 @@
               <span v-if="loading" class="spinner"></span>
               {{ loading ? '提交中...' : '重置密码' }}
             </button>
-            <p class="submit-hint">已验证邮箱需先获取验证码；仅当邮件服务未配置或邮箱未验证时，可切到「备用方式」用用户名 + 注册邮箱 + 新密码核验</p>
+            <p v-if="codeFormError" class="field-error" role="alert">{{ codeFormError }}</p>
+            <p class="submit-hint">已验证邮箱需先获取验证码；当邮件服务未配置或邮箱未验证时，请使用「备用方式」重置</p>
           </template>
 
           <template v-else>
@@ -393,6 +410,34 @@ const sessionExpired = computed(() => {
   return (Array.isArray(q) ? q[0] : q) === '1'
 })
 
+/** 带 redirect 但未过期：说明「访问受保护页需登录」，而不是误报「登录已过期」 */
+const loginRequiredTip = computed(() =>
+  !isForgotPage.value && !!route.query.redirect && !sessionExpired.value,
+)
+
+const mailEnabled = ref<boolean | null>(null)
+let mailAutoSwitched = false
+
+function switchForgotMode(mode: 'code' | 'legacy') {
+  forgotMode.value = mode
+  lastError.value = ''
+  codeFormError.value = ''
+  codeSent.value = false
+}
+
+async function loadMailCapability() {
+  try {
+    const r = (await api.get('/api/auth/mail-capability')) as unknown as { enabled?: boolean }
+    mailEnabled.value = r?.enabled !== false
+    if (mailEnabled.value === false && !mailAutoSwitched) {
+      mailAutoSwitched = true
+      forgotMode.value = 'legacy'
+    }
+  } catch {
+    mailEnabled.value = null
+  }
+}
+
 // 新增交互状态
 const showLoginPwd = ref(false)
 const showRegPwd = ref(false)
@@ -493,6 +538,15 @@ onMounted(() => {
   }
   // GitHub OAuth 入口可用性（v1.105.x）：后端未配置 client_id/secret 时返回 enabled:false
   loadGithubAvailability()
+  if (isForgotPage.value) loadMailCapability()
+})
+
+watch(isForgotPage, (v) => {
+  if (v) {
+    loadMailCapability()
+  } else {
+    lastError.value = ''
+  }
 })
 
 // ── GitHub OAuth 登录（v1.105.x，缺失功能清单 #3）──
@@ -601,16 +655,24 @@ async function handleForgotReset() {
   lastError.value = ''
   const { username, email, newPassword, confirmPassword } = forgotForm.value
   if (!username.trim() || !email.trim() || !newPassword) {
-    lastError.value = '请填写用户名、注册邮箱和新密码'
+    lastError.value = '请填写用户名、注册邮箱和新密码（确认密码也需填写）'
+    ElMessage.warning(lastError.value)
+    return
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    lastError.value = '注册邮箱格式不正确，请检查是否包含 @ 与域名'
+    ElMessage.warning(lastError.value)
     return
   }
   if (newPassword !== confirmPassword) {
     lastError.value = '两次输入的新密码不一致'
+    ElMessage.warning(lastError.value)
     return
   }
   const weakReason = validatePassword(newPassword, username.trim())
   if (weakReason) {
     lastError.value = weakReason
+    ElMessage.warning(lastError.value)
     return
   }
   loading.value = true
@@ -652,35 +714,63 @@ const codeSent = ref(false)
 const codeSentTo = ref('')
 const codeCountdown = ref(0)
 const sendingCode = ref(false)
+const codeFormError = ref('')
 let codeTimer: ReturnType<typeof setInterval> | undefined
+
+function startCodeCountdown() {
+  codeCountdown.value = 60
+  if (codeTimer) clearInterval(codeTimer)
+  codeTimer = setInterval(() => {
+    codeCountdown.value--
+    if (codeCountdown.value <= 0 && codeTimer) {
+      clearInterval(codeTimer)
+      codeTimer = undefined
+    }
+  }, 1000)
+}
 
 async function handleSendCode() {
   const { username } = codeForm.value
+  codeFormError.value = ''
+  lastError.value = ''
+  codeSent.value = false
   if (!username.trim()) {
+    codeFormError.value = '请先填写需要找回的用户名，再点击发送验证码'
     ElMessage.warning('请先填写用户名')
     return
   }
+  if (mailEnabled.value === false) {
+    codeFormError.value = '当前邮件服务未开启，无法发送验证码邮件。请点击上方「备用方式」直接重置。'
+    ElMessage.warning(codeFormError.value)
+    return
+  }
   sendingCode.value = true
-  lastError.value = ''
   try {
     const data = (await api.post('/api/auth/forgot-password-code', {
       username: username.trim(),
-    })) as unknown as { sent?: boolean; emailMasked?: string }
-    // 统一成功文案（防枚举）：无论账号是否存在，响应同构
+    })) as unknown as { sent?: boolean; cooldown?: boolean; emailMasked?: string; reason?: string }
+    const mask = (data?.emailMasked || '').trim()
+    // 严防假成功：只有后端明确真实发出（sent=true 且非占位掩码）才展示「已发送」
+    const isRealSent = data?.sent === true && !!mask && !mask.includes('@***')
+    if (!isRealSent) {
+      codeFormError.value = '验证码邮件未发出（账号不存在、邮箱未验证或邮件通道异常），请改用「备用方式」重置'
+      ElMessage.warning(codeFormError.value)
+      return
+    }
+    if (data.cooldown) {
+      codeSentTo.value = mask
+      codeFormError.value = `距离上次发送不足 60 秒，请直接查收最近一封发往 ${mask} 的邮件（未重新发送新邮件）`
+      startCodeCountdown()
+      ElMessage.info(codeFormError.value)
+      return
+    }
     codeSent.value = true
-    codeSentTo.value = data?.emailMasked || '注册邮箱'
-    codeCountdown.value = 60
-    if (codeTimer) clearInterval(codeTimer)
-    codeTimer = setInterval(() => {
-      codeCountdown.value--
-      if (codeCountdown.value <= 0 && codeTimer) {
-        clearInterval(codeTimer)
-        codeTimer = undefined
-      }
-    }, 1000)
-    ElMessage.success(`验证码已发送到 ${codeSentTo.value}，10 分钟内有效`)
+    codeSentTo.value = mask
+    startCodeCountdown()
+    ElMessage.success(`验证码已发送到 ${mask}，10 分钟内有效（如未收到请查垃圾邮件）`)
   } catch (e: unknown) {
-    const msg = getErrMessage(e, '发送验证码失败')
+    const msg = getErrMessage(e, '发送验证码失败，请稍后重试或改用「备用方式」')
+    codeFormError.value = msg
     lastError.value = msg
     ElMessage.error(msg)
   } finally {
@@ -691,21 +781,31 @@ async function handleSendCode() {
 async function handleResetByCode() {
   lastError.value = ''
   const { username, code, newPassword, confirmPassword } = codeForm.value
-  if (!username.trim() || !code.trim() || !newPassword) {
-    lastError.value = '请填写用户名、验证码和新密码'
+  codeFormError.value = ''
+  if (!username.trim() || !code.trim() || !newPassword || !confirmPassword) {
+    const msg = '请完整填写用户名、6 位验证码、新密码与确认密码'
+    codeFormError.value = msg
+    lastError.value = msg
+    ElMessage.warning(msg)
     return
   }
   if (!/^\d{6}$/.test(code.trim())) {
-    lastError.value = '验证码为 6 位数字'
+    codeFormError.value = '验证码格式不正确：应为 6 位数字'
+    lastError.value = codeFormError.value
+    ElMessage.warning(codeFormError.value)
     return
   }
   if (newPassword !== confirmPassword) {
-    lastError.value = '两次输入的新密码不一致'
+    codeFormError.value = '两次输入的新密码不一致，请重新核对'
+    lastError.value = codeFormError.value
+    ElMessage.warning(codeFormError.value)
     return
   }
   const weakReason = validatePassword(newPassword, username.trim())
   if (weakReason) {
+    codeFormError.value = weakReason
     lastError.value = weakReason
+    ElMessage.warning(weakReason)
     return
   }
   loading.value = true
@@ -875,6 +975,20 @@ async function handleRegister() {
 }
 .session-expired-tip svg {
   flex: 0 0 auto;
+}
+
+.mail-service-notice {
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text);
+  background: var(--c-warning-light);
+  border: 1px solid var(--c-warning-border);
+  border-radius: var(--radius-md);
+}
+.mail-service-notice a {
+  color: var(--brand-primary);
 }
 
 .auth-error-tip {

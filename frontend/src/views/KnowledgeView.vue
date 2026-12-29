@@ -12,6 +12,9 @@
           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <span>{{ ragStatus.notice || '知识库暂时不可用，AI 将基于通用知识作答。' }}</span>
+      <button type="button" class="link-btn rag-retry-btn" :disabled="ragChecking" @click="retryRagStatus">
+        {{ ragChecking ? '检测中…' : '重试连接' }}
+      </button>
     </div>
 
     <!-- Tab 切换 -->
@@ -35,6 +38,12 @@
           <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
         导入知识
+      </button>
+      <button :class="{ active: tab === 'manage' }" @click="switchTab('manage')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        我的条目
       </button>
       <button :class="{ active: tab === 'wrong' }" @click="switchTab('wrong')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -60,24 +69,48 @@
       </div>
       <div class="search-actions">
         <BaseButton variant="gradient" :loading="searchLoading"
-          :disabled="searchLoading || !searchQuery.trim()" @click="searchKnowledge">
+          :disabled="searchLoading" @click="searchKnowledge">
           {{ searchLoading ? '检索中…' : '检索' }}
         </BaseButton>
         <span class="search-hint">只在知识库里找相似片段，不生成回答 —— 不消耗 AI 额度。</span>
       </div>
+      <p v-if="searchEmptyInput" class="search-input-err" role="alert">{{ searchEmptyInput }}</p>
 
-      <div v-if="searchError" class="search-error" role="alert">{{ searchError }}</div>
+      <div v-if="searchError" class="search-error" role="alert">
+        <div>{{ searchError }}</div>
+        <div class="search-error-actions">
+          <BaseButton variant="ghost" size="sm" :loading="searchLoading" @click="searchKnowledge">重试检索</BaseButton>
+          <span class="search-fallback-note">
+            {{ searchHits.length > 0
+              ? '下方暂时保留了上次检索成功的结果供参考（非本次实时结果）。'
+              : '也可切到「我的条目」直接浏览已导入的原文，或等检索层恢复后再试。' }}
+          </span>
+        </div>
+      </div>
 
       <div v-if="searched && !searchLoading && !searchError && !searchHits.length" class="search-empty">
         知识库里没有匹配的内容。换个说法试试，或到「导入知识」补一条。
       </div>
 
+      <div v-if="ownedSearchHits.length" class="batch-bar">
+        <label class="batch-check"><input type="checkbox" :checked="allOwnedSearchSelected" @change="toggleSelectAllSearch" /> 全选本次我的条目（{{ ownedSearchHits.length }}）</label>
+        <span>已选 {{ selectedSearchIds.length }} 条</span>
+        <BaseButton variant="ghost" size="sm" :disabled="batchBusy || selectedSearchIds.length === 0" @click="batchRemove(selectedSearchIds, 'search')">
+          {{ batchBusy ? '删除中…' : '批量删除已选' }}
+        </BaseButton>
+      </div>
+
       <div v-if="searchHits.length" class="search-list">
         <div v-for="(h, i) in searchHits" :key="h.id || i" class="search-item">
           <div class="search-item-head">
+            <label v-if="h.owned && h.id" class="head-check" title="选中后可批量删除">
+              <input type="checkbox" :checked="selectedSearchIds.includes(h.id)" @change="toggleOneSearchId(h.id)" />
+            </label>
             <span class="search-rank">#{{ i + 1 }}</span>
+            <span class="cat-badge">{{ h.category || '通用' }}</span>
             <span class="search-sim">相似度 {{ formatSimilarity(h.similarity) }}</span>
-            <!-- G-01：只有本人导入的条目才可删除（共享知识不可删） -->
+            <!-- G-01：只有本人导入的条目才可编辑/删除（共享知识不可改） -->
+            <button v-if="h.owned && h.id" class="link-btn" type="button" @click="openEditItem(h)">编辑</button>
             <button
               v-if="h.owned && h.id"
               class="link-btn"
@@ -119,10 +152,10 @@
 
     <!-- 导入知识 -->
     <div v-else-if="tab === 'import'" class="import-section fade-in">
-      <!-- v1.99.0：检索层不可用时在导入入口如实说明，避免「导入成功但检索不到」的困惑 -->
+      <!-- v1.99.0：检索层不可用时如实说明真实后果（向量化失败不会假成功保存） -->
       <div v-if="ragStatus && !ragStatus.available" class="rag-import-notice" role="status">
-        <span>注意：知识库检索层当前不可用（通常是检索服务暂时波动）。现在导入的内容会保存下来，
-        但可能暂时检索不到；待检索层恢复后无需重新导入。</span>
+        <span>注意：知识库向量服务当前处于降级状态（可能在冷启动）。导入依赖向量化，失败时会明确报错且不会写入半截数据；
+          建议先点右上角「重试连接」确认恢复后再导入。</span>
       </div>
       <div class="field-row">
         <label>分类 <span class="hint">可选</span></label>
@@ -301,6 +334,84 @@
         <div class="empty-text">暂无数据</div>
       </div>
     </div>
+    <!-- 我的条目管理：分类筛选/重命名、编辑、批量删除 -->
+    <div v-if="tab === 'manage'" class="manage-section fade-in">
+      <div class="manage-head">
+        <div>
+          <h3 class="manage-title">我导入的知识条目（共 {{ manageTotalOwned }} 条）</h3>
+          <p class="manage-sub">只显示你本人导入的内容，系统预置共享知识为只读；分类调整与批量删除即时生效。</p>
+        </div>
+        <BaseButton variant="ghost" size="sm" :disabled="manageLoading" @click="loadMyItems">{{ manageLoading ? '加载中…' : '刷新列表' }}</BaseButton>
+      </div>
+
+      <div v-if="manageError" class="search-error" role="alert">
+        {{ manageError }} <BaseButton variant="ghost" size="sm" @click="loadMyItems">重试</BaseButton>
+      </div>
+
+      <div v-if="manageCategories.length" class="cat-chip-row" role="group" aria-label="按分类筛选我的条目">
+        <button type="button" class="cat-chip" :class="{ active: manageCategory === '' }" @click="pickManageCategory('')">全部（{{ manageTotalOwned }}）</button>
+        <button v-for="c in manageCategories" :key="c.name" type="button" class="cat-chip" :class="{ active: manageCategory === c.name }" @click="pickManageCategory(c.name)">
+          {{ c.name }}（{{ c.count }}）
+        </button>
+      </div>
+
+      <div v-if="manageCategory" class="cat-rename-row">
+        <span>当前分类：<b>{{ manageCategory }}</b></span>
+        <BaseInput v-model="renameCategoryTo" placeholder="输入新分类名称" />
+        <BaseButton variant="ghost" size="sm" :disabled="catRenaming" @click="renameCategory">
+          {{ catRenaming ? '处理中…' : '重命名此分类下我的条目' }}
+        </BaseButton>
+      </div>
+
+      <div v-if="manageItems.length" class="batch-bar">
+        <label class="batch-check"><input type="checkbox" :checked="allManageSelected" @change="toggleSelectAllManage" /> 全选当前筛选结果</label>
+        <span>已选 {{ manageSelectedIds.length }} 条</span>
+        <BaseButton variant="ghost" size="sm" :disabled="batchBusy || manageSelectedIds.length === 0" @click="batchRemove(manageSelectedIds, 'manage')">
+          {{ batchBusy ? '删除中…' : '批量删除已选' }}
+        </BaseButton>
+      </div>
+
+      <div v-if="!manageLoading && !manageError && !manageItems.length" class="search-empty">
+        {{ manageCategory ? `「${manageCategory}」分类下暂无条目` : '你还没有导入任何个人知识条目，可先到「导入知识」添加。' }}
+        <div style="margin-top: 10px;"><BaseButton variant="ghost" size="sm" @click="switchTab('import')">前往导入知识</BaseButton></div>
+      </div>
+
+      <div class="search-list">
+        <div v-for="it in manageItems" :key="it.id" class="search-item">
+          <div class="search-item-head">
+            <label class="head-check" title="选中后可批量删除">
+              <input type="checkbox" :checked="manageSelectedIds.includes(it.id)" @change="toggleOneManageId(it.id)" />
+            </label>
+            <span class="cat-badge">{{ it.category }}</span>
+            <button class="link-btn" type="button" @click="openEditItem(it)">编辑</button>
+            <button class="link-btn" type="button" :disabled="batchBusy" @click="removeDoc(it.id)">删除</button>
+          </div>
+          <div class="search-content">{{ it.content }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 编辑知识条目弹窗 -->
+    <Teleport to="body">
+      <div v-if="editOpen" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="kb-edit-title" @click.self="closeEditModal">
+        <div class="kb-modal">
+          <h3 id="kb-edit-title" class="kb-modal-title">编辑知识条目</h3>
+          <label class="edit-label">分类（不超过 60 字）
+            <input v-model="editCategory" class="edit-input" maxlength="60" placeholder="如：Spring、Java 基础" />
+          </label>
+          <label class="edit-label">知识内容（必填，最多 8192 字）
+            <textarea v-model="editContent" class="edit-input edit-textarea" rows="8" maxlength="8192" placeholder="输入知识点正文"></textarea>
+          </label>
+          <p v-if="editError" class="edit-err" role="alert">{{ editError }}</p>
+          <div class="edit-actions">
+            <BaseButton variant="ghost" :disabled="editSaving" @click="closeEditModal">取消</BaseButton>
+            <BaseButton variant="gradient" :loading="editSaving" :disabled="editSaving" @click="saveEditItem">
+              {{ editSaving ? '保存中…' : '保存修改' }}
+            </BaseButton>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -322,7 +433,7 @@ import { BaseButton, BaseInput, BaseTextarea, LoadErrorState } from '../componen
 import { parseSearchHits, formatSimilarity, type SearchHit } from '../utils/knowledgeSearch'
 import { asArray } from '../utils/safeData'
 
-type Tab = 'ask' | 'search' | 'import' | 'wrong' | 'summary'
+type Tab = 'ask' | 'search' | 'import' | 'manage' | 'wrong' | 'summary'
 const tab = ref<Tab>('ask')
 
 // ── 快速检索（G7）──
@@ -330,13 +441,32 @@ const searchQuery = ref('')
 const searchLoading = ref(false)
 const searchHits = ref<SearchHit[]>([])
 const searchError = ref('')
+const searchEmptyInput = ref('')
 /** 区分「还没搜过」与「搜过但没结果」——后者才显示空态文案 */
 const searched = ref(false)
 
+const ownedSearchHits = computed(() => searchHits.value.filter((h) => h.owned && h.id))
+const allOwnedSearchSelected = computed(() =>
+  ownedSearchHits.value.length > 0 && ownedSearchHits.value.every((h) => selectedSearchIds.value.includes(h.id)))
+const selectedSearchIds = ref<string[]>([])
+const batchBusy = ref(false)
+
+function toggleOneSearchId(id: string) {
+  selectedSearchIds.value = selectedSearchIds.value.includes(id)
+    ? selectedSearchIds.value.filter((x) => x !== id)
+    : [...selectedSearchIds.value, id]
+}
+function toggleSelectAllSearch(ev: Event) {
+  const checked = (ev.target as HTMLInputElement).checked
+  selectedSearchIds.value = checked ? ownedSearchHits.value.map((h) => h.id) : []
+}
+
 async function searchKnowledge() {
   const q = searchQuery.value.trim()
+  searchEmptyInput.value = ''
   if (!q) {
-    ElMessage.warning('请输入要检索的内容')
+    searchEmptyInput.value = '请输入要检索的关键词或知识点描述（例如：HashMap 扩容机制）'
+    ElMessage.warning(searchEmptyInput.value)
     return
   }
   searchLoading.value = true
@@ -346,11 +476,165 @@ async function searchKnowledge() {
     const raw = await api.get('/api/knowledge/search', { params: { query: q, topK: 5 } })
     searchHits.value = parseSearchHits(raw)
     searched.value = true
+    selectedSearchIds.value = []
+    void loadRagStatus()
   } catch (e: unknown) {
-    searchError.value = getErrMessage(e, '检索失败，请稍后再试')
-    searchHits.value = []
+    // 降级兜底：保留上次检索成功的结果供用户参考，同时给出明确故障说明与重试入口
+    searchError.value = getErrMessage(e, '检索失败，可能是向量服务正在冷启动，请稍后重试')
+    searched.value = true
+    ElMessage.warning(searchError.value)
   } finally {
     searchLoading.value = false
+  }
+}
+
+// ── 我的条目管理（编辑 / 分类 / 批量删除）──
+interface MyKnowledgeItem { id: string; content: string; category: string }
+const manageItems = ref<MyKnowledgeItem[]>([])
+const manageCategories = ref<Array<{ name: string; count: number }>>([])
+const manageTotalOwned = ref(0)
+const manageLoading = ref(false)
+const manageError = ref('')
+const manageCategory = ref('')
+const manageSelectedIds = ref<string[]>([])
+const renameCategoryTo = ref('')
+const catRenaming = ref(false)
+
+const allManageSelected = computed(() =>
+  manageItems.value.length > 0 && manageItems.value.every((it) => manageSelectedIds.value.includes(it.id)))
+
+async function loadMyItems() {
+  manageLoading.value = true
+  manageError.value = ''
+  try {
+    const data = await api.get('/api/knowledge/my-items', {
+      params: { category: manageCategory.value || undefined, limit: 200 },
+    }) as unknown as {
+      items?: MyKnowledgeItem[]
+      categories?: Array<{ name: string; count: number }>
+      totalOwned?: number
+    }
+    manageItems.value = asArray<MyKnowledgeItem>(data?.items)
+    manageCategories.value = asArray<{ name: string; count: number }>(data?.categories)
+    manageTotalOwned.value = Number(data?.totalOwned) || 0
+    manageSelectedIds.value = []
+  } catch (e: unknown) {
+    manageError.value = getErrMessage(e, '加载我的知识条目失败，请重试')
+  } finally {
+    manageLoading.value = false
+  }
+}
+
+function pickManageCategory(name: string) {
+  manageCategory.value = name
+  renameCategoryTo.value = ''
+  void loadMyItems()
+}
+function toggleOneManageId(id: string) {
+  manageSelectedIds.value = manageSelectedIds.value.includes(id)
+    ? manageSelectedIds.value.filter((x) => x !== id)
+    : [...manageSelectedIds.value, id]
+}
+function toggleSelectAllManage(ev: Event) {
+  const checked = (ev.target as HTMLInputElement).checked
+  manageSelectedIds.value = checked ? manageItems.value.map((it) => it.id) : []
+}
+
+async function batchRemove(ids: string[], from: 'search' | 'manage') {
+  const unique = Array.from(new Set(ids))
+  if (!unique.length || batchBusy.value) return
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${unique.length} 条知识条目吗？删除后将不再出现在检索结果中，且不可恢复。`, '批量删除知识', {
+      type: 'warning', confirmButtonText: '删除所选', cancelButtonText: '取消',
+    })
+  } catch { return }
+  batchBusy.value = true
+  try {
+    const r = await api.post('/api/knowledge/batch-delete', { ids: unique }) as unknown as { removed?: number }
+    const removedSet = new Set(unique)
+    searchHits.value = searchHits.value.filter((h) => !removedSet.has(h.id))
+    manageItems.value = manageItems.value.filter((it) => !removedSet.has(it.id))
+    selectedSearchIds.value = []
+    manageSelectedIds.value = []
+    ElMessage.success(`已删除 ${r?.removed ?? unique.length} 条知识`)
+    void loadRagStatus()
+    if (from === 'manage' || tab.value === 'manage') await loadMyItems()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '批量删除失败，请稍后重试'))
+  } finally {
+    batchBusy.value = false
+  }
+}
+
+async function renameCategory() {
+  const from = manageCategory.value
+  const to = renameCategoryTo.value.trim()
+  if (!to) {
+    ElMessage.warning('请填写新分类名称后再重命名')
+    return
+  }
+  if (to.length > 60) {
+    ElMessage.warning('分类名称不能超过 60 个字')
+    return
+  }
+  if (catRenaming.value) return
+  catRenaming.value = true
+  try {
+    const r = await api.put('/api/knowledge/category/rename', { from, to }) as unknown as { updated?: number }
+    ElMessage.success(`已将 ${r?.updated ?? 0} 条知识的分类改为「${to}」`)
+    manageCategory.value = to
+    renameCategoryTo.value = ''
+    await loadMyItems()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '分类重命名失败，请稍后重试'))
+  } finally {
+    catRenaming.value = false
+  }
+}
+
+// ── 编辑弹窗 ──
+const editOpen = ref(false)
+const editId = ref('')
+const editContent = ref('')
+const editCategory = ref('')
+const editError = ref('')
+const editSaving = ref(false)
+
+function openEditItem(item: { id: string; content: string; category?: string }) {
+  editId.value = item.id
+  editContent.value = item.content
+  editCategory.value = item.category || '通用'
+  editError.value = ''
+  editOpen.value = true
+}
+function closeEditModal() {
+  if (editSaving.value) return
+  editOpen.value = false
+}
+async function saveEditItem() {
+  if (editSaving.value) return
+  editError.value = ''
+  if (!editContent.value.trim()) {
+    editError.value = '知识内容不能为空，请填写正文后再保存'
+    ElMessage.warning(editError.value)
+    return
+  }
+  editSaving.value = true
+  try {
+    const content = editContent.value.trim()
+    const category = editCategory.value.trim() || '通用'
+    await api.put(`/api/knowledge/${encodeURIComponent(editId.value)}`, { content, category })
+    editOpen.value = false
+    ElMessage.success('知识条目已保存更新')
+    // 同步本地展示，避免等重新检索
+    searchHits.value = searchHits.value.map((h) => h.id === editId.value ? { ...h, content, category } : h)
+    manageItems.value = manageItems.value.map((it) => it.id === editId.value ? { ...it, content, category } : it)
+    if (tab.value === 'manage') void loadMyItems()
+  } catch (e: unknown) {
+    editError.value = getErrMessage(e, '保存失败，请稍后重试')
+    ElMessage.error(editError.value)
+  } finally {
+    editSaving.value = false
   }
 }
 
@@ -509,6 +793,7 @@ async function importKnowledge() {
 /** 切换到错题/汇总 Tab 时自动加载数据 */
 /** 知识库可用状态（v1.34.1 UX P3-5）：让"库不可用"这件事对用户可见 */
 const ragStatus = ref<{ available: boolean; documents: number; notice?: string } | null>(null)
+const ragChecking = ref(false)
 
 async function loadRagStatus() {
   try {
@@ -517,6 +802,21 @@ async function loadRagStatus() {
   } catch {
     // 状态查询失败不影响主流程：静默即可，用户仍可正常提问
     ragStatus.value = null
+  }
+}
+
+async function retryRagStatus() {
+  if (ragChecking.value) return
+  ragChecking.value = true
+  try {
+    await loadRagStatus()
+    if (ragStatus.value?.available) {
+      ElMessage.success('知识库检索状态正常')
+    } else {
+      ElMessage.info('尚未恢复：向量服务可能仍在启动中，请过 30–60 秒再试')
+    }
+  } finally {
+    ragChecking.value = false
   }
 }
 
@@ -533,6 +833,8 @@ function switchTab(t: Tab) {
     loadWrong()
   } else if (t === 'summary' && !summary.value && !summaryLoading.value) {
     loadSummary()
+  } else if (t === 'manage') {
+    void loadMyItems()
   }
 }
 
@@ -556,9 +858,13 @@ async function removeDoc(docId: string) {
   try {
     await api.delete(`/api/knowledge/${encodeURIComponent(docId)}`)
     ElMessage.success('已删除')
-    // 局部移除 + 重新检索，保证列表与后端一致
+    // 局部移除（后端已同步清检索缓存，刷新不会再搜出已删条目）
     searchHits.value = searchHits.value.filter((h) => h.id !== docId)
+    manageItems.value = manageItems.value.filter((it) => it.id !== docId)
+    selectedSearchIds.value = selectedSearchIds.value.filter((id) => id !== docId)
+    manageSelectedIds.value = manageSelectedIds.value.filter((id) => id !== docId)
     void loadRagStatus()
+    if (tab.value === 'manage') void loadMyItems()
   } catch (e: unknown) {
     ElMessage.error(getErrMessage(e, '删除失败'))
   }
@@ -618,6 +924,36 @@ function formatTime(t?: string) {
 </script>
 
 <style scoped>
+.rag-retry-btn { margin-left: auto; flex-shrink: 0; white-space: nowrap; }
+.knowledge-page .tab-switch { flex-wrap: wrap; }
+.knowledge-page .tab-switch button { white-space: nowrap; flex: 0 0 auto; }
+.search-input-err { margin: 8px 0 0; font-size: 13px; color: var(--c-danger); }
+.search-error { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin: 10px 0; border: 1px solid var(--c-danger-border); border-radius: var(--radius-md); background: var(--c-danger-light); color: var(--c-text); font-size: 13px; line-height: 1.6; }
+.search-error-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.search-fallback-note { font-size: 12px; color: var(--c-text-secondary); }
+.batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; margin: 10px 0; border-radius: var(--radius-md); background: var(--c-bg-alt); font-size: 12px; color: var(--c-text-secondary); }
+.batch-check, .head-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.head-check input, .batch-check input { accent-color: var(--brand-primary); cursor: pointer; }
+.cat-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-full); background: var(--c-bg-alt); color: var(--c-text-secondary); font-size: 12px; }
+.search-item-head { flex-wrap: wrap; }
+.manage-section { padding: 20px; border: 1px solid var(--c-border-light); border-radius: var(--radius-lg); background: var(--c-surface); }
+.manage-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.manage-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--c-text); }
+.manage-sub { margin: 0; font-size: 12px; color: var(--c-text-tertiary); line-height: 1.6; }
+.cat-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.cat-chip { padding: 5px 12px; border-radius: var(--radius-full); border: 1px solid var(--c-border); background: transparent; color: var(--c-text-secondary); font-size: 12px; cursor: pointer; }
+.cat-chip.active { border-color: var(--brand-primary); background: var(--brand-primary-50); color: var(--brand-primary); font-weight: 600; }
+.cat-rename-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; margin-bottom: 8px; border-radius: var(--radius-md); background: var(--c-bg-alt); font-size: 12px; }
+.cat-rename-row :deep(.base-input) { flex: 1; min-width: 160px; }
+.modal-mask { position: fixed; inset: 0; z-index: var(--z-modal); background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.kb-modal { width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; background: var(--c-surface); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-md); }
+.kb-modal-title { margin: 0 0 16px; font-size: 18px; font-weight: 600; color: var(--c-text); }
+.edit-label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 13px; color: var(--c-text-secondary); }
+.edit-input { width: 100%; padding: 9px 12px; font-family: inherit; font-size: 14px; color: var(--c-text); background: var(--c-bg-alt); border: 1px solid var(--c-border); border-radius: var(--radius-md); box-sizing: border-box; }
+.edit-textarea { resize: vertical; line-height: 1.6; }
+.edit-err { margin: 0 0 10px; font-size: 13px; color: var(--c-danger); }
+.edit-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
 .knowledge-page {
   max-width: 900px;
   margin: 0 auto;

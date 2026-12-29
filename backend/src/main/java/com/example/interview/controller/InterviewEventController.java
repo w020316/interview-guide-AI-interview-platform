@@ -36,6 +36,10 @@ public class InterviewEventController {
     @Autowired
     private JobApplicationService applicationService;
 
+    /** 日程提醒（新增 48h 内日程时立即生成首条提醒，未到窗口的由每小时扫描兜底） */
+    @Autowired(required = false)
+    private com.example.interview.service.NotificationService notificationService;
+
     /**
      * 日历状态合法取值（第六轮 P1-04，v1.47.0）。
      *
@@ -150,7 +154,17 @@ public class InterviewEventController {
                 .status(statusF.value())
                 .applicationId(applicationId)
                 .build();
-        return Result.success(eventService.create(userId, event));
+        InterviewEventEntity saved = eventService.create(userId, event);
+        // 即时触发一次该用户的 48h 日程提醒扫描：refId 去重保证同一场面试只提醒一次，
+        // 用户新增日程后即可在铃铛里看到提醒（不必干等每天固定分钟的那次扫描）。
+        if (notificationService != null && "UPCOMING".equals(saved.getStatus())) {
+            try {
+                notificationService.remindUpcomingEvents(userId);
+            } catch (Exception ignore) {
+                // 通知失败不影响日程创建主链路
+            }
+        }
+        return Result.success(saved);
     }
 
     /**

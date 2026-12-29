@@ -47,9 +47,52 @@ public class GithubOAuthService {
     public record GithubProfile(String githubId, String login, String email) {}
 
     /** 换 token / 拉用户信息失败（网络、code 无效、配置错误） */
+    /** OAuth 失败分类（前端回调页据此区分取消/过期/冲突等场景并给出对应操作指引） */
+    public enum OAuthFailReason {
+        CANCELLED, STATE_EXPIRED, STATE_INVALID, ACCOUNT_CONFLICT, CODE_INVALID, DISABLED, UPSTREAM_ERROR
+    }
+
     public static class OAuthExchangeException extends RuntimeException {
+        private final OAuthFailReason reason;
+
         public OAuthExchangeException(String message) {
+            this(message, inferReason(message));
+        }
+
+        public OAuthExchangeException(String message, OAuthFailReason reason) {
             super(message);
+            this.reason = reason == null ? OAuthFailReason.UPSTREAM_ERROR : reason;
+        }
+
+        public OAuthFailReason getReason() {
+            return reason;
+        }
+
+        public String hint() {
+            return switch (reason) {
+                case CANCELLED -> "你在 GitHub 页面取消了授权，没有授予任何权限。可以重新发起 GitHub 登录，或改用账号密码登录。";
+                case STATE_EXPIRED -> "授权状态已超过 10 分钟有效期。请回到登录页重新点击「使用 GitHub 登录」，不要在旧授权页停留过久。";
+                case STATE_INVALID -> "授权状态无效或已被使用（例如刷新了回调页、重复打开同一链接）。请从登录页重新发起一次 GitHub 登录。";
+                case ACCOUNT_CONFLICT -> "该 GitHub 账号或邮箱已关联其他平台账号。请先用原方式（账号密码）登录，在「个人中心 → 第三方账号绑定」解绑/调整，或联系管理员协助合并。";
+                case CODE_INVALID -> "授权码无效或已被使用（授权码只能用一次且很快过期）。请重新从登录页发起 GitHub 登录。";
+                case DISABLED -> "平台当前未开启 GitHub 登录，请直接使用账号密码登录或注册。";
+                case UPSTREAM_ERROR -> "GitHub 服务或网络暂时波动，请稍后重试；若多次失败可使用账号密码登录并联系客服。";
+            };
+        }
+
+        private static OAuthFailReason inferReason(String msg) {
+            String m = msg == null ? "" : msg;
+            if (m.contains("未配置")) return OAuthFailReason.DISABLED;
+            if (m.contains("state") || m.contains("绑定请求")) {
+                return m.contains("过期") ? OAuthFailReason.STATE_EXPIRED : OAuthFailReason.STATE_INVALID;
+            }
+            if (m.contains("已绑定") || m.contains("绑定其他") || m.contains("冲突") || m.contains("用户名分配")) {
+                return OAuthFailReason.ACCOUNT_CONFLICT;
+            }
+            if (m.contains("授权码") || m.contains("code") || m.contains("授权失败")) {
+                return OAuthFailReason.CODE_INVALID;
+            }
+            return OAuthFailReason.UPSTREAM_ERROR;
         }
     }
 

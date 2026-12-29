@@ -287,9 +287,11 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(com.example.interview.service.GithubOAuthService.OAuthExchangeException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Void> handleOAuthExchange(com.example.interview.service.GithubOAuthService.OAuthExchangeException ex) {
-        log.warn("GitHub OAuth 登录失败：{}", ex.getMessage());
-        return Result.error(400, ex.getMessage());
+    public Result<java.util.Map<String, Object>> handleOAuthExchange(com.example.interview.service.GithubOAuthService.OAuthExchangeException ex) {
+        log.warn("GitHub OAuth 登录失败（{}）：{}", ex.getReason(), ex.getMessage());
+        return Result.error(400, ex.getMessage(), java.util.Map.of(
+                "reason", ex.getReason().name(),
+                "hint", ex.hint()));
     }
 
     @ExceptionHandler(RuntimeException.class)

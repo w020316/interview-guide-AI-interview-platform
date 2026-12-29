@@ -72,7 +72,7 @@ export interface SessionRecoveryDecision {
   /** action === 'redirect-login' 时的回跳地址（含 redirect 查询串） */
   redirectTo?: string
   /** 判定原因，便于日志与测试断言 */
-  reason: 'valid' | 'on-login-page' | 'expired' | 'public-route'
+  reason: 'valid' | 'on-login-page' | 'expired' | 'public-route' | 'login-required'
 }
 
 /**
@@ -112,10 +112,16 @@ export function evaluateSessionRecovery(
   if (token && isPublic) {
     return { action: 'clear-and-stay', reason: 'public-route' }
   }
-  // 受保护路径（无论 token 缺失还是失效）→ 清会话并带 redirect 跳登录。
-  // 跳转地址统一由 `sessionExpiry.buildSessionExpiredLoginUrl` 构造（带 `expired=1`），
-  // 与 api 拦截器的 401 兜底共用同一约定，避免两处各写一遍、改一处漏一处。
+  // 受保护路径：区分「从未登录（没有 token）」与「登录已过期（持有失效 token）」。
+  // 未登录访客跳登录只带 redirect，不带 expired=1 —— 避免没登录过的人被提示「登录已过期」。
   const target = redirect && redirect.length > 0 ? redirect : pathname
+  if (!token) {
+    return {
+      action: 'redirect-login',
+      redirectTo: `${LOGIN_PATH}?redirect=${encodeURIComponent(target)}`,
+      reason: 'login-required',
+    }
+  }
   return {
     action: 'redirect-login',
     redirectTo: buildSessionExpiredLoginUrl(target),
@@ -175,10 +181,12 @@ export function handleSessionRecovery(hooks: SessionGuardHooks = {}): SessionRec
 
   if (decision.action === 'redirect-login' && decision.redirectTo) {
     onClear()
-    // 提示的真正送达由登录页完成（读 URL 上的 SESSION_EXPIRED_FLAG）。
+    // 提示的真正送达由登录页完成（读 URL 上的 SESSION_EXPIRED_FLAG / redirect）。
     // 这里的 onNotify 只是「尽力而为」：若跳转被推迟（标签页仍被节流），
     // 用户至少有机会看到一句说明。默认实现交给调用方，避免无谓地引入 UI 依赖。
-    if (hooks.onNotify) onNotify(SESSION_EXPIRED_MESSAGE)
+    if (hooks.onNotify) {
+      onNotify(decision.reason === 'expired' ? SESSION_EXPIRED_MESSAGE : '该页面需要登录后访问')
+    }
     onRedirect(decision.redirectTo)
   }
 
@@ -187,6 +195,8 @@ export function handleSessionRecovery(hooks: SessionGuardHooks = {}): SessionRec
 
 /** 幂等安装标记，避免热更新 / 重复调用时叠加监听器 */
 let installed = false
+/** 已安装监听器的解绑函数（供卸载 / 测试重置真正移除监听，而不是只改布尔标志） */
+let uninstallGuard: (() => void) | null = null
 
 /**
  * 安装「会话过期恢复」守卫（幂等）。
@@ -220,9 +230,15 @@ export function installSessionGuard(): void {
   if (win?.addEventListener) {
     win.addEventListener('focus', onFocus)
   }
+  uninstallGuard = () => {
+    if (doc?.removeEventListener) doc.removeEventListener('visibilitychange', onVisible)
+    if (win?.removeEventListener) win.removeEventListener('focus', onFocus)
+  }
 }
 
-/** 仅供测试重置安装状态 */
+/** 仅供测试重置安装状态（真正移除已注册的监听器，避免跨用例残留叠加） */
 export function __resetSessionGuardForTest(): void {
+  uninstallGuard?.()
+  uninstallGuard = null
   installed = false
 }
