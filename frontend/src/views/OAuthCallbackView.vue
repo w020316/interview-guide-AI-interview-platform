@@ -85,7 +85,9 @@ onMounted(async () => {
   const code = String(route.query.code || '')
   if (!code || !oauthState) {
     reason.value = 'STATE_INVALID'
-    fail('链接缺少授权参数（可能是直接打开了回调地址或参数被截断）。')
+    // 缺失功能 #2：直接打开回调地址是「无参数访问」，不是服务故障；
+    // 提示里说明 GitHub 登录的正常入口与暂未开放时的替代方式。
+    fail('这不是有效的 GitHub 登录回跳链接（正常流程应从登录页的「使用 GitHub 登录」按钮发起）。若登录页未显示该入口，说明 GitHub 登录服务暂未开放，请先使用账号密码登录。')
     return
   }
   if (bindMode.value) {

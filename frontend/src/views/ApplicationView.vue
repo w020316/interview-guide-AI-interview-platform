@@ -621,6 +621,7 @@ import api, { getErrMessage } from '../api'
 import { BaseButton, BaseTag, LoadErrorState, MapOpenLink } from '../components'
 import AiWaitHint from '../components/AiWaitHint.vue'
 import { useAiWait } from '../utils/aiWait'
+import { useEscClose } from '../utils/escClose'
 import ApplicationInsightsCard from '../components/ApplicationInsightsCard.vue'
 import { normalizeInsights, type ApplicationInsights } from '../utils/applicationInsights'
 import { EMPTY } from '../utils/format'
@@ -718,6 +719,8 @@ const busyId = ref<number | null>(null)
 const timeline = ref<TimelineData | null>(null)
 
 const tailorTarget = ref<Application | null>(null)
+// Esc 关闭（问题4）：与 el-dialog 弹窗的键盘行为保持一致
+useEscClose(computed(() => tailorTarget.value != null), () => { tailorTarget.value = null })
 const tailorResume = ref('')
 const tailorDetail = ref('')
 const tailoring = ref(false)
@@ -920,6 +923,8 @@ interface ApplyKit {
 }
 
 const kitTarget = ref<Application | null>(null)
+// Esc 关闭（问题4）：投递助手弹窗与其它手写弹窗键盘行为统一
+useEscClose(computed(() => kitTarget.value != null), () => { if (!kitLoading.value) closeApplyKit() })
 const kit = ref<ApplyKit | null>(null)
 const kitLoading = ref(false)
 const kitError = ref('')
@@ -1097,6 +1102,8 @@ function isExpired(a: Pick<Application, 'deadline'>): boolean {
 // 解析全部在本地完成（noticeParse.ts 零网络），写入复用既有 /status 与 /calendar/event 接口。
 
 const noticeOpen = ref(false)
+// Esc 关闭（问题4）：投递通知识别弹窗此前仅能点 × 关闭
+useEscClose(noticeOpen, () => { noticeOpen.value = false })
 const noticeText = ref('')
 const noticeResult = ref<NoticeParse | null>(null)
 const noticeTargetId = ref<number | null>(null)
@@ -1159,6 +1166,8 @@ function openNotice() {
 
 // ───────────────────────── 手动新增投递（P0-4） ─────────────────────────
 const manualOpen = ref(false)
+// Esc 关闭（问题4）
+useEscClose(manualOpen, () => { manualOpen.value = false })
 const manualSaving = ref(false)
 const manualError = ref('')
 const manualRetryAvailable = ref(false)
@@ -1382,6 +1391,8 @@ interface ImportResult {
 }
 
 const importOpen = ref(false)
+// Esc 关闭（问题4）：表格导入流程较长，直接关闭由 @click.self 的既有行为兜底，Esc 同步生效
+useEscClose(importOpen, () => { importOpen.value = false })
 const importFileName = ref('')
 const importKind = ref<SpreadsheetKind>('unknown')
 const importTable = ref<ParsedTable | null>(null)

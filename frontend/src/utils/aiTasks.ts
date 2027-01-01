@@ -71,6 +71,19 @@ const TASK_LABELS: ReadonlyArray<{ frag: string; label: string; route?: string }
 /** 完成通知的存活时长：到点自动消失，避免堆积 */
 export const DONE_TTL_MS = 60_000
 
+/**
+ * 「进行中」任务的硬性寿命上限（体验测试 2027-01-01 · 问题1）。
+ *
+ * <p><b>要解决的问题</b>：全站任何一条把任务登记进 running 却没走到响应拦截器收口的
+ * 路径（理论上不应存在，但校验失败/极端时序下出现过「简历分析中… 0s」跨 Tab 永久残留），
+ * 都会让右下角永远挂着一条假任务 —— 任务注册表没有过期机制，幽灵会一直活着。
+ *
+ * <p>上限取 AI_TIMEOUT（180s）+ 60s 缓冲：所有合法 AI 请求都应在此前收口
+ * （ axios 超时必然触发响应拦截器），超期即视为泄漏，由 runningTasks 计算属性
+ * 与 tick 清理双通道兜底收口为「已超时」失败通知。
+ */
+export const RUNNING_TASK_MAX_AGE_MS = 240_000
+
 const running = ref<AiTask[]>([])
 const done = ref<AiTask[]>([])
 let seq = 0
@@ -161,13 +174,35 @@ export function dismissAiTask(id: string): void {
   done.value = done.value.filter((t) => t.id !== id)
 }
 
+/**
+ * 把「超期未收口」的 running 任务收口为失败通知（泄漏兜底，问题1）。
+ * 正常链路（axios 响应/错误拦截器）都会在 AI_TIMEOUT 内 finishAiTask；
+ * 走到这里的任务一定是没有任何收口路径的幽灵。
+ */
+function expireStaleRunningTasks(at: number = nowMs()): void {
+  const stale = running.value.filter((t) => at - t.startedAt > RUNNING_TASK_MAX_AGE_MS)
+  if (!stale.length) return
+  for (const task of stale) {
+    task.finishedAt = nowMs()
+    task.ok = false
+    task.error = '任务状态异常超时，已自动清理；如未得到结果请重试'
+    done.value.push(task)
+  }
+  running.value = running.value.filter((t) => at - t.startedAt <= RUNNING_TASK_MAX_AGE_MS)
+}
+
 /** 清理超期完成通知（组件定时调用） */
 export function pruneDoneTasks(at: number = nowMs()): void {
+  expireStaleRunningTasks(at)
   done.value = done.value.filter((t) => t.finishedAt == null || at - t.finishedAt < DONE_TTL_MS)
 }
 
-/** 进行中的任务（只读） */
-export const runningTasks = computed<readonly AiTask[]>(() => running.value)
+/** 进行中的任务（只读）。计算属性内再做一次超期过滤：即使定时器被浏览器冻结（后台标签页），
+ *  下一次任何触达该列表的渲染也不会再展示幽灵任务（体验测试问题1「跨 Tab 残留 0s」兜底） */
+export const runningTasks = computed<readonly AiTask[]>(() => {
+  const at = nowMs()
+  return running.value.filter((t) => at - t.startedAt <= RUNNING_TASK_MAX_AGE_MS)
+})
 /** 完成通知（只读） */
 export const doneTasks = computed<readonly AiTask[]>(() => done.value)
 

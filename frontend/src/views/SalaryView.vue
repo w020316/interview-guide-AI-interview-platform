@@ -241,8 +241,9 @@ async function doCoach(): Promise<void> {
   formError.value = ''
   const { payload, error } = buildSalaryPayload(form)
   if (error) {
+    // 校验错误只走页面内联 formError（体验测试 2027-01-01 · 问题6）：
+    // 此前内联 + toast 双通道同时展示，同一句文案出现 2 条；内联紧邻按钮已足够即时。
     formError.value = error
-    ElMessage.warning(error)
     return
   }
   generating.value = true

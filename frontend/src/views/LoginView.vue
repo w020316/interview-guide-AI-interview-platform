@@ -217,7 +217,9 @@
           </div>
           <label class="agree-terms" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-tertiary); margin-bottom: 12px; cursor: pointer;">
             <input v-model="agreeTerms" type="checkbox" />
-            <span>我已阅读并同意《用户协议》和《隐私政策》</span>
+            <!-- 体验测试 2027-01-01 · 问题8：协议名此前是纯文本，注册时无法查看内容，
+                 只能滚到页脚找入口。现在点协议名直接打开与页脚同一份法务弹窗。 -->
+            <span>我已阅读并同意<button type="button" class="agree-link" @click.stop="openLegalDialog('terms')">《用户协议》</button>和<button type="button" class="agree-link" @click.stop="openLegalDialog('privacy')">《隐私政策》</button></span>
           </label>
           <!-- 动态缺失项提示：实时告诉用户还差哪几步；按钮不再因未填完而禁用，点击会给出内联原因 -->
           <p v-if="regMissingItems.length" class="submit-hint reg-missing-hint" aria-live="polite">
@@ -339,6 +341,10 @@
         </p>
       </div>
     </section>
+
+    <!-- 法务/帮助弹窗（问题8）：注册条款《用户协议》《隐私政策》点开同一份内容，
+         与页脚 App.vue 共享同一状态（utils/legalDialog.ts） -->
+    <LegalDialog v-model:visible="legalDialogVisible" :type="legalDialogType" />
   </div>
 </template>
 
@@ -347,6 +353,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import LegalDialog from '../components/LegalDialog.vue'
+import { legalDialogVisible, legalDialogType, openLegalDialog } from '../utils/legalDialog'
 
 /**
  * 忘记密码（v1.93.0）：从「登录/注册卡片里的第三个 Tab」改成独立页面 `/forgot-password`。
@@ -1159,6 +1167,19 @@ async function handleRegister() {
 /* v1.97.0：复选框改为主题化自绘。
  * 此前用原生 checkbox + accent-color：深色主题下未勾选时是纯白方块，
  * 在 #14100d 的卡片上亮得刺眼，且与全站圆角/发丝边框体系割裂。 */
+/* 注册条款链接（问题8）：协议名可点击打开法务弹窗，样式融入行内文本 */
+.agree-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--brand-primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.agree-link:hover { color: var(--brand-primary-hover); }
+.agree-link:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 .remember-me input[type="checkbox"],
 .agree-terms input[type="checkbox"] {
   appearance: none;

@@ -280,6 +280,7 @@
         <input v-model="userKeyword" class="search-input" placeholder="搜索用户名 / 邮箱" @keyup.enter="searchUsers" />
         <button class="ghost-btn" @click="searchUsers">搜索</button>
         <span class="tip">禁用会持久保存（重启后仍生效），用于长期封禁</span>
+        <span class="tip" title="管理员账号不支持在「个人中心 → 危险区」自助注销，避免误删管理入口；如需注销管理员账号，请先用其它管理员移除本账号管理员身份，或邮件联系 1181264839@qq.com 处理">管理员账号不支持自助注销，如需注销请邮件联系 1181264839@qq.com</span>
         <router-link to="/profile" class="ghost-btn self-pwd-link" title="在「个人中心 → 修改密码」凭原密码修改管理员自己的登录密码">修改我的管理员密码 →</router-link>
         <label class="tip test-filter-check">
           <input type="checkbox" v-model="excludeTestUsers" data-exclude-test-users @change="userPage = 0; fetchUsers()" />
@@ -299,7 +300,7 @@
               <td class="mono">{{ fmtDate(u.createdAt) }}</td>
               <td><span :class="u.banned ? 'badge-off' : 'badge-ok'">{{ u.banned ? '已禁用' : '正常' }}</span></td>
               <td class="ops">
-                <button class="mini-btn" :disabled="credentialLoadingId === u.id" data-credential-query title="查看该账号密码凭据状态（BCrypt 加密不可查明文）" @click="queryCredential(u)">密码查询</button>
+                <button class="mini-btn" :disabled="credentialLoadingId === u.id" data-credential-query title="查看该账号登录凭据状态（密码为 BCrypt 单向加密，任何角色都无法查看明文；遗忘密码请走「重置密码」）" @click="queryCredential(u)">凭据状态</button>
                 <button v-if="!isSelf(u)" class="mini-btn" data-reset-password title="重置该用户密码并使其全部旧登录失效" @click="openResetPassword(u)">重置密码</button>
                 <!-- P2-07：当前登录账号不给「禁用」入口——误点会立刻把自己锁在外面 -->
                 <span v-if="isSelf(u)" class="tip" title="不能禁用当前登录的管理员账号">当前账号</span>
@@ -489,7 +490,11 @@
         </div>
       </div>
       <p v-else-if="feedbackLoading" class="chart-empty">反馈加载中…</p>
-      <p v-else class="chart-empty">暂无反馈</p>
+      <!-- 空态引导（缺失内容 #8）：区分「该筛选下没有」与「没有任何反馈」，给出下一步 -->
+      <div v-else class="chart-empty">
+        <p v-if="feedbackStatus">当前筛选「{{ FEEDBACK_STATUS_LABELS[feedbackStatus] }}」下暂无反馈，可切回「全部」查看其它状态。</p>
+        <p v-else>暂无用户反馈。用户可通过页脚「意见反馈」提交问题与建议，提交后会出现在这里。</p>
+      </div>
     </section>
     <!-- 管理员重置用户密码弹窗（v2.2.2）：支持生成一次性临时密码或自定义密码 -->
     <el-dialog v-model="resetPwdVisible" title="重置用户密码" width="480px" align-center data-reset-pwd-dialog>
@@ -941,6 +946,9 @@ const feedbackStatus = ref('')
 const feedbackLoading = ref(false)
 const processingId = ref<number | null>(null)
 const replyDrafts = reactive<Record<number, string>>({})
+/** 请求序号（体验测试 2027-01-01 · 问题10）：快速切换筛选时，慢的旧响应回来
+ *  会覆盖新筛选的结果 —— 只有「最后一次发起」的响应才允许写入。 */
+let feedbackReqSeq = 0
 
 const FEEDBACK_TYPE_LABELS: Record<string, string> = {
   BUG: '问题反馈', IMPROVEMENT: '功能建议', OTHER: '其他',
@@ -950,15 +958,24 @@ const FEEDBACK_STATUS_LABELS: Record<string, string> = {
 }
 
 async function fetchFeedback() {
+  const seq = ++feedbackReqSeq
   feedbackLoading.value = true
   try {
-    feedback.value = (await api.get('/api/admin/feedback', {
-      params: feedbackStatus.value ? { status: feedbackStatus.value } : {},
+    // _ts 缓存穿透（问题10）：同参数重复请求在部分网络环境下可能命中浏览器缓存，
+    // 导致「切回已访问过的筛选状态不发请求、仍显示上一轮结果」。
+    const res = (await api.get('/api/admin/feedback', {
+      params: {
+        ...(feedbackStatus.value ? { status: feedbackStatus.value } : {}),
+        _ts: Date.now(),
+      },
     })) as unknown as FeedbackPage
+    if (seq !== feedbackReqSeq) return // 已有更新的筛选请求，丢弃本响应
+    feedback.value = res
   } catch (e) {
+    if (seq !== feedbackReqSeq) return
     ElMessage.error(getErrMessage(e, '获取反馈列表失败'))
   } finally {
-    feedbackLoading.value = false
+    if (seq === feedbackReqSeq) feedbackLoading.value = false
   }
 }
 
@@ -1262,9 +1279,12 @@ function isSelf(u: UserRow): boolean {
 }
 
 const TEST_NAME_PREFIXES = ['uxaudit_', 'qa_', 'e2e_', 'audit_', 'testuser_', 'diagtest', 'ux_full_', 'probe_', 'test_', 'qa_offergo_']
+// 体验测试 2027-01-01 · 问题12：线上列表仍有 测试账号abc、smoke_boot4b 未被识别。
+// 补充三类特征：中文名「测试」开头/含「测试」、smoke_ 冒烟批次、以 abc/123 等占位串结尾。
+const TEST_NAME_PATTERN = /(^测试|测试账号|smoke[_-]?\d|boot\d|abc\d?$)/
 function isTestUsername(username: string | null | undefined): boolean {
   const u = (username || '').toLowerCase()
-  return TEST_NAME_PREFIXES.some((p) => u.startsWith(p))
+  return TEST_NAME_PREFIXES.some((p) => u.startsWith(p)) || TEST_NAME_PATTERN.test(username || '')
 }
 
 async function deleteTestUser(u: UserRow) {
@@ -1334,7 +1354,7 @@ async function queryCredential(u: UserRow) {
         <p style="margin:0;"><strong>绑定邮箱：</strong>${yesNo(info.emailBound)}（已验证：${yesNo(info.emailVerified)}） ｜ <strong>令牌版本：</strong>${info.tokenVersion}</p>
         <p style="margin:10px 0 0;padding:8px 10px;border-radius:var(--radius-md);background:var(--c-bg-alt);color:var(--c-text-secondary);">${escapeHtml(info.notice)}</p>
       </div>`
-    await ElMessageBox.confirm(html, `密码凭据查询 - ${info.username}`, {
+    await ElMessageBox.confirm(html, `登录凭据状态 - ${info.username}（不含明文密码）`, {
       confirmButtonText: '前往重置密码',
       cancelButtonText: '关闭',
       dangerouslyUseHTMLString: true,

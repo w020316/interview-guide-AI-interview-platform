@@ -7,7 +7,15 @@ const { post, get, msgMock } = vi.hoisted(() => ({
   msgMock: { warning: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }))
 
-vi.mock('element-plus', () => ({ ElMessage: msgMock }))
+vi.mock('element-plus', () => ({
+  ElMessage: msgMock,
+  // LoginView 现挂载 LegalDialog（注册条款可点击，v2.2.4），测试需提供 ElDialog 桩
+  ElDialog: {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template: '<div v-if="modelValue" class="fake-legal-dialog"><slot /><slot name="footer" /></div>',
+  },
+}))
 vi.mock('../api', () => ({
   default: { post, get },
   getErrMessage: (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback),

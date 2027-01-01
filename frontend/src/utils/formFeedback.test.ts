@@ -41,17 +41,18 @@ describe('formFeedback 统一表单校验与即时反馈', () => {
     expect(firstValidationError(null, null)).toBeNull()
   })
 
-  it('showFormError 同时写入内联 ref 并弹出 toast', () => {
+  it('showFormError 同时写入内联 ref 并弹出 toast（grouping 去重）', () => {
     const inline = ref('')
     showFormError(inline, '请填写用户名')
     expect(inline.value).toBe('请填写用户名')
-    expect(ElMessage.warning).toHaveBeenCalledWith('请填写用户名')
+    // v2.2.4：options 形式携带 grouping，重复提交相同文案合并为一条
+    expect(ElMessage.warning).toHaveBeenCalledWith({ message: '请填写用户名', grouping: true })
     clearFormError(inline)
     expect(inline.value).toBe('')
   })
 
   it('showFormError level=error 使用错误 toast', () => {
     showFormError(null, '服务器开小差', 'error')
-    expect(ElMessage.error).toHaveBeenCalledWith('服务器开小差')
+    expect(ElMessage.error).toHaveBeenCalledWith({ message: '服务器开小差', grouping: true })
   })
 })

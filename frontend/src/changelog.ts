@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.2'
+export const CURRENT_VERSION = '2.2.4'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,26 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.4',
+    date: '2027-01-01',
+    time: '18:30',
+    title: '全站体验测试 13 项问题集中修复与协议独立页面',
+    tag: '问题修复',
+    summary: '修复校验失败残留「AI 分析中」、错误提示重复与残留、结束面试弹窗不关闭等高频问题；JD 拆解与简历分析增加最小长度校验；《用户协议》《隐私政策》支持独立页面访问与注册页直接查看。',
+    items: [
+      { text: '修复「AI 分析中/岗位分析中」跨页面残留：全局任务中心新增超时自动收口兜底，任何异常路径都不会再出现永远转圈的幽灵任务', level: 'user' },
+      { text: 'JD 拆解与简历分析新增最小长度校验（至少 50 字）：内容太短时明确提示下限并说明原因，不再让 AI 对几个字的输入虚构「隐性条件」「ATS 关键词」', level: 'user' },
+      { text: '修复模拟面试空提交提示残留：改为输入框下方内联错误，输入即清除、提交成功即清除；相同校验提示连续触发时自动合并为一条，不再刷出 2–4 条重复文案', level: 'user' },
+      { text: '修复「结束本场面试」确认弹窗连点后不关闭的问题：确认进行中时忽略重复触发', level: 'user' },
+      { text: '《用户协议》《隐私政策》注册页可直接点击查看；新增独立页面（/legal/terms、/legal/privacy），版本号与生效日期在页面留痕，可直链分享', level: 'user' },
+      { text: '投递通知识别、表格导入、日历事件、收藏对比、知识库编辑等弹窗支持按 Esc 关闭，与全站弹窗键盘行为统一', level: 'user' },
+      { text: '工作台首屏数据加载增加超时与自动重试：后端冷启动时不再长时间显示「累计练习 0 次」，加载失败可一键重试', level: 'user' },
+      { text: '管理后台反馈筛选快速切换不再串数据；空状态给出明确引导；测试账号识别规则扩充（含「测试账号*」「smoke_*」等命名）', level: 'user' },
+      { text: '管理后台「密码查询」更名「凭据状态」并在弹窗标题明确标注「不含明文密码」，消除可查看用户密码的误解（后端始终只返回 BCrypt 状态信息，从不返回明文）', level: 'user' },
+      { text: 'GitHub 登录回调页无参数直接访问时给出更清晰的解释与替代登录指引', level: 'user' },
+    ],
+  },
   {
     version: '2.2.2',
     date: '2026-12-29',

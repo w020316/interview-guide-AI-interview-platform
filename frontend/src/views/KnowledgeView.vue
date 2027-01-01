@@ -421,6 +421,7 @@ import WorkspaceLead from '../components/WorkspaceLead.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import renderMarkdown from '../utils/markdown'
+import { useEscClose } from '../utils/escClose'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
 import { getScoreColor } from '../utils/score'
 import {
@@ -595,6 +596,8 @@ async function renameCategory() {
 
 // ── 编辑弹窗 ──
 const editOpen = ref(false)
+// Esc 关闭（体验测试问题4）：知识库编辑弹窗键盘可达
+useEscClose(editOpen, () => { if (!editSaving.value) editOpen.value = false })
 const editId = ref('')
 const editContent = ref('')
 const editCategory = ref('')

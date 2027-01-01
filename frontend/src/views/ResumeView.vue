@@ -175,7 +175,7 @@
       <div v-else class="text-area">
         <div class="field-row">
           <label>简历内容</label>
-          <BaseTextarea v-model="resumeText" :rows="10" placeholder="粘贴你的简历文本..." />
+          <BaseTextarea v-model="resumeText" :rows="10" placeholder="粘贴你的简历文本（建议 50 字以上的完整简历正文）..." />
         </div>
         <TargetJobPicker v-model="targetJob" />
         <button class="btn-analyze" :disabled="loading" @click="analyzeText">
@@ -515,6 +515,7 @@ const {
   elapsedLabel: analyzeElapsedLabel,
   cancelVisible: analyzeCancelVisible,
   cancel: cancelAnalyze,
+  reset: resetAnalyze,
   run: runAnalyze,
 } = useAiWait()
 
@@ -937,9 +938,26 @@ function warnIfImageTruncated(data: unknown) {
 // 任何分析入口（开始分析、重新分析、上传后自动分析）启动时都收起岗位补全浮层
 watch(loading, (v) => { if (v) requestCloseTargetJobPicker() })
 
+/**
+ * 简历正文最小长度（体验测试 2027-01-01 · 问题3）。
+ * 低于下限直接前端拦截，不调用 AI：太短的文本（如只写 "abc"）做不出有效分析，
+ * 纯属浪费额度；提示里明确说明下限，回应「提示'请输入简历内容'也未说明字数下限」。
+ */
+const MIN_RESUME_LEN = 50
+
 async function analyzeText() {
   requestCloseTargetJobPicker()
-  if (!resumeText.value.trim()) return ElMessage.warning('请输入简历内容')
+  // 校验失败时必须把等待态一并复位：此前校验不通过时 analyzePhase 可能停留在
+  // 非 idle 状态，切 Tab 后页面底部残留「简历分析中…」幽灵等待条（问题1）。
+  const text = resumeText.value.trim()
+  if (!text) {
+    resetAnalyze()
+    return ElMessage.warning('请输入简历内容（支持粘贴至少 50 字的完整简历正文）')
+  }
+  if (text.length < MIN_RESUME_LEN) {
+    resetAnalyze()
+    return ElMessage.warning(`简历内容太短（当前 ${text.length} 字）：请粘贴至少 ${MIN_RESUME_LEN} 字的完整简历正文后再分析，内容太短无法做出有效评估`)
+  }
   loading.value = true
   result.value = ''
   try {

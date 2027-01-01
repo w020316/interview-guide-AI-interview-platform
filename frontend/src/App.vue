@@ -502,6 +502,11 @@ import FeedbackDialog from './components/FeedbackDialog.vue'
 import LegalDialog from './components/LegalDialog.vue'
 import type { LegalDocType } from './components/LegalDialog.vue'
 import { feedbackDialogVisible, openFeedbackDialog } from './utils/feedbackDialog'
+import {
+  legalDialogVisible as sharedLegalDialogVisible,
+  legalDialogType as sharedLegalDialogType,
+  openLegalDialog as sharedOpenLegalDialog,
+} from './utils/legalDialog'
 import AiTaskCenter from './components/AiTaskCenter.vue'
 import MyTasksDrawer from './components/MyTasksDrawer.vue'
 import RouteErrorBoundary from './components/RouteErrorBoundary.vue'
@@ -814,23 +819,25 @@ watch(
 
 /** 手动打开版本更新：用户主动查看，视为已读 */
 /**
- * 页脚法务/帮助弹窗（v2.2.3 重设计）。
+ * 页脚法务/帮助弹窗（v2.2.3 重设计 → v2.2.4 提取为共享单例）。
  *
  * 旧实现用 ElMessageBox.alert + dangerouslyUseHTMLString 凑合，弹窗不支持 Esc / 点遮罩
  * 关闭、无法做结构化排版（体验测试报告 高优 #4 / 缺失内容 #1、#5）。现改为独立组件
  * LegalDialog：结构化条款排版 + FAQ 问答卡片 + Esc/遮罩关闭 + 焦点管理（el-dialog 内建）。
+ *
+ * v2.2.4：状态与 openLegalDialog 移入 utils/legalDialog.ts 共享单例，
+ * 登录页注册表单的《用户协议》《隐私政策》也能打开同一弹窗（体验测试 问题8）。
  */
-const legalDialogVisible = ref(false)
-const legalDialogType = ref<LegalDocType>('terms')
+const legalDialogVisible = sharedLegalDialogVisible
+const legalDialogType = sharedLegalDialogType
 
-function openLegalDialog(type: LegalDocType) {
+function openLegalDialog(type: LegalDocType | 'feedback') {
   // P2-04（v2.2.0）：意见反馈直接打开可提交的表单弹窗；游客免登录可提交，不再强制导向登录页
   if (type === 'feedback') {
     openFeedbackDialog()
     return
   }
-  legalDialogType.value = type
-  legalDialogVisible.value = true
+  sharedOpenLegalDialog(type)
 }
 
 function openChangelog() {

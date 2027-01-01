@@ -359,6 +359,7 @@ const {
   elapsedLabel: jdElapsedLabel,
   cancelVisible: jdCancelVisible,
   cancel: cancelJd,
+  reset: resetJd,
   run: runJd,
 } = useAiWait()
 
@@ -629,8 +630,33 @@ async function importFromUrl() {
   }
 }
 
+/**
+ * JD 正文最小长度（体验测试 2027-01-01 · 问题3）。
+ * 只输入 "Java" 这类几个字的 JD 也会调 AI，产出的「隐性条件」「ATS 关键词」
+ * 全是模型对噪声文本的虚构 —— 既浪费额度又误导求职决策，必须在前端拦截。
+ * 50 字约等于一句完整职责描述；低于它 AI 无法做出可信拆解。
+ */
+const MIN_JD_LEN = 50
+
+/** 三个 Tab 共用的 JD 下限校验：过短即拦截，不发 AI 请求（问题3） */
+function guardJdMinLength(): boolean {
+  const jd = jdText.value.trim()
+  if (!jd) {
+    resetJd()
+    ElMessage.warning('请粘贴岗位描述（完整 JD 正文，至少 50 字）')
+    return false
+  }
+  if (jd.length < MIN_JD_LEN) {
+    resetJd()
+    ElMessage.warning(`JD 内容太短（当前 ${jd.length} 字）：请粘贴至少 ${MIN_JD_LEN} 字的完整岗位描述（岗位职责 + 任职要求），内容太少 AI 只能虚构，结果不可信`)
+    return false
+  }
+  return true
+}
+
 async function analyzeJd() {
-  if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
+  // 校验失败时复位等待态，避免切 Tab 后残留「岗位分析中…」幽灵提示（问题1）
+  if (!guardJdMinLength()) return
   if (!guardTextLength('jd')) return
   loading.value = true
   jdResult.value = null
@@ -663,7 +689,7 @@ async function analyzeJd() {
 
 // ── Tab 2: 差距诊断 ──
 async function diagnoseGap() {
-  if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
+  if (!guardJdMinLength()) return
   if (!resumeText.value.trim()) return ElMessage.warning('请粘贴简历内容')
   if (!guardTextLength('jd') || !guardTextLength('resume')) return
   gapLoading.value = true
@@ -695,7 +721,7 @@ async function diagnoseGap() {
 
 // ── Tab 3: 求职信 ──
 async function generateLetter() {
-  if (!jdText.value.trim()) return ElMessage.warning('请粘贴岗位描述')
+  if (!guardJdMinLength()) return
   if (!resumeText.value.trim()) return ElMessage.warning('请粘贴简历内容')
   if (!guardTextLength('jd') || !guardTextLength('resume')) return
   letterLoading.value = true

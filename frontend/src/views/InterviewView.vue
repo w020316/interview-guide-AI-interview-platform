@@ -186,6 +186,10 @@
           </div>
           <BaseTextarea v-model="userAnswer" :rows="6" placeholder="请输入你的回答，可结合项目经验展开…（Ctrl+Enter 提交，或用上方语音作答）"
             @keydown.ctrl.enter="submitAnswer" @keydown.meta.enter="submitAnswer" />
+          <!-- 内联空提交提示（体验测试 2027-01-01 · 问题2）：此前只弹 3 秒 toast，
+               自动化走查里观察到提示长期残留且不随成功提交清除；改为输入框下方
+               常驻内联错误，输入即清除、成功提交即清除。 -->
+          <p v-if="answerError" class="answer-inline-error" role="alert">{{ answerError }}</p>
 
           <!-- 多模态附图（v1.30.0）：上传代码截图/白板草图/证书，AI 结合图片评估 -->
           <div class="attach-bar">
@@ -517,6 +521,12 @@ const qIndex = ref(0)
 const userAnswer = ref('')
 const evalLoading = ref(false)
 const evalResult = ref<EvalResult | null>(null)
+/** 空提交内联错误（问题2）：输入内容变化或提交成功时自动清除，不残留 */
+const answerError = ref('')
+// 输入即清除内联错误 —— 错误文案只描述「此刻不能提交的原因」，原因消失文案就消失
+watch(userAnswer, () => { if (answerError.value) answerError.value = '' })
+/** 「结束本场」确认弹窗防重入标志（问题5）：确认未完成时忽略再次点击 */
+const finishConfirmBusy = ref(false)
 // E-09：评分失败的内联状态（含可重试按钮），替代两条重复 Toast
 const evalFailed = ref(false)
 const evalFailMsg = ref('')
@@ -1339,7 +1349,12 @@ function stopStream() {
 
 async function submitAnswer() {
   if (evalLoading.value) return // 防并发：Ctrl+Enter 可绕过按钮 disabled，此处兜底
-  if (!userAnswer.value.trim()) return ElMessage.warning('请输入回答')
+  // 空提交：内联错误（输入/成功即清除），不再用一闪而过又可能残留的 toast（问题2）
+  if (!userAnswer.value.trim()) {
+    answerError.value = '请输入回答后再提交：可结合项目经验展开，或使用语音作答'
+    return
+  }
+  answerError.value = ''
   // P1-06：在 await 之前**快照**被评估的题面、题号与作答。
   // 原实现在 await 之后继续读 currentQ.value —— 评估通常 3-15s，这期间用户点「下一题」
   // 就会把 A 题的回答与评分写到 B 题名下（历史回顾错配、A 题永远「未作答」，且事后无法自动修复）。
@@ -1604,19 +1619,28 @@ async function loadHistoryCompare(currentSessionId: string) {
 }
 
 async function confirmFinishEarly() {
-  const unanswered = Math.max(0, questions.value.length - sessionEvals.value.length)
-  if (unanswered > 0) {
-    try {
-      await ElMessageBox.confirm(
-        `还有 ${unanswered} 道题未作答，确定现在结束本场面试吗？`,
-        '结束面试',
-        { confirmButtonText: '确定结束', cancelButtonText: '继续答题', type: 'warning' }
-      )
-    } catch {
-      return
+  // 防重入（体验测试 2027-01-01 · 问题5）：连点/合成双击会排队两个 ElMessageBox，
+  // 取消第一个后第二个仍在屏幕上，表现为「点『继续答题』弹窗不关闭」。
+  // 进行中的确认未完成前忽略再次触发。
+  if (finishConfirmBusy.value) return
+  finishConfirmBusy.value = true
+  try {
+    const unanswered = Math.max(0, questions.value.length - sessionEvals.value.length)
+    if (unanswered > 0) {
+      try {
+        await ElMessageBox.confirm(
+          `还有 ${unanswered} 道题未作答，确定现在结束本场面试吗？`,
+          '结束面试',
+          { confirmButtonText: '确定结束', cancelButtonText: '继续答题', type: 'warning' }
+        )
+      } catch {
+        return
+      }
     }
+    await finishSession()
+  } finally {
+    finishConfirmBusy.value = false
   }
-  await finishSession()
 }
 
 onBeforeRouteLeave(async () => {
@@ -2706,5 +2730,12 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* 空提交内联错误（问题2）：紧贴答题输入框，输入/成功提交即清除 */
+.answer-inline-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-danger);
 }
 </style>

@@ -69,7 +69,7 @@
       <section class="desk-card">
         <header><h2>投递进展</h2><RouterLink to="/applications">打开看板</RouterLink></header>
         <p v-if="applicationsLoading" role="status">正在加载投递记录…</p>
-        <p v-else-if="applicationsError">投递记录暂时无法加载，请稍后再试。</p>
+        <p v-else-if="applicationsError">投递记录暂时无法加载，<button class="retry-btn" type="button" @click="loadApplications">重试</button>。</p>
         <div v-else-if="applications.length">
           <div v-for="app in applications.slice(0, 4)" :key="app.id" class="company">
             <span>{{ app.companyName || '未填写公司' }}<small>{{ app.title }} {{ app.location }}</small></span>
@@ -162,6 +162,67 @@ async function loadTodo() {
   } catch { todoError.value = '今日任务暂时无法加载。'; }
   finally { todoLoading.value = false }
 }
+/**
+ * 首屏数据兜底（体验测试 2027-01-01 · 问题9）。
+ *
+ * <p><b>要解决的问题</b>：首次登录进工作台偶发「累计练习 0 次 / 正在整理任务…」，
+ * 二次进入才有数据 —— Render 冷启动/慢响应时请求还在路上，页面已渲染出空态。
+ * 现在给每条首屏请求加 20s 超时（axios timeout）+ 自动重试一次（1.2s 退避），
+ * 大多数慢响应会在超时前返回；彻底失败时保留明确错误态与重试按钮，不再假装「0 次」。
+ */
+const FIRST_SCREEN_TIMEOUT_MS = 20_000
+async function getWithRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
+  let lastErr: unknown
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      lastErr = e
+      if (attempt < retries) await new Promise((r) => setTimeout(r, 1200))
+    }
+  }
+  throw lastErr
+}
+
+async function loadApplications() {
+  applicationsLoading.value = true
+  applicationsError.value = false
+  try {
+    const raw = await getWithRetry(() =>
+      api.get('/api/application/list', { timeout: FIRST_SCREEN_TIMEOUT_MS }))
+    const data = raw as unknown as { items?: ApplicationItem[] }
+    applications.value = Array.isArray(data) ? data as unknown as ApplicationItem[] : Array.isArray(data?.items) ? data.items : []
+  } catch {
+    applicationsError.value = true
+  } finally {
+    applicationsLoading.value = false
+  }
+}
+
+async function loadPreparationStats() {
+  const [resumeRaw, sessionRaw] = await Promise.all([
+    getWithRetry(() => api.get('/api/resume/history', { timeout: FIRST_SCREEN_TIMEOUT_MS })).catch(() => []),
+    getWithRetry(() => api.get('/api/session/list', { timeout: FIRST_SCREEN_TIMEOUT_MS })).catch(() => []),
+  ])
+  const resumes = Array.isArray(resumeRaw) ? resumeRaw as Array<{ overallScore?: number | null; analysisResult?: string; createdAt?: string; updatedAt?: string }> : []
+  const latest = resumes.find((item) => item?.overallScore != null)
+  if (latest) {
+    score.value = Math.max(0, Math.min(100, Number(latest.overallScore)))
+    scoreAt.value = latest.createdAt || latest.updatedAt || ''
+    try {
+      const parsed = JSON.parse(latest.analysisResult || '{}') as { dimensions?: Array<{ name?: string; score?: number }> }
+      const values = ['简历表达', '项目经历', '技能匹配'].map((label, i) => {
+        const key = ['表述', '项目', '技术'][i]
+        const dimension = parsed.dimensions?.find((item) => item.name?.includes(key))
+        const value = Number(dimension?.score)
+        return Number.isFinite(value) ? { label, value: Math.max(0, Math.min(100, value)) } : null
+      })
+      if (values.every(Boolean)) dimensions.value = values as Array<{ label: string; value: number }>
+    } catch { /* 未提供结构化维度时只展示总分 */ }
+  }
+  sessionCount.value = Array.isArray(sessionRaw) ? sessionRaw.length : 0
+}
+
 onMounted(async () => {
   if (!authState.token) {
     todoLoading.value = false
@@ -169,29 +230,8 @@ onMounted(async () => {
     return
   }
   void loadTodo()
-  const jobs = api.get('/api/application/list').then((raw) => {
-    const data = raw as unknown as { items?: ApplicationItem[] }
-    applications.value = Array.isArray(data) ? data as unknown as ApplicationItem[] : Array.isArray(data?.items) ? data.items : []
-  }).catch(() => { applicationsError.value = true }).finally(() => { applicationsLoading.value = false })
-  const stats = Promise.all([api.get('/api/resume/history').catch(() => []), api.get('/api/session/list').catch(() => [])]).then(([resumeRaw, sessionRaw]) => {
-    const resumes = Array.isArray(resumeRaw) ? resumeRaw as Array<{ overallScore?: number | null; analysisResult?: string; createdAt?: string; updatedAt?: string }> : []
-    const latest = resumes.find((item) => item?.overallScore != null)
-    if (latest) {
-      score.value = Math.max(0, Math.min(100, Number(latest.overallScore)))
-      scoreAt.value = latest.createdAt || latest.updatedAt || ''
-      try {
-        const parsed = JSON.parse(latest.analysisResult || '{}') as { dimensions?: Array<{ name?: string; score?: number }> }
-        const values = ['简历表达', '项目经历', '技能匹配'].map((label, i) => {
-          const key = ['表述', '项目', '技术'][i]
-          const dimension = parsed.dimensions?.find((item) => item.name?.includes(key))
-          const value = Number(dimension?.score)
-          return Number.isFinite(value) ? { label, value: Math.max(0, Math.min(100, value)) } : null
-        })
-        if (values.every(Boolean)) dimensions.value = values as Array<{ label: string; value: number }>
-      } catch { /* 未提供结构化维度时只展示总分 */ }
-    }
-    sessionCount.value = Array.isArray(sessionRaw) ? sessionRaw.length : 0
-  })
+  const jobs = loadApplications()
+  const stats = loadPreparationStats()
   await Promise.all([jobs, stats])
 })
 </script>
@@ -203,4 +243,16 @@ onMounted(async () => {
   line-height: 1.5;
   color: var(--c-text-tertiary);
 }
+/* 重试按钮（问题9）：首屏数据加载失败时的就近重试入口 */
+.retry-btn {
+  padding: 2px 10px;
+  margin: 0 4px;
+  font: inherit;
+  color: var(--brand-primary);
+  background: transparent;
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.retry-btn:hover { background: var(--brand-primary-50); }
 </style>

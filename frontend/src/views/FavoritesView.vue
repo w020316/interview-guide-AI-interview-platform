@@ -240,6 +240,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { EMPTY } from '../utils/format'
+import { useEscClose } from '../utils/escClose'
 import {
   COMPARE_MAX,
   PREFERENCE_FILTERS,
@@ -310,6 +311,8 @@ const jobFilter = ref<PreferenceFilter>('ALL')
 const prefBusy = ref<number | null>(null)
 const compareIds = ref<Array<string | number>>([])
 const compareOpen = ref(false)
+// Esc 关闭（体验测试问题4）：收藏对比弹窗键盘可达
+useEscClose(compareOpen, () => { compareOpen.value = false })
 
 const jobCounts = computed(() => preferenceCounts(jobFavorites.value))
 const filteredJobFavorites = computed(() =>

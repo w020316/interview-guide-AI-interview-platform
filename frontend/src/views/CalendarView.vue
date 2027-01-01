@@ -208,6 +208,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { isConflictError } from '../utils/httpError'
+import { useEscClose } from '../utils/escClose'
 import { BaseButton, BaseTag, MapOpenLink } from '../components'
 import {
   WEEKDAY_LABELS, fmtDateTime, isSameDate, monthMatrix,
@@ -248,6 +249,8 @@ const events = ref<CalendarEvent[]>([])
 const applications = ref<ApplicationOption[]>([])
 
 const showDialog = ref(false)
+// Esc 关闭（体验测试问题4）：日历事件弹窗此前仅支持点遮罩/×关闭
+useEscClose(showDialog, () => { if (!submitting.value) showDialog.value = false })
 const submitting = ref(false)
 const formError = ref('')
 const editingId = ref<number | null>(null)

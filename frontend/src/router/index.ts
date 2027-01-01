@@ -11,6 +11,10 @@ const routes = [
   { path: '/forgot-password', component: () => import('../views/LoginView.vue'), meta: { requiresAuth: false } },
   // v1.105.x：GitHub OAuth 回调页。必须公开可达（带 code 回来时用户尚未登录）
   { path: '/oauth/github', component: () => import('../views/OAuthCallbackView.vue'), meta: { requiresAuth: false } },
+  // v2.2.4：协议独立页面（体验测试缺失功能 #5）——可直链、可留档，内容与页脚弹窗同源
+  { path: '/legal/:type(terms|privacy)', component: () => import('../views/LegalPageView.vue'), meta: { requiresAuth: false } },
+  { path: '/terms', redirect: '/legal/terms' },
+  { path: '/privacy', redirect: '/legal/privacy' },
   { path: '/resume',    component: () => import('../views/ResumeView.vue'),    meta: { requiresAuth: true  } },
   { path: '/resume/history', component: () => import('../views/ResumeHistoryView.vue'), meta: { requiresAuth: true } },
   // v1.67.0：简历工作台（模板库 + 结构化编辑器 + 打印导出）
@@ -117,9 +121,13 @@ const ROUTE_TITLES: Record<string, string> = {
 router.afterEach((to) => {
   // P3-01（v1.113.0）：404 通配路由的 name 是 NotFound，此前标题回落为默认品牌名，
   // 多标签页/历史记录里看不出是 404 页。这里显式加「404」前缀。
+  const legalTitle = to.path.startsWith('/legal/') || to.path === '/terms' || to.path === '/privacy'
+    ? (to.params.type === 'privacy' ? '隐私政策' : '用户协议')
+    : ''
   const title = to.name === 'NotFound'
     ? '404 页面未找到'
-    : (to.meta?.title as string)
+    : legalTitle
+      || (to.meta?.title as string)
       || ROUTE_TITLES[to.path]
       || (to.path.startsWith('/jobs/') ? '岗位详情' : '')
   // 品牌统一（v1.94.0）：站名统一为 OfferGo，副标语保留在 title 中

@@ -144,6 +144,9 @@ public class JobAnalysisController {
         return Result.success(payload);
     }
 
+    /** 与前端 MIN_JD_LEN 同口径：过短 JD 会让 AI 完全虚构「隐性条件/ATS 关键词」，浪费额度且误导用户 */
+    private static final int MIN_JD_LEN = 50;
+
     /**
      * JD 岗位分析
      * POST /api/job/analyze
@@ -155,6 +158,12 @@ public class JobAnalysisController {
         String jobDescription = request.get("jobDescription");
         if (jobDescription == null || jobDescription.trim().isEmpty()) {
             return Result.error(400, "岗位描述不能为空");
+        }
+        // 过短输入显式拒绝（体验测试 2027-01-01 · 问题3）：只写 "Java" 这种几个字的 JD，
+        // AI 产出的「隐性条件」「ATS 关键词」全是虚构，必须在前端与后端双重拦截。
+        if (jobDescription.trim().length() < MIN_JD_LEN) {
+            return Result.error(400, "岗位描述太短（当前 " + jobDescription.trim().length()
+                    + " 字）：请粘贴至少 " + MIN_JD_LEN + " 字的完整岗位描述（岗位职责 + 任职要求）后再分析");
         }
         // P2-06：超长输入必须显式拒绝。此前服务层会静默截断到 4000 字，
         // 用户粘贴 8000 字 JD 时 AI 结论建立在被砍掉一半的输入上，而界面毫无提示。

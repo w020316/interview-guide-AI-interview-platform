@@ -48,6 +48,9 @@ export function firstValidationError(...checks: Array<string | null | undefined>
 /**
  * 表单错误双通道送达：写内联错误（若传入 ref）+ 弹 ElMessage。
  * 用户无论从按钮就近位置还是屏幕角落都能看到明确原因。
+ *
+ * <p>`grouping: true`（体验测试 2027-01-01 · 问题6）：连续点击提交时，相同文案的
+ * toast 会被 Element Plus 合并为一条并计数，不再出现 2–4 条重复提示刷屏。
  */
 export function showFormError(
   inlineRef: Ref<string> | null,
@@ -55,7 +58,8 @@ export function showFormError(
   level: 'warning' | 'error' = 'warning',
 ): void {
   if (inlineRef) inlineRef.value = message
-  ElMessage[level](message)
+  // options 形式（而非 ElMessage(message)）才能携带 grouping：重复提交相同文案合并为一条
+  ElMessage[level]({ message, grouping: true })
 }
 
 /** 清除内联错误（重新提交前调用） */

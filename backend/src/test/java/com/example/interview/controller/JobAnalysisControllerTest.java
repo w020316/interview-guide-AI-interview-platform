@@ -106,13 +106,28 @@ class JobAnalysisControllerTest {
         }
 
         @Test
+        @DisplayName("岗位描述过短（低于 50 字）返回 400 并提示下限")
+        void analyze_tooShortJobDescription_returns400() throws Exception {
+            String body = objectMapper.writeValueAsString(Map.of("jobDescription", "Java"));
+
+            mockMvc.perform(post("/api/job/analyze")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(400))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("岗位描述太短")));
+        }
+
+        @Test
         @DisplayName("合法入参返回 200 + 分析结果")
         void analyze_validInput_returns200() throws Exception {
-            when(jobAnalysisService.analyzeJobDescription("Java 后端，3 年经验"))
+            String validJd = "Java 后端开发工程师：负责核心业务系统设计与开发，参与微服务架构演进，"
+                    + "要求熟悉 Spring Boot、MySQL、Redis，有高并发系统经验，具备良好的沟通能力与团队协作精神。";
+            when(jobAnalysisService.analyzeJobDescription(validJd))
                     .thenReturn("{\"summary\":\"分析结果\"}");
 
             String body = objectMapper.writeValueAsString(
-                    Map.of("jobDescription", "Java 后端，3 年经验"));
+                    Map.of("jobDescription", validJd));
 
             mockMvc.perform(post("/api/job/analyze")
                             .contentType(MediaType.APPLICATION_JSON)

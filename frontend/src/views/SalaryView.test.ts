@@ -68,12 +68,13 @@ describe('SalaryView —— 谈薪助手', () => {
     expect(text).toContain('不会替你决定接或不接')
   })
 
-  it('目标岗位为空时按钮保持可点，点击给出内联 + toast 必填提示且不请求接口', async () => {
+  it('目标岗位为空时按钮保持可点，点击给出内联必填提示（不重复弹同文案 toast）且不请求接口', async () => {
     const w = mountView()
     expect(genButton(w).attributes('disabled')).toBeUndefined()
     await genButton(w).trigger('click')
     await flushPromises()
-    expect(warning).toHaveBeenCalledWith('请填写目标岗位')
+    // v2.2.4（体验测试问题6）：校验错误只走页面内联 formError，不再叠加同文案 toast
+    expect(warning).not.toHaveBeenCalled()
     expect(w.find('.form-error').exists()).toBe(true)
     expect(w.find('.form-error').text()).toBe('请填写目标岗位')
     expect(post).not.toHaveBeenCalled()
@@ -87,7 +88,8 @@ describe('SalaryView —— 谈薪助手', () => {
     await flushPromises()
 
     expect(post).not.toHaveBeenCalled()
-    expect(warning).toHaveBeenCalledWith('当前月薪请填写数字')
+    expect(warning).not.toHaveBeenCalled()
+    expect(w.find('.form-error').text()).toBe('当前月薪请填写数字')
   })
 
   it('生成成功：提交数字并渲染结论、金额、风险、话术与动作', async () => {
