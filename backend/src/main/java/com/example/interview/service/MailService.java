@@ -129,45 +129,55 @@ public class MailService {
      * @param code 6 位验证码（明文只在邮件中出现，不落日志）
      */
     public void sendVerificationCode(String to, String code) {
+        sendMail(to, "OfferGo 密码重置验证码：" + code, htmlOf(code));
+    }
+
+    /**
+     * 通用邮件发送（v2.2.5，缺失功能 #7：日程/截止提醒邮件通道）。
+     *
+     * <p>验证码与提醒邮件共用双渠道（QQ SMTP / Resend）；调用方自行保证
+     * 频率克制（提醒类邮件已由站内通知的 refId 判重兜底，不会重复轰炸）。
+     */
+    public void sendMail(String to, String subject, String html) {
         if (!enabled) {
             throw new MailSendException("邮件服务未配置");
         }
         if (smtpChannel) {
-            sendViaSmtp(to, code);
+            sendViaSmtp(to, subject, html);
         } else {
-            sendViaResend(to, code);
+            sendViaResend(to, subject, html);
         }
     }
 
     /** QQ 邮箱 SMTP 渠道：MimeMessage + 内联样式 HTML */
-    private void sendViaSmtp(String to, String code) {
+    private void sendViaSmtp(String to, String subject, String html) {
         try {
             jakarta.mail.internet.MimeMessage message = smtpSender.createMimeMessage();
             org.springframework.mail.javamail.MimeMessageHelper helper =
                     new org.springframework.mail.javamail.MimeMessageHelper(message, false, "UTF-8");
             helper.setFrom(from);
             helper.setTo(to);
-            helper.setSubject("OfferGo 密码重置验证码：" + code);
-            helper.setText(htmlOf(code), true);
+            helper.setSubject(subject);
+            helper.setText(html, true);
             smtpSender.send(message);
-            log.info("验证码邮件已发送（QQ SMTP）：to={}", maskEmail(to));
+            log.info("邮件已发送（QQ SMTP）：to={} subject={}", maskEmail(to), safeSubject(subject));
         } catch (jakarta.mail.MessagingException e) {
-            log.warn("验证码邮件发送失败（QQ SMTP 构建消息）：to={} cause={}", maskEmail(to), e.toString());
+            log.warn("邮件发送失败（QQ SMTP 构建消息）：to={} cause={}", maskEmail(to), e.toString());
             throw new MailSendException("邮件构建失败：" + e.getMessage());
         } catch (org.springframework.mail.MailException e) {
             // 只记异常类型与消息摘要（可能含 host:port 与 SMTP 响应码），用户名/授权码绝不落日志
-            log.warn("验证码邮件发送失败（QQ SMTP）：to={} cause={}", maskEmail(to), e.toString());
+            log.warn("邮件发送失败（QQ SMTP）：to={} cause={}", maskEmail(to), e.toString());
             throw new MailSendException("SMTP 发送失败，请稍后重试");
         }
     }
 
     /** Resend HTTP API 渠道（兜底） */
-    private void sendViaResend(String to, String code) {
+    private void sendViaResend(String to, String subject, String html) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("from", fromName + " <" + from + ">");
         payload.put("to", List.of(to));
-        payload.put("subject", "OfferGo 密码重置验证码：" + code);
-        payload.put("html", htmlOf(code));
+        payload.put("subject", subject);
+        payload.put("html", html);
 
         String body;
         try {
@@ -189,16 +199,22 @@ public class MailService {
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 throw new MailSendException("HTTP " + resp.statusCode() + "：" + briefBody(resp.body()));
             }
-            log.info("验证码邮件已发送（Resend）：to={}", maskEmail(to));
+            log.info("邮件已发送（Resend）：to={} subject={}", maskEmail(to), safeSubject(subject));
         } catch (MailSendException e) {
             throw e;
         } catch (java.io.IOException | InterruptedException e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            log.warn("验证码邮件发送失败（网络层）：to={}", maskEmail(to));
+            log.warn("邮件发送失败（网络层）：to={}", maskEmail(to));
             throw new MailSendException("网络异常，请稍后重试");
         }
+    }
+
+    /** 日志里的主题截断：只留前 40 字，避免长提醒文案刷日志 */
+    private static String safeSubject(String subject) {
+        if (subject == null) return "";
+        return subject.length() <= 40 ? subject : subject.substring(0, 40) + "…";
     }
 
     /** 从 Resend 错误体中取 message 字段（避免整段 JSON 进日志/响应） */

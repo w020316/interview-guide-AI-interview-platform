@@ -286,7 +286,7 @@
     <section class="data-section fade-in-up" data-notification-pref-section>
       <div class="section-header">
         <h2>通知偏好</h2>
-        <span class="section-note">控制站内通知类型、收藏岗位截止提醒提前天数与免打扰时段</span>
+        <span class="section-note">控制通知类型、收藏岗位截止提醒提前天数与免打扰时段；「面试日程提醒」「收藏岗位截止提醒」会同时发站内消息和邮件（邮件仅发往已验证的绑定邮箱）</span>
       </div>
       <div class="data-actions ai-key-form">
         <label class="ai-field"><span><input v-model="pref.inAppEnabled" type="checkbox" /> 开启站内通知</span></label>

@@ -51,6 +51,13 @@ public class NotificationService {
     @Autowired
     private NotificationPreferenceService preferenceService;
 
+    /** 邮件通道（可选注入）：未配置邮件（QQ SMTP/Resend 均缺省）时为 null，邮件扇出静默跳过 */
+    @Autowired(required = false)
+    private MailService mailService;
+
+    @Autowired(required = false)
+    private com.example.interview.repository.UserRepository userRepository;
+
     private static final java.time.ZoneId REMINDER_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     /**
@@ -81,6 +88,10 @@ public class NotificationService {
                     .refId(refId)
                     .link(link)
                     .build());
+            // v2.2.5（缺失功能 #7）：提醒类通知同步扇出到邮件通道。
+            // 与站内通知共用同一 refId 判重（邮件只在站内成功写入后发，天然不会重复轰炸）；
+            // 用户偏好沿用同一开关（eventReminder/deadlineReminder），免打扰时段已在上游拦截。
+            fanOutEmailQuietly(userId, type, title, body, link);
             return true;
         } catch (Exception e) {
             log.warn("通知写入失败（不阻断主流程）：userId={} type={} 原因={}", userId, type, e.getMessage());
@@ -238,6 +249,65 @@ public class NotificationService {
     public int runReminderCheckFor(String userId) {
         int n = remindUpcomingEvents(userId) + remindFavoriteDeadlines(userId);
         return n;
+    }
+
+    /** 需要同步发邮件的通知类型：日程提醒与收藏/截止提醒（投递状态变更走站内即可，避免刷邮箱） */
+    private static final java.util.Set<String> EMAIL_FANOUT_TYPES = java.util.Set.of(
+            NotificationEntity.TYPE_EVENT_REMINDER,
+            NotificationEntity.TYPE_DEADLINE_REMINDER);
+
+    /** 站内提醒前缀（邮件正文里带前台链接时使用） */
+    private static final String FRONTEND_ORIGIN = "https://offergo.pages.dev";
+
+    /**
+     * 提醒邮件扇出（best-effort，任何异常只留日志，绝不影响站内通知）。
+     *
+     * <p>收件条件（全部满足才发）：
+     * <ol>
+     *   <li>通知类型在 {@link #EMAIL_FANOUT_TYPES} 内；</li>
+     *   <li>邮件通道已配置（QQ_SMTP_AUTH_CODE 或 RESEND_API_KEY 任一存在）；</li>
+     *   <li>用户已绑定邮箱且<b>已完成邮箱验证</b>（未验证地址不发，防误投/被垃圾投诉）。</li>
+     * </ol>
+     */
+    private void fanOutEmailQuietly(String userId, String type, String title, String body, String link) {
+        try {
+            if (!EMAIL_FANOUT_TYPES.contains(type)) return;
+            if (mailService == null || !mailService.enabled()) return;
+            if (userRepository == null) return;
+            var userOpt = userRepository.findById(Long.valueOf(userId));
+            if (userOpt.isEmpty()) return;
+            var user = userOpt.get();
+            String email = user.getEmail();
+            if (email == null || email.isBlank() || !Boolean.TRUE.equals(user.getEmailVerified())) return;
+            String jumpUrl = FRONTEND_ORIGIN + (link == null ? "" : link);
+            String html = reminderHtml(title, body, jumpUrl);
+            mailService.sendMail(email, "OfferGo · " + title, html);
+            log.info("提醒邮件已扇出：userId={} type={} to={}", userId, type, MailService.maskEmail(email));
+        } catch (NumberFormatException e) {
+            // userId 非数字（历史游客数据等），静默跳过
+        } catch (Exception e) {
+            log.warn("提醒邮件扇出失败（不阻断站内通知）：userId={} type={} 原因={}", userId, type, e.getMessage());
+        }
+    }
+
+    /** 提醒邮件的轻量内联样式模板（无外部资源，客户端兼容） */
+    private static String reminderHtml(String title, String body, String jumpUrl) {
+        return "<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;\">"
+                + "<h2 style=\"color:#1c1917;margin:0 0 8px;font-size:18px;\">OfferGo · " + escapeHtml(title) + "</h2>"
+                + "<p style=\"color:#44403c;font-size:14px;line-height:1.7;margin:8px 0;\">" + escapeHtml(body) + "</p>"
+                + "<p style=\"margin:18px 0;\">"
+                + "<a href=\"" + jumpUrl + "\" style=\"display:inline-block;padding:10px 22px;background:#0f766e;color:#ffffff;"
+                + "text-decoration:none;border-radius:8px;font-size:14px;\">打开 OfferGo 查看</a></p>"
+                + "<p style=\"color:#a8a29e;font-size:12px;line-height:1.6;margin:16px 0 0;\">"
+                + "提醒设置可在「个人中心 → 通知偏好」调整。如果你不希望再收到此类邮件，可在偏好中关闭对应提醒。</p>"
+                + "</div>";
+    }
+
+    /** 邮件 HTML 的最小转义（正文来自系统文案与用户日程标题，防注入） */
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
     /** 偏好服务缺省时按默认策略（全部开启，无免打扰）处理，兼容纯单测切片 */
