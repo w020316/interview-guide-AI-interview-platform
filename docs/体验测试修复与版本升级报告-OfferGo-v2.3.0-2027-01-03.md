@@ -151,7 +151,7 @@
 | C06 | 「邮件服务未配置」状态统一标注 | 注册页邮箱提示、找回密码页常驻通知（含未绑定邮箱/忘记用户名的管理员通道）、个人中心邮箱验证区、通知偏好说明（按 `identity.mailEnabled` 条件渲染）、用户协议与 FAQ 条件措辞 |
 | C07 | 空简历导出弹窗内联引导 | `ResumePdfDialog` `empty` 属性 + 禁用按钮（见 Q20） |
 | C08 | 僵尸会话与测试数据清理规范 | 会话：超过 48 小时未续答的「进行中」会话视为陈旧会话（历史页提示 + 一键选中，可批量删除/导出；「继续作答」仍可用）。测试数据：后台「清理测试反馈」「清理疑似测试账号」必须**先预览数量与样例 → 二次确认 → 执行并写审计**；发布前默认「隐藏疑似测试账号」，批量清理仅在管理员确认后执行 |
-| C09 | 404 真实状态码 / sitemap / noindex | `_redirects` 显式列出全部 SPA 路由 200，未知路径回落 Pages 原生 404（`dist/404.html`，由 `vite.config.ts` 插件在构建时由 index.html 注入 `<meta name="robots" content="noindex, follow">` 生成）；`NotFoundView` 客户端进入时同样标记 noindex；`sitemap.xml` 纳入 `/legal/terms`、`/legal/privacy` |
+| C09 | 404 真实状态码 / sitemap / noindex | **部分完成**：`sitemap.xml` 纳入 `/legal/terms`、`/legal/privacy`；`NotFoundView` 在客户端进入 404 时注入 `<meta name="robots" content="noindex, follow">`。**真实 HTTP 404 状态码未上线（已回滚，保留为已知限制）**：实测 Cloudflare Pages 上（1）显式逐路由重写 `/<route> /index.html 200` 会被 Pretty URL 规范化为 `308 → /`（所有深链跳回首页），（2）只要构建产物存在 `404.html`，通配规则 `/* /index.html 200` 就失效、所有深链返回 404。两次尝试均导致线上深链异常，已立即回滚为单一 `/* /index.html 200`；后续若要真实 404，需要走 Pages Functions / Worker 方案并在预发验证后再上线 |
 | C10 | 编辑器与慢查询加载反馈文案 | 编辑器「正在打开文档…」（Q15）；后台「已等待 Ns / 响应较慢，正在自动重试… / 超过 15 秒未返回（已自动重试 1 次）」（Q14） |
 | C11 | 数据源异常运营说明 | 总览告警横幅补充影响范围与升级路径；数据源页错误摘要 + 连续失败次数 + 冷却倒计时（Q10） |
 
@@ -162,7 +162,7 @@
 - 前端：`vue-tsc --noEmit` 0 错误；`npm run test:run` **118 个文件 / 1288 个用例全绿**（新增 9 个测试文件、约 60 个用例：toastGovernor、networkStatus、requestQueue、autoRetry、draftStash、jobTitle、analysisReportDoc、applyTracking、MapOpenLink/ResumePdfDialog 补充）
 - 设计守卫：`designGuards.test.ts` 27 项通过（清理了所有死兜底 `var(--token, fallback)` 与非法圆角，统一走 `--radius-*` 令牌）
 - 后端：`mvn test` **1991 个用例全绿、JaCoCo 覆盖率门槛（BUNDLE ≥ 80%）满足、BUILD SUCCESS**（新增 `AdminAuditLogTest`、`FeedbackServiceTest.purgeTestFeedback`、`JobTargetValidatorTest.placeholderWordsCovered`）
-- 构建：`vite build` 通过，产物含 `dist/404.html`（含 noindex）
+- 构建：`vite build` 通过（`dist/404.html` 生成已按线上回滚结论移除，当前 `_redirects` 为单一 `/* /index.html 200`）
 
 ## 六、版本号与更新日志
 
@@ -175,4 +175,5 @@
 1. **邮件服务启用（M01/M02 线上生效）**：需在 Render 后台配置 `QQ_SMTP_AUTH_CODE`（或 `RESEND_API_KEY`）后重启；代码与页面状态已就绪，配置后 `/api/auth/mail-capability` 自动返回 `enabled:true`，找回密码页默认切换到邮箱验证码方式、通知偏好自动显示邮件同步文案。
 2. **Render 休眠唤醒（Q01）**：属免费层平台机制，本版本已把失败期的体验治理为统一横幅与自动恢复；如需根治需升级 Render 付费实例或由外部定时保活（仓库已有 keepalive worker）。
 3. **管理员邮件告警**：依赖 M01 凭据配置。
-4. **真实 404 与 Service Worker**：浏览器已安装 SW 时导航可能由 SW 返回离线缓存 index；爬虫/新访客请求由 Pages 返回真实 404 状态码。
+4. **真实 404 状态码（C09 未完成部分）**：目前未知路径仍返回 HTTP 200（SPA 回退），仅 404 页面在客户端渲染并标记 noindex；原因与两次线上回滚记录见 C09 行。需在 Pages Functions / Worker 方案下单独实现并验证。
+5. **线上新增后台接口的登录态端到端验证**：本次会话没有可用管理员凭据，后端新接口（通知删除/清空、操作审计、测试数据清理）以本地 `mvn test`（1991 用例全绿）+ 线上 `GET /api/auth/mail-capability`、`/api/health` 200 与 Render 部署记录 `success` 作为验证；建议管理员登录后在后台「操作审计」页签与通知面板各点一次复验。
