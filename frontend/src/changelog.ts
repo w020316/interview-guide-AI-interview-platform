@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.7'
+export const CURRENT_VERSION = '2.2.8'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,23 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.8',
+    date: '2027-01-02',
+    time: '22:30',
+    title: '简历一键导出真实 PDF；今日任务跨设备同步；移动端工具一步直达',
+    tag: '功能迭代',
+    summary: '简历工作台新增服务端「导出 PDF」：直接生成带文字层的 PDF，可选纸张、页边距与字号，手机端也能一键下载；首页「今日任务」勾选改为跟随账号同步，换设备不丢；移动端底部导航新增「工具」入口，AI 助手、知识库、学习中心与个人中心一步直达。',
+    items: [
+      { text: '简历工作台新增「导出 PDF」：由服务端直接生成带真实文字层的 PDF（中文字体内嵌，招聘系统可正常读取），可设置纸张（A4 / Letter）、页边距（紧凑 / 标准 / 宽松）与字号，内容超出自动续页并显示页码；手机端无法唤起打印时也能一键下载', level: 'user' },
+      { text: '「打印 / 另存为 PDF」与「导出体检」继续保留：前者按当前模板版式打印，导出体检可直接检查服务端导出的 PDF 能否被正常读取', level: 'user' },
+      { text: '首页「今日任务」勾选改为跟随账号同步：换设备或换浏览器也能看到已勾选进度；未登录时仍保存在本机，登录后自动合并到账号', level: 'user' },
+      { text: '移动端底部导航新增「工具」入口：AI 助手、知识库、JD 拆解、简历模板、学习中心、个人中心等入口一步直达，不必再层层进入菜单；底部标签文案更清晰', level: 'user' },
+      { text: '服务端 PDF：PDFBox 3 单栏 ATS 友好排版 + Noto Sans SC 子集内嵌，POST /api/resume/export/pdf（每用户 20 次/分钟限流）', level: 'tech' },
+      { text: '今日任务：新增 daily_task_check 表与 GET/PUT /api/todo/checklist，按 用户+日期+任务标识 幂等存取', level: 'tech' },
+      { text: '移动端导航：底部 tabbar 与工具面板配置收敛进 navigation.ts 纯函数并补单测', level: 'tech' },
+    ],
+  },
   {
     version: '2.2.7',
     date: '2027-01-02',

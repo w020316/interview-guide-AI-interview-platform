@@ -388,10 +388,71 @@
         <div class="scroll-progress" :style="{ transform: `scaleX(${readProgress})` }" aria-hidden="true" />
       </header>
 
+      <!-- 移动端底部「工具」面板（C09，v2.2.8）：把藏在汉堡抽屉里的核心入口提上来，
+           AI 助手 / 知识库 / 学习中心 / 个人中心一步直达 -->
+      <transition name="sheet">
+        <div v-if="mobileToolsOpen" class="mobile-sheet-layer">
+          <div class="scrim" @click="mobileToolsOpen = false"></div>
+          <section
+            id="mobile-tools-sheet"
+            class="mobile-tools-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="全部工具"
+          >
+            <header class="mts-head">
+              <div>
+                <p class="mts-title">全部工具</p>
+                <p class="mts-sub">AI 助手、知识库、学习成长与账户入口，一步直达</p>
+              </div>
+              <button type="button" class="mts-close" aria-label="关闭全部工具" @click="mobileToolsOpen = false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </header>
+            <template v-for="g in mobileToolGroups" :key="g.title">
+              <p class="md-title">{{ g.title }}</p>
+              <div class="md-grid" :class="{ 'is-single': g.items.length === 1 }">
+                <router-link
+                  v-for="it in g.items"
+                  :key="it.to"
+                  :to="it.to"
+                  class="md-item"
+                  :class="{ active: isActive(it) }"
+                  @click="mobileToolsOpen = false"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path :d="ICONS[it.icon]" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>{{ it.label }}</span>
+                </router-link>
+              </div>
+            </template>
+            <p class="md-title">帮助与版本</p>
+            <div class="md-grid">
+              <button class="md-item md-btn" type="button" @click="openMobileHelp('faq')">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>帮助中心 / FAQ</span>
+              </button>
+              <button class="md-item md-btn" type="button" @click="openMobileChangelog">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>版本更新 v{{ CURRENT_VERSION }}</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </transition>
+
       <!-- 移动端高频入口：独立底部导航，抽屉继续承载其余工具与账户功能 -->
       <nav class="mobile-tabbar" aria-label="常用功能">
         <router-link
-          v-for="item in primaryNav.slice(0, 4)"
+          v-for="item in mobileTabs"
           :key="item.to + item.label"
           :to="item.to"
           class="mobile-tab"
@@ -402,20 +463,23 @@
             <path :d="ICONS[item.icon]" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span>{{ item.label === '首页' ? '总览' : item.label === '简历分析' ? '简历' : item.label === '招聘广场' ? '机会' : '投递' }}</span>
+          <span>{{ mobileLabelOf(item) }}</span>
         </router-link>
-        <router-link
-          to="/interview"
-          class="mobile-tab"
-          :class="{ active: isActive(primaryNav[5]) }"
-          :aria-current="isActive(primaryNav[5]) ? 'page' : undefined"
+        <button
+          type="button"
+          class="mobile-tab mobile-tab-btn"
+          :class="{ active: mobileToolsOpen }"
+          :aria-expanded="mobileToolsOpen"
+          aria-controls="mobile-tools-sheet"
+          :aria-label="mobileToolsOpen ? '关闭全部工具' : '打开全部工具（AI 助手、知识库、学习中心等）'"
+          @click="mobileToolsOpen = !mobileToolsOpen"
         >
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path :d="ICONS[primaryNav[5].icon]" stroke="currentColor" stroke-width="1.8"
+            <path :d="ICONS.grid" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span>练习</span>
-        </router-link>
+          <span>工具</span>
+        </button>
       </nav>
 
       <!-- 主内容区
@@ -512,7 +576,7 @@ import MyTasksDrawer from './components/MyTasksDrawer.vue'
 import RouteErrorBoundary from './components/RouteErrorBoundary.vue'
 import { CURRENT_VERSION } from './changelog'
 import { theme, toggleTheme as toggle } from './theme'
-import { ICONS, primaryNav, toolNav, buildMobileGroups } from './navigation'
+import { ICONS, primaryNav, toolNav, buildMobileGroups, buildMobileTabbar, buildMobileToolSheet, mobileLabelOf } from './navigation'
 import type { NavItem } from './navigation'
 import { needRefresh, applyUpdate, dismissUpdate } from './utils/pwa'
 import { isOnline } from './utils/onlineStatus'
@@ -540,6 +604,8 @@ const hasUnreadChangelog = ref(false)
 /** 下拉面板开合状态：'' | 'tools' | 'user' */
 const openMenu = ref<'' | 'tools' | 'user'>('')
 const mobileOpen = ref(false)
+/** 移动端底部「工具」面板开合（C09）：与汉堡抽屉互斥，避免两层浮层叠加 */
+const mobileToolsOpen = ref(false)
 const scrolled = ref(false)
 const navRef = ref<HTMLElement | null>(null)
 
@@ -621,6 +687,7 @@ function onKeydown(e: KeyboardEvent) {
   notifOpen.value = false
   if (openMenu.value) closeMenu()
   if (mobileOpen.value) mobileOpen.value = false
+  if (mobileToolsOpen.value) mobileToolsOpen.value = false
 }
 
 function onScroll() {
@@ -632,12 +699,18 @@ const mobileGroups = computed(() => buildMobileGroups({
   loggedIn: !!authState.token,
   admin: isAdmin(),
 }))
+const mobileTabs = computed(() => buildMobileTabbar())
+const mobileToolGroups = computed(() => buildMobileToolSheet({
+  loggedIn: !!authState.token,
+  admin: isAdmin(),
+}))
 
 // 路由切换后收起所有浮层，避免「跳转后下拉仍悬在页面上」
 watch(() => route.path, () => {
   closeMenu()
   notifOpen.value = false
   mobileOpen.value = false
+  mobileToolsOpen.value = false
 })
 
 /* ── 站内通知（v1.103.0，缺失功能清单 #5）──
@@ -847,15 +920,18 @@ function openChangelog() {
 
 function openMobileNotif(): void {
   mobileOpen.value = false
+  mobileToolsOpen.value = false
   notifOpen.value = true
   void refreshNotifications()
 }
 function openMobileHelp(type: 'faq'): void {
   mobileOpen.value = false
+  mobileToolsOpen.value = false
   openLegalDialog(type)
 }
 function openMobileChangelog(): void {
   mobileOpen.value = false
+  mobileToolsOpen.value = false
   openChangelog()
 }
 
@@ -863,6 +939,7 @@ function openMobileChangelog(): void {
 function showMyTasks(): void {
   closeMenu()
   mobileOpen.value = false
+  mobileToolsOpen.value = false
   openTaskDrawer()
 }
 
@@ -917,6 +994,9 @@ function logout() {
 
 .mobile-tabbar { display: none; }
 
+/* ── 移动端底部「工具」面板（C09，v2.2.8）：桌面端不渲染 ── */
+.mobile-sheet-layer { display: none; }
+
 @media (max-width: 1023px) {
   .mobile-tabbar {
     position: fixed;
@@ -925,9 +1005,9 @@ function logout() {
     bottom: 0;
     left: 0;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     min-height: calc(64px + env(safe-area-inset-bottom));
-    padding: 5px 8px env(safe-area-inset-bottom);
+    padding: 5px 4px env(safe-area-inset-bottom);
     border-top: 1px solid var(--c-border);
     background: var(--wb-tabbar);
     box-shadow: 0 -6px 22px var(--wb-tabbar-shadow);
@@ -944,14 +1024,107 @@ function logout() {
     gap: 3px;
     border-radius: var(--radius-lg);
     color: var(--c-text-tertiary);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
     text-decoration: none;
+  }
+
+  .mobile-tab-btn {
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    padding: 0;
   }
 
   .mobile-tab.active {
     color: var(--wb-sidebar);
     font-weight: 700;
+  }
+
+  .mobile-sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-sticky) + 2);
+    display: block;
+  }
+
+  /* 遮罩层半透明黑：与主题无关的物理隐喻（designGuards 遮罩白名单选择器 .scrim） */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.42);
+  }
+
+  .mobile-tools-sheet {
+    position: absolute;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    left: 0;
+    max-height: 68vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px 16px;
+    border-top: 1px solid var(--c-border-light);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--c-surface);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .mts-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .mts-title {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--c-text);
+  }
+
+  .mts-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--c-text-tertiary);
+  }
+
+  .mts-close {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--c-border-light);
+    border-radius: var(--radius-full);
+    background: var(--c-bg-alt);
+    color: var(--c-text-secondary);
+    cursor: pointer;
+  }
+
+  .sheet-enter-active,
+  .sheet-leave-active {
+    transition: opacity var(--transition-base);
+  }
+
+  .sheet-enter-from,
+  .sheet-leave-to {
+    opacity: 0;
+  }
+
+  .sheet-enter-active .mobile-tools-sheet,
+  .sheet-leave-active .mobile-tools-sheet {
+    transition: transform var(--transition-base);
+  }
+
+  .sheet-enter-from .mobile-tools-sheet,
+  .sheet-leave-to .mobile-tools-sheet {
+    transform: translateY(18px);
   }
 
   .main-content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }

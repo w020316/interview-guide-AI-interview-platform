@@ -17,6 +17,8 @@ export interface NavItem {
   /** 命中即视为激活的多个路径（一个入口对应多子页面时使用） */
   match?: string[]
   desc?: string
+  /** 移动端底部 tabbar 的短标签（宽度有限，未提供时回退到 label） */
+  mobileLabel?: string
 }
 
 /** 内联图标路径表：避免重复书写多份 <svg> 结构 */
@@ -46,12 +48,12 @@ export const ICONS: Record<string, string> = {
  * `/job` 显示名用「JD 拆解」以区别于「招聘广场」。
  */
 export const primaryNav: NavItem[] = [
-  { to: '/', label: '首页', icon: 'home', exact: true },
-  { to: '/resume', label: '简历分析', icon: 'resume', match: ['/resume', '/resume/studio'] },
-  { to: '/jobs', label: '招聘广场', icon: 'users' },
-  { to: '/applications', label: '投递看板', icon: 'send' },
-  { to: '/job', label: 'JD 拆解', icon: 'briefcase' },
-  { to: '/interview', label: '模拟面试', icon: 'chat' },
+  { to: '/', label: '首页', icon: 'home', exact: true, mobileLabel: '总览' },
+  { to: '/resume', label: '简历分析', icon: 'resume', match: ['/resume', '/resume/studio'], mobileLabel: '简历' },
+  { to: '/jobs', label: '招聘广场', icon: 'users', mobileLabel: '机会' },
+  { to: '/applications', label: '投递看板', icon: 'send', mobileLabel: '投递' },
+  { to: '/job', label: 'JD 拆解', icon: 'briefcase', mobileLabel: 'JD' },
+  { to: '/interview', label: '模拟面试', icon: 'chat', mobileLabel: '练习' },
 ]
 
 /** 求职工具下拉：求职过程中的其余工具页，需登录 */
@@ -97,5 +99,54 @@ export function buildMobileGroups(opts: { loggedIn: boolean; admin: boolean }): 
   } else {
     groups.push({ title: '账户', items: [{ to: '/login', label: '登录 / 注册', icon: 'user' }] })
   }
+  return groups
+}
+
+/* ────────────────────────── 移动端底部导航（C09，v2.2.8）──────────────────────────
+ * 375px 下底部 tabbar 此前只有 5 项，AI 助手 / 知识库 / 学习中心 / 求职工具
+ * 全部藏在汉堡抽屉里（入口层级偏深）。现在：
+ * - tabbar 固定 5 个高频页 + 1 个「工具」按钮，点开底部工具面板；
+ * - 工具面板把核心 AI 工具、学习成长与账户入口分组平铺，一步直达；
+ * - 标签文案（总览/简历/机会/投递/练习）集中在本文件，避免 App.vue 里三元表达式散落。
+ */
+
+/** 底部 tabbar 的 5 个高频页面（顺序即展示顺序；「工具」按钮由 App.vue 追加） */
+export const MOBILE_TAB_PATHS = ['/', '/resume', '/jobs', '/applications', '/interview'] as const
+
+export function mobileLabelOf(item: NavItem): string {
+  return item.mobileLabel || item.label
+}
+
+/** 底部 tabbar 固定项（不含末位「工具」触发按钮） */
+export function buildMobileTabbar(): NavItem[] {
+  return MOBILE_TAB_PATHS
+    .map((to) => primaryNav.find((i) => i.to === to))
+    .filter((i): i is NavItem => Boolean(i))
+}
+
+/**
+ * 底部「工具」面板分组：把 tabbar 之外的核心入口一次平铺。
+ * 覆盖全部 toolNav 以及未进 tabbar 的 `/job`（JD 拆解）；
+ * 登录用户带个人中心（管理员额外带管理后台），未登录带登录/注册。
+ */
+export function buildMobileToolSheet(opts: { loggedIn: boolean; admin: boolean }): MobileGroup[] {
+  const jobItem = primaryNav.find((i) => i.to === '/job')
+  const aiTools: NavItem[] = [
+    ...toolNav.filter((i) => ['/agent', '/knowledge'].includes(i.to)),
+    ...(jobItem ? [jobItem] : []),
+    ...toolNav.filter((i) => i.to === '/resume/studio'),
+  ]
+  const growth = toolNav.filter((i) => ['/learning', '/career', '/salary', '/history'].includes(i.to))
+  const mine: NavItem[] = []
+  if (opts.loggedIn) {
+    if (opts.admin) mine.push({ to: '/admin', label: '管理后台', icon: 'settings' })
+    mine.push({ to: '/profile', label: '个人中心', icon: 'user' })
+  } else {
+    mine.push({ to: '/login', label: '登录 / 注册', icon: 'user' })
+  }
+  const groups: MobileGroup[] = []
+  if (aiTools.length) groups.push({ title: 'AI 与工具', items: aiTools })
+  if (growth.length) groups.push({ title: '学习与成长', items: growth })
+  if (mine.length) groups.push({ title: '我的', items: mine })
   return groups
 }

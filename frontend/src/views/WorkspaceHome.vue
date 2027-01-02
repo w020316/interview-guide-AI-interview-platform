@@ -31,17 +31,18 @@
     <div class="desk-grid">
       <section class="desk-card plan">
         <header>
-          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">本机清单 {{ doneCount }} / {{ plan.length }}</small></h2>
+          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">{{ checklistLabel }} {{ doneCount }} / {{ plan.length }}</small></h2>
           <RouterLink to="/history">面试记录 <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></RouterLink>
         </header>
         <p v-if="todoLoading" role="status">正在整理任务…</p>
         <p v-else-if="todoError" role="alert">{{ todoError }} <button @click="loadTodo">重试</button></p>
         <template v-else>
           <p v-if="todo.failures.length">部分任务未同步 <button @click="loadTodo">重试</button></p>
-          <!-- C-08（v1.113.0）：明确区分「本机清单」与平台真实完成记录 -->
-          <p class="plan-note">勾选仅保存在本机浏览器，用于自我提醒，不代表平台已记录完成；真实完成情况以下方「准备进展」与成长趋势为准。</p>
+          <!-- v2.2.8（M07）：勾选已升级为账号级同步（跨设备保留）；仍如实说明「不代表平台已记录完成」 -->
+          <p class="plan-note">{{ checklistNote }}</p>
+          <p v-if="syncNote" class="plan-sync" role="status">{{ syncNote }}</p>
           <div v-for="task in plan" :key="task.key" class="step" :class="{ checked: completed.includes(task.key) }">
-            <button type="button" role="checkbox" :aria-checked="completed.includes(task.key)" :aria-label="task.title + '，标记本机进度'" @click="toggle(task.key)">
+            <button type="button" role="checkbox" :aria-checked="completed.includes(task.key)" :aria-label="task.title + (completed.includes(task.key) ? '，取消勾选' : '，标记为已完成')" @click="toggle(task.key)">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path v-if="completed.includes(task.key)" d="m7 12 3 3 7-7"/></svg>
             </button>
             <RouterLink :to="task.to">
@@ -91,6 +92,14 @@ import { computed, onMounted, ref } from 'vue'
 import api from '../api'
 import { authState } from '../auth'
 import { buildTodoView, type TodoTodayResponse } from '../utils/todo'
+import {
+  checklistStorageKey,
+  mergeChecklistKeys,
+  normalizeServerKeys,
+  parseLocalChecklist,
+  serializeLocalChecklist,
+  toggleChecklistKey,
+} from '../utils/taskChecklist'
 
 interface ApplicationItem { id: number; companyName?: string; title?: string; location?: string | null; status?: string }
 const username = computed(() => authState.username || '同学')
@@ -125,7 +134,7 @@ const score = ref<number | null>(null)
 const scoreAt = ref('')
 const dimensions = ref<Array<{ label: string; value: number }> | null>(null)
 const todo = computed(() => buildTodoView(todoData.value))
-// A checkmark only records today's local preparation. Server tasks keep their
+// A checkmark records today's preparation progress. Server tasks keep their
 // original destinations and query parameters, never mutating application status.
 const plan = computed(() => {
   const tasks = todo.value.groups.flatMap(group => group.items.map((item, i) => ({
@@ -136,19 +145,72 @@ const plan = computed(() => {
   })))
   return tasks.length ? tasks : suggestions
 })
-const progressKey = 'offergo:daily:' + (authState.username || 'guest')
+const progressKey = checklistStorageKey(authState.username)
 const date = toDateString(now)
 const completed = ref<string[]>([])
-try {
-  const saved = JSON.parse(localStorage.getItem(progressKey) || 'null')
-  if (saved?.date === date && Array.isArray(saved.keys)) completed.value = saved.keys
-} catch { /* Storage is optional in private browsing. */ }
-const doneCount = computed(() => plan.value.filter(task => completed.value.includes(task.key)).length)
-function toggle(key: string) {
-  completed.value = completed.value.includes(key)
-    ? completed.value.filter(k => k !== key) : [...completed.value, key]
-  try { localStorage.setItem(progressKey, JSON.stringify({ date, keys: completed.value })) }
+const checklistSynced = ref(false)
+const syncNote = ref('')
+let loadingChecklist = false
+function readLocalChecklist(): string[] {
+  try { return parseLocalChecklist(localStorage.getItem(progressKey), date) }
+  catch { return [] /* Storage is optional in private browsing. */ }
+}
+function writeLocalChecklist(keys: string[]) {
+  try { localStorage.setItem(progressKey, serializeLocalChecklist(date, keys)) }
   catch { /* Keep the in-memory checklist usable. */ }
+}
+completed.value = readLocalChecklist()
+const doneCount = computed(() => plan.value.filter(task => completed.value.includes(task.key)).length)
+const checklistLabel = computed(() => {
+  if (!authState.token) return '本机清单'
+  return checklistSynced.value ? '账号同步' : '本机暂存'
+})
+const checklistNote = computed(() => authState.token
+  ? '勾选会同步到你的账号，换设备或换浏览器也能看到；仅用于自我提醒，不代表平台已记录完成，真实完成情况以下方「准备进展」与成长趋势为准。'
+  : '未登录时勾选只保存在本机浏览器；登录后会自动同步到你的账号。仅用于自我提醒，不代表平台已记录完成。')
+async function loadChecklist() {
+  if (!authState.token || loadingChecklist) return
+  loadingChecklist = true
+  try {
+    const res = await api.get('/api/todo/checklist', { params: { date } }) as unknown as { keys?: unknown }
+    const { keys, migrated } = mergeChecklistKeys(res?.keys, readLocalChecklist())
+    completed.value = keys
+    checklistSynced.value = true
+    writeLocalChecklist(keys)
+    if (migrated.length) {
+      // 旧版本只存在本机的勾选：补写到账号，失败下次打开页面再迁移（本机缓存保留）
+      let failed = 0
+      for (const k of migrated) {
+        try { await api.put('/api/todo/checklist', { date, key: k, done: true }) }
+        catch { failed++ }
+      }
+      if (failed > 0) {
+        checklistSynced.value = false
+        syncNote.value = '部分本机勾选尚未同步到账号，重新打开页面时会再次尝试。'
+      }
+    }
+  } catch {
+    checklistSynced.value = false
+    syncNote.value = '账号同步暂不可用，已使用本机缓存；恢复后重新打开页面会自动同步。'
+  } finally {
+    loadingChecklist = false
+  }
+}
+async function toggle(key: string) {
+  const next = !completed.value.includes(key)
+  completed.value = toggleChecklistKey(completed.value, key, next)
+  writeLocalChecklist(completed.value)
+  if (!authState.token) return
+  try {
+    const res = await api.put('/api/todo/checklist', { date, key, done: next }) as unknown as { keys?: unknown }
+    completed.value = normalizeServerKeys(res?.keys)
+    checklistSynced.value = true
+    syncNote.value = ''
+    writeLocalChecklist(completed.value)
+  } catch {
+    checklistSynced.value = false
+    syncNote.value = '同步到账号失败，本次勾选已暂存在本机；重新打开页面时会再次尝试同步。'
+  }
 }
 const scoreLabel = computed(() => score.value == null ? '—' : String(score.value))
 const scoreDescription = computed(() => score.value == null ? '从一个小目标开始' : score.value >= 80 ? '状态不错，继续保持' : '稳步积累，继续前进')
@@ -230,6 +292,7 @@ onMounted(async () => {
     return
   }
   void loadTodo()
+  void loadChecklist()
   const jobs = loadApplications()
   const stats = loadPreparationStats()
   await Promise.all([jobs, stats])
@@ -242,6 +305,12 @@ onMounted(async () => {
   font-size: 12px;
   line-height: 1.5;
   color: var(--c-text-tertiary);
+}
+.plan-sync {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-warning);
 }
 /* 重试按钮（问题9）：首屏数据加载失败时的就近重试入口 */
 .retry-btn {

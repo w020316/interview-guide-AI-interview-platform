@@ -143,9 +143,10 @@
           </BaseButton>
           <BaseButton variant="ghost" size="sm" :disabled="saving" @click="save">保存</BaseButton>
           <BaseButton variant="ghost" size="sm" @click="exportCheckVisible = true">导出体检</BaseButton>
-          <!-- v2.2.6（体验审计 P3/C04）：按钮如实命名——导出走的是系统打印对话框「另存为 PDF」，
-               此前叫「导出 PDF」且说明藏在导出体检弹窗里，首次点击容易困惑 -->
-          <BaseButton variant="primary" size="sm" title="将打开系统打印对话框：在「目标/打印机」里选择「另存为 PDF」即可保存文件" @click="onExportPdf">打印 / 另存为 PDF</BaseButton>
+          <!-- v2.2.8（M03）：服务端直接生成带文字层 PDF，可选纸张 / 页边距 / 字号 -->
+          <BaseButton variant="primary" size="sm" title="由服务端生成带文字层的 PDF 文件：可设置纸张、页边距与字号，手机端也能直接下载" @click="pdfDialogVisible = true">导出 PDF</BaseButton>
+          <!-- v2.2.6（体验审计 P3/C04）：打印走系统打印对话框「另存为 PDF」，按钮如实命名 -->
+          <BaseButton variant="ghost" size="sm" title="将打开系统打印对话框：在「目标/打印机」里选择「另存为 PDF」即可保存文件" @click="onExportPdf">打印 / 另存为 PDF</BaseButton>
         </div>
       </header>
 
@@ -237,6 +238,8 @@
 
       <!-- 导出体检：解析「刚保存的 PDF」，判断招聘系统能否正常读取（纯本地规则，不调 AI） -->
       <ExportCheckDialog v-model:visible="exportCheckVisible" />
+      <!-- 服务端导出 PDF 选项弹窗（M03）：纸张 / 页边距 / 字号 -->
+      <ResumePdfDialog v-model:visible="pdfDialogVisible" :busy="pdfExporting" @confirm="onServerExportPdf" />
     </template>
   </div>
 </template>
@@ -263,6 +266,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { extractResumeAdvice } from '../utils/resumeAnalysis'
 import BaseButton from '../components/BaseButton.vue'
 import ExportCheckDialog from '../components/ExportCheckDialog.vue'
+import ResumePdfDialog from '../components/ResumePdfDialog.vue'
 import ResumeDocForm from '../components/ResumeDocForm.vue'
 import ResumeDocPreview from '../components/ResumeDocPreview.vue'
 import api, { getErrMessage } from '../api'
@@ -281,6 +285,7 @@ import {
   downloadResumeMarkdown,
   exportResumeToPdf,
 } from '../utils/resumeExport'
+import { downloadResumePdf, type ResumePdfOptions } from '../utils/resumePdfExport'
 
 interface DocSummary {
   id: number
@@ -310,6 +315,9 @@ const autofilling = ref(false)
 const mobilePane = ref<'edit' | 'preview'>('edit')
 /** 导出体检弹窗：检查「打印出来的那份 PDF」能否被 ATS 读取 */
 const exportCheckVisible = ref(false)
+/** 服务端导出 PDF 选项弹窗 + 生成中状态（v2.2.8，M03） */
+const pdfDialogVisible = ref(false)
+const pdfExporting = ref(false)
 const viewportRef = ref<HTMLElement | null>(null)
 const viewportWidth = ref(A4_WIDTH)
 
@@ -543,6 +551,29 @@ function onExportPdf() {
   }
   exportResumeToPdf(doc.value, templateId.value)
   ElMessage.success('已打开打印窗口：在打印目标里选择「另存为 PDF」即可保存')
+}
+
+/**
+ * 服务端导出 PDF（v2.2.8，M03）：带真实文字层，可选纸张 / 页边距 / 字号。
+ * 移动端 WebView 无法唤起系统打印时也能一键拿到 PDF 文件。
+ */
+async function onServerExportPdf(options: ResumePdfOptions) {
+  if (isDocEmpty(doc.value)) {
+    ElMessage.warning('简历还是空的：请先填写姓名、经历等内容再导出')
+    return
+  }
+  if (pdfExporting.value) return
+  pdfExporting.value = true
+  try {
+    const res = await downloadResumePdf(doc.value, templateId.value, options)
+    pdfDialogVisible.value = false
+    const marginText = options.margin === 'compact' ? '紧凑边距' : options.margin === 'wide' ? '宽松边距' : '标准边距'
+    ElMessage.success(`已下载 ${res.filename}（${options.pageSize} · ${marginText}）`)
+  } catch (e) {
+    ElMessage.error(getErrMessage(e, '导出 PDF 失败，请稍后重试'))
+  } finally {
+    pdfExporting.value = false
+  }
 }
 
 function onDownloadHtml() {

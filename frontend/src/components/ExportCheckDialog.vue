@@ -10,7 +10,7 @@
   >
     <div class="export-check-body">
       <p class="intro">
-        先在编辑器导出：<b>「打印 / 另存为 PDF」</b>保存 PDF，或「下载 HTML / 下载 MD」保存对应文件，再上传<strong>刚刚导出的那份</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
+        先在编辑器导出：用<b>「导出 PDF」</b>直接下载，或用<b>「打印 / 另存为 PDF」</b>保存 PDF，也可「下载 HTML / 下载 MD」保存对应文件，再上传<strong>刚刚导出的那份</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
       </p>
 
       <input

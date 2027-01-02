@@ -324,7 +324,16 @@ public class SchemaInitializer implements CommandLineRunner {
                     + "result TEXT, "
                     + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
             "CREATE INDEX IF NOT EXISTS idx_tool_history_user ON tool_result_history(user_id)",
-            "CREATE INDEX IF NOT EXISTS idx_tool_history_user_tool ON tool_result_history(user_id, tool)"
+            "CREATE INDEX IF NOT EXISTS idx_tool_history_user_tool ON tool_result_history(user_id, tool)",
+            // v2.2.8（体验审计 M07）：今日任务勾选（账号级同步，替换仅本机 localStorage 的清单）
+            "CREATE TABLE IF NOT EXISTS daily_task_check ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64) NOT NULL, "
+                    + "task_date DATE NOT NULL, "
+                    + "task_key VARCHAR(200) NOT NULL, "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "CONSTRAINT uk_daily_task_check_user_date_key UNIQUE (user_id, task_date, task_key))",
+            "CREATE INDEX IF NOT EXISTS idx_daily_task_check_user_date ON daily_task_check(user_id, task_date)"
     };
 
     /**
@@ -383,7 +392,9 @@ public class SchemaInitializer implements CommandLineRunner {
             "notification",
             "auto_backup",
             // v2.2.6：工具结果历史（JD 拆解 / 差距诊断 / 求职信 / 谈薪留存）
-            "tool_result_history"
+            "tool_result_history",
+            // v2.2.8（M07）：今日任务勾选（缺表时首页勾选接口 500）
+            "daily_task_check"
     };
 
     @Override

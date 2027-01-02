@@ -395,6 +395,18 @@ CREATE TABLE IF NOT EXISTS tool_result_history (
 CREATE INDEX IF NOT EXISTS idx_tool_history_user ON tool_result_history(user_id);
 CREATE INDEX IF NOT EXISTS idx_tool_history_user_tool ON tool_result_history(user_id, tool);
 
+-- v2.2.8（体验审计 M07）：今日任务勾选（首页「今日任务」账号级同步）
+-- 只存已勾选的行；唯一约束兜底并发双击，取消勾选即删除该行
+CREATE TABLE IF NOT EXISTS daily_task_check (
+    id         BIGSERIAL    PRIMARY KEY,
+    user_id    VARCHAR(64)  NOT NULL,
+    task_date  DATE         NOT NULL,
+    task_key   VARCHAR(200) NOT NULL,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_daily_task_check_user_date_key UNIQUE (user_id, task_date, task_key)
+);
+CREATE INDEX IF NOT EXISTS idx_daily_task_check_user_date ON daily_task_check(user_id, task_date);
+
 -- 预置知识数据
 INSERT INTO knowledge_doc (category, title, content, source) VALUES
 ('Java 基础', 'HashMap 原理', 'HashMap 基于哈希表实现，JDK 8 后采用数组+链表+红黑树结构。', 'JavaGuide'),
