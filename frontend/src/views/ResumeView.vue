@@ -322,6 +322,13 @@
           </svg>
           带着这份简历去模拟面试
         </button>
+        <!-- v2.3.0（M05）：分析结果页直接导出评分报告 PDF（服务端文字层，复用既有导出能力） -->
+        <button class="btn-export-report" type="button" :disabled="reportPdfLoading" @click="exportAnalysisReport" data-export-report>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ reportPdfLoading ? '正在生成 PDF…' : '导出评分报告 PDF' }}
+        </button>
         <p class="next-hint">自动携带简历摘要{{ targetJob ? `与目标岗位「${targetJob}」` : '' }}，AI 将据此定制面试题</p>
       </div>
 
@@ -470,6 +477,8 @@ import { requestCloseTargetJobPicker } from '../utils/uiEvents'
 import ResumePlatformImport from '../components/ResumePlatformImport.vue'
 import AiWaitHint from '../components/AiWaitHint.vue'
 import { useAiWait } from '../utils/aiWait'
+import { buildAnalysisReportDoc, analysisReportFilename } from '../utils/analysisReportDoc'
+import { downloadResumePdf } from '../utils/resumePdfExport'
 
 interface AnalysisResult {
   overallScore: number
@@ -494,6 +503,35 @@ function goInterview() {
     /* 存储不可用时降级：仅预填岗位 */
   }
   router.push('/interview' + (targetJob.value ? `?job=${encodeURIComponent(targetJob.value)}` : ''))
+}
+
+/**
+ * v2.3.0（M05）：从分析结果页直接导出评分报告 PDF。
+ * 不走模板编辑器：把当前总分 / 维度建议 / 优势 / 改进项映射为报告文档，调既有服务端 PDF 导出。
+ */
+const reportPdfLoading = ref(false)
+async function exportAnalysisReport() {
+  if (reportPdfLoading.value) return
+  if (!parsed.value.dimensions?.length && parsed.value.overallScore == null) {
+    ElMessage.warning('当前没有可导出的分析结果，请先完成一次简历分析')
+    return
+  }
+  reportPdfLoading.value = true
+  try {
+    const doc = buildAnalysisReportDoc({
+      targetJob: targetJob.value,
+      overallScore: parsed.value.overallScore,
+      dimensions: parsed.value.dimensions,
+      strengths: parsed.value.strengths,
+      improvements: parsed.value.improvements,
+    })
+    const { filename } = await downloadResumePdf(doc, 'classic-single', null, analysisReportFilename(targetJob.value))
+    ElMessage.success(`评分报告已开始下载：${filename}`)
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error && e.message ? e.message : '导出评分报告失败，请稍后重试')
+  } finally {
+    reportPdfLoading.value = false
+  }
 }
 
 const tab = ref('upload')
@@ -2126,6 +2164,30 @@ function formatDate() {
   transform: translateY(-1px);
 }
 .btn-to-interview:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* v2.3.0（M05）：导出评分报告 PDF 按钮（次要动作，与主按钮并列） */
+.btn-export-report {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  color: var(--brand-primary);
+  background: var(--c-surface);
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  min-height: 44px;
+  transition: background-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+}
+.btn-export-report:hover:not(:disabled) {
+  background: var(--brand-primary-50);
+}
+.btn-export-report:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

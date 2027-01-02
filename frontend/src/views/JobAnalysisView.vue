@@ -40,8 +40,15 @@
           BOSS直聘、拉勾、牛客等 App 内页面为动态渲染，服务端读不到正文——
           <strong>请直接复制正文粘贴到下方输入框</strong>，不要在这里白试。
         </p>
-        <div v-if="importError" class="import-error">
-          <span class="import-error-text">{{ importError }}</span>
+        <div v-if="importError" class="import-error" role="alert" data-testid="import-error">
+          <div class="import-error-body">
+            <span class="import-error-text">{{ importError }}</span>
+            <span class="import-error-sub">若链接不是 Ashby / Greenhouse 托管的公开岗位页（如 example.com、BOSS 直聘等），服务端读不到正文：请改用下方输入框手动粘贴 JD。已保留你输入的链接，可直接重试。</span>
+            <span class="import-error-actions">
+              <button type="button" class="import-error-retry" :disabled="urlLoading || !jdUrl.trim()" @click="importFromUrl">重新导入</button>
+              <button type="button" class="import-error-paste" @click="focusJdInput">改为手动粘贴 JD</button>
+            </span>
+          </div>
           <button type="button" class="import-error-close" aria-label="关闭提示" @click="importError = ''">×</button>
         </div>
         <div v-if="importedFrom" class="imported-badge">
@@ -60,6 +67,10 @@
         <div v-if="jdOverLimit" class="jd-limit-bar" role="alert">
           <span>已超出 {{ jdText.length - MAX_TEXT_LEN }} 字，删减到 4000 字以内才能开始分析（全文已为你保留）。</span>
           <button type="button" class="jd-trim-btn" @click="trimTextToLimit('jd')">截取前 4000 字</button>
+        </div>
+        <!-- v2.3.0（Q04）：JD 过短/为空改为内联校验（输入即清），不再弹 3 秒 toast -->
+        <div v-if="jdValidationError" class="jd-limit-bar" role="alert" data-testid="jd-length-error">
+          <span>{{ jdValidationError }}</span>
         </div>
         <BaseButton variant="gradient" :loading="loading" :disabled="loading" @click="analyzeJd">
           {{ loading ? '分析中...' : '开始分析' }}
@@ -445,6 +456,18 @@ const resumeText = ref(restoreDraft(RESUME_DRAFT_KEY))
 watch(jdText, (v) => persistDraft(JD_DRAFT_KEY, v))
 watch(resumeText, (v) => persistDraft(RESUME_DRAFT_KEY, v))
 
+// v2.3.0（Q04）：JD 长度校验的内联提示（输入即清），替代此前会与其它动作叠加的 toast
+const jdValidationError = ref('')
+watch(jdText, () => { if (jdValidationError.value) jdValidationError.value = '' })
+
+/** 把焦点移到 JD 输入框（「改为手动粘贴 JD」按钮） */
+function focusJdInput() {
+  importError.value = ''
+  const el = document.querySelector<HTMLTextAreaElement>('.job-page .input-card textarea')
+  el?.focus()
+  el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
 /**
  * 输入长度上限（P2-06）：与后端 `JobAnalysisService.MAX_TEXT_LEN` 同口径。
  * 后端超限返回 400，前端 maxlength 让用户根本输入不进去，并显示实时字数，
@@ -769,9 +792,9 @@ async function importFromUrl() {
     ElMessage.success(who ? `已导入${via}：${who}` : `已导入岗位正文${via}，请核对后点击「开始分析」`)
   } catch (e: unknown) {
     // 后端已把「抓不到」细分出 reason（需要登录 / 动态渲染 / 反爬 / 链接贴错）。
-    // toast 一闪而过，用户来不及照着做 —— 因此同时把原因落成页面上的常驻提示。
-    importError.value = getErrMessage(e, '导入失败，请改为手动复制粘贴')
-    ElMessage.error(importError.value)
+    // v2.3.0（Q09）：失败原因只落在页面常驻提示（含「仅支持 Ashby / Greenhouse」说明与重试入口），
+    // 不再额外弹 toast —— 此前 toast + 横幅 + 并发请求会产生多条重复的泛化网络错误。
+    importError.value = getErrMessage(e, '导入失败，请改为手动复制粘贴 JD 正文')
   } finally {
     urlLoading.value = false
   }
@@ -790,14 +813,16 @@ function guardJdMinLength(): boolean {
   const jd = jdText.value.trim()
   if (!jd) {
     resetJd()
-    ElMessage.warning('请粘贴岗位描述（完整 JD 正文，至少 50 字）')
+    // v2.3.0（Q04）：内联提示 + 同一文案由全局 toast 治理合并（此前两处触发会出现两条相同 toast）
+    jdValidationError.value = '请粘贴岗位描述（完整 JD 正文，至少 50 字）'
     return false
   }
   if (jd.length < MIN_JD_LEN) {
     resetJd()
-    ElMessage.warning(`JD 内容太短（当前 ${jd.length} 字）：请粘贴至少 ${MIN_JD_LEN} 字的完整岗位描述（岗位职责 + 任职要求），内容太少 AI 只能虚构，结果不可信`)
+    jdValidationError.value = `JD 内容太短（当前 ${jd.length} 字）：请粘贴至少 ${MIN_JD_LEN} 字的完整岗位描述（岗位职责 + 任职要求），内容太少 AI 只能虚构，结果不可信`
     return false
   }
+  jdValidationError.value = ''
   return true
 }
 
@@ -1222,6 +1247,41 @@ function gapStatusClass(status: string): string {
 .import-error-text {
   flex: 1;
 }
+
+/* v2.3.0（Q09）：导入失败常驻卡内的说明与重试操作 */
+.import-error-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.import-error-body .import-error-text {
+  flex: none;
+  font-weight: 600;
+}
+.import-error-sub {
+  color: var(--c-text-tertiary);
+}
+.import-error-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.import-error-retry,
+.import-error-paste {
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 28px;
+}
+.import-error-retry:disabled { opacity: .55; cursor: not-allowed; }
 
 .import-error-close {
   flex: 0 0 auto;

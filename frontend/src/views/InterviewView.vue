@@ -19,7 +19,9 @@
       <div class="form-grid">
         <div class="field-row">
           <TargetJobPicker v-model="jobDesc" />
-          <div class="count-hint" data-target-job-hint>填写真实岗位名称（2–120 字，如「Java 后端开发工程师」），默认按简体中文出题</div>
+          <div class="count-hint" data-target-job-hint>填写真实岗位名称（2–120 字，如「Java 后端开发工程师」「产品经理」），不要填「测试」「aaa」「正常字符串」等占位词；默认按简体中文出题</div>
+          <!-- v2.3.0（Q04/Q05）：岗位名校验改为内联提示（输入即清），不再依赖 3 秒就消失的 toast 残留 -->
+          <div v-if="jobError" class="field-error" role="alert" data-target-job-error>{{ jobError }}</div>
         </div>
         <div class="field-row">
           <label for="interview-lang">出题与评语语言</label>
@@ -296,6 +298,11 @@
           <BaseButton variant="ghost" :loading="favoriting" :disabled="favoriting" @click="toggleFavorite">
             {{ isCurrentFavorited ? '已收藏' : '收藏题目' }}
           </BaseButton>
+          <!-- v2.3.0（Q04）：收藏标记加载失败改为就地常驻提示 + 重试，不再弹 3 秒就飘走的全局 info -->
+          <span v-if="favoriteSyncFailed" class="fav-sync-note" role="status">
+            收藏状态暂未同步
+            <button type="button" class="fav-sync-retry" @click="loadFavoriteIds">重试</button>
+          </span>
           <BaseButton variant="ghost" :loading="followingUp" :disabled="followingUp" @click="deepFollowUp">深挖提问</BaseButton>
           <BaseButton v-if="hasNextMain" variant="gradient" :disabled="evalLoading" @click="nextQuestion">下一题</BaseButton>
           <BaseButton v-else variant="success" @click="finishSession">结束面试</BaseButton>
@@ -348,6 +355,7 @@ import ReportPanel from '../components/ReportPanel.vue'
 // P2-17：复用已有的增量 SSE 解析器（状态在实例上，天然支持跨 chunk 的事件）
 import { AgentSseParser } from '../utils/agentSse'
 import { buildEvaluateBody, buildSessionAnswerBody, snapshotQuestion } from '../utils/interviewAnswer'
+import { validateJobTitle } from '../utils/jobTitle'
 import { cancelServerTask, runServerTask } from '../utils/serverTask'
 import { openTaskDrawer } from '../utils/myTasks'
 import { startElapsedTicker } from '../utils/elapsedTicker'
@@ -410,6 +418,10 @@ interface EvalResult {
 
 const jobDesc = ref(routeJob)
 const resumeText = ref('')
+
+// v2.3.0（Q04/Q05）：目标岗位内联错误（输入即清）+ 占位词校验
+const jobError = ref('')
+watch(jobDesc, () => { if (jobError.value) jobError.value = '' })
 
 // 简历分析页"带着这份简历去模拟面试"带入的简历摘要（v1.23.2 优化③，读取后即清除）
 const PREFILL_RESUME_KEY = 'interview_prefill_resume'
@@ -1166,12 +1178,13 @@ async function recoverFromTask(taskId: number, regenerate = false) {
 async function startInterview() {
   requestCloseTargetJobPicker()
   const jobTrim = jobDesc.value.trim()
-  if (!jobTrim) return ElMessage.warning('请填写目标岗位')
-  if (jobTrim.length < 2) return ElMessage.warning('目标岗位名称至少 2 个字（如「Java 后端开发工程师」）')
-  if (jobTrim.length > 120) return ElMessage.warning('目标岗位名称最长 120 字，请填写岗位名称而非大段描述')
-  if (['正常字符串', '字符串', '测试字符串', 'placeholder'].includes(jobTrim.toLowerCase())) {
-    return ElMessage.warning('请填写真实的岗位名称，不要填写占位或测试文字')
+  // v2.3.0（Q05）：统一占位词校验（测试 / aaa / 正常字符串 / 纯数字…），结果写内联错误而非 toast
+  const jobErr = validateJobTitle(jobTrim)
+  if (jobErr) {
+    jobError.value = jobErr
+    return
   }
+  jobError.value = ''
   if (loading.value) return // 防止重复点击
   loading.value = true
   genError.value = ''
@@ -1499,13 +1512,16 @@ const isCurrentFavorited = computed(() =>
 )
 
 /** 载入已收藏题目 ID，避免把「已收藏」显示成「收藏题目」并误触发取消收藏 */
+const favoriteSyncFailed = ref(false)
 async function loadFavoriteIds() {
   try {
     const ids = await api.get('/api/favorite/ids') as unknown as number[]
     favoritedQIds.value = new Set(Array.isArray(ids) ? ids : [])
+    favoriteSyncFailed.value = false
   } catch {
-    // C-14（v2.2.0）：收藏状态加载失败不再完全静默，给出轻量提示，不阻断答题
-    ElMessage.info('已收藏标记暂未加载成功，可稍后刷新页面或直接进入收藏夹查看')
+    // v2.3.0（Q04）：此前每次失败都弹一条 info toast，离开页面还在页面上飘着；
+    // 改为收藏按钮旁的就地提示 + 重试入口，何时消失由用户决定。
+    favoriteSyncFailed.value = true
   }
 }
 
@@ -1939,6 +1955,30 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--c-text-tertiary);
   margin-top: 2px;
+}
+/* v2.3.0（Q04/Q05）：目标岗位内联错误（输入即清） */
+.field-error {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-danger);
+}
+/* v2.3.0（Q04）：收藏状态同步失败的就地提示 */
+.fav-sync-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-warning);
+}
+.fav-sync-retry {
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* ── 难度偏好（自适应出题）── */

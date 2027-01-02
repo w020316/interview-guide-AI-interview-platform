@@ -5,12 +5,33 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+/**
+ * v2.3.0（C09）：构建时生成 dist/404.html（带 noindex）。
+ * Cloudflare Pages 在 _redirects 的 `/* /404.html 404` 命中时返回真实 404 状态码 + 本文件，
+ * 取代此前 SPA 回退「任意未知路径都返回 200」的软 404。
+ */
+function emitNoindex404() {
+  return {
+    name: 'offergo-emit-404',
+    apply: 'build' as const,
+    closeBundle() {
+      const dist = resolve(process.cwd(), 'dist')
+      let html = readFileSync(resolve(dist, 'index.html'), 'utf-8')
+      html = html.replace('</head>', '  <meta name="robots" content="noindex, follow" />\n</head>')
+      writeFileSync(resolve(dist, '404.html'), html, 'utf-8')
+    },
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [
       vue(),
+      emitNoindex404(),
       AutoImport({
         resolvers: [ElementPlusResolver()],
       }),

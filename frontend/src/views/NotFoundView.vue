@@ -39,10 +39,37 @@
 
 <script setup lang="ts">
 import JourneyArt from '../components/JourneyArt.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BaseButton } from '../components'
 import { openFeedbackDialog } from '../utils/feedbackDialog'
+
+// v2.3.0（C09）：客户端路由进入 404 时同样标记 noindex（服务端 404.html 已内联该 meta）
+let injectedNoindex: HTMLMetaElement | null = null
+let prevRobots: string | null = null
+onMounted(() => {
+  try {
+    const existing = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+    if (existing) {
+      prevRobots = existing.content
+      existing.content = 'noindex, follow'
+    } else {
+      injectedNoindex = document.createElement('meta')
+      injectedNoindex.name = 'robots'
+      injectedNoindex.content = 'noindex, follow'
+      document.head.appendChild(injectedNoindex)
+    }
+  } catch { /* ignore */ }
+})
+onUnmounted(() => {
+  try {
+    if (injectedNoindex) { injectedNoindex.remove(); injectedNoindex = null }
+    else if (prevRobots != null) {
+      const existing = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+      if (existing) existing.content = prevRobots
+    }
+  } catch { /* ignore */ }
+})
 
 const router = useRouter()
 const route = useRoute()

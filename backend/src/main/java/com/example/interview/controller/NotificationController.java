@@ -66,6 +66,25 @@ public class NotificationController {
         return Result.success(Map.of("marked", n));
     }
 
+    /** 删除单条通知（v2.3.0 · M04）。DELETE /api/notifications/{id} */
+    @Operation(summary = "删除单条通知")
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    public Result<Map<String, Object>> deleteOne(@PathVariable Long id) {
+        boolean ok = notificationService.deleteOne(currentUserId(), id);
+        if (!ok) {
+            throw new com.example.interview.common.ResourceNotFoundException("通知不存在");
+        }
+        return Result.success(Map.of("deleted", true));
+    }
+
+    /** 清空我的全部通知（v2.3.0 · M04）。DELETE /api/notifications */
+    @Operation(summary = "清空全部通知")
+    @org.springframework.web.bind.annotation.DeleteMapping
+    public Result<Map<String, Object>> clearAll() {
+        int n = notificationService.clearAll(currentUserId());
+        return Result.success(Map.of("removed", n));
+    }
+
     /** 发送一条测试通知（受总开关与免打扰约束，返回未发送的具体原因）。POST /api/notifications/test */
     @Operation(summary = "发送测试通知（验证铃铛与偏好是否生效）")
     @org.springframework.web.bind.annotation.PostMapping("/test")

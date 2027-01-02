@@ -38,7 +38,9 @@ const routes = [
   { path: '/favorites', component: () => import('../views/FavoritesView.vue'),  meta: { requiresAuth: true  } },
   { path: '/progress',  component: () => import('../views/ProgressView.vue'),   meta: { requiresAuth: true  }, alias: '/trend' },
   { path: '/profile',   component: () => import('../views/ProfileView.vue'),   meta: { requiresAuth: true  } },
-  { path: '/tasks',     redirect: '/history' },
+  // v2.3.0（Q19）：/tasks 历史遗留路径不再静默跳到「面试历史」（落点与命名不符）。
+  // 改为回到工作台并自动打开「我的任务」抽屉，随后清掉一次性参数。
+  { path: '/tasks',     redirect: { path: '/', query: { openTasks: '1' } } },
   { path: '/knowledge', component: () => import('../views/KnowledgeView.vue'), meta: { requiresAuth: true  } },
   { path: '/admin',     component: () => import('../views/AdminView.vue'),    meta: { requiresAuth: true, requiresAdmin: true  } },
   // 404 兜底：未匹配路径显示 404 页
@@ -61,6 +63,8 @@ const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/oauth/github']
 router.beforeEach((to) => {
   // I6：已登录用户访问 /login 直接回首页，避免"已登录仍显示登录表单"的双状态
   if (AUTH_PATHS.includes(to.path) && isLoggedIn()) {
+    // v2.3.0（Q19/M08）：此前静默回首页，用户以为链接坏了；现在说明原因并指向「切换账号」入口
+    ElMessage.info('你已登录，已返回工作台；如需切换账号，请在右上角头像菜单选择「切换账号」')
     return { path: '/' }
   }
   if (AUTH_PATHS.includes(to.path)) {

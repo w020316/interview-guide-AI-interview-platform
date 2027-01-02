@@ -152,6 +152,18 @@ public class NotificationService {
         return repository.markAllRead(userId);
     }
 
+    /** 删除单条通知；归属不符返回 false（防 IDOR）v2.3.0 M04 */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean deleteOne(String userId, Long id) {
+        return repository.deleteOne(id, userId) > 0;
+    }
+
+    /** 清空我的全部通知，返回删除条数 v2.3.0 M04 */
+    @org.springframework.transaction.annotation.Transactional
+    public int clearAll(String userId) {
+        return repository.deleteAllByUserId(userId);
+    }
+
     /**
      * 日程提醒：每小时第 5 分扫描（Asia/Shanghai 时区），未来 48h 内的 UPCOMING 日程。
      * 同一场面试以 refId 去重只提醒一次——原「每日 09:05」单次 cron 在 Render 免费实例休眠

@@ -33,6 +33,16 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
     @Query("update NotificationEntity n set n.read = true where n.userId = :userId and n.read = false")
     int markAllRead(@Param("userId") String userId);
 
+    /** 删除单条（归属校验：必须同时匹配 userId，防 IDOR）v2.3.0 M04 */
+    @Modifying
+    @Query("delete from NotificationEntity n where n.id = :id and n.userId = :userId")
+    int deleteOne(@Param("id") Long id, @Param("userId") String userId);
+
+    /** 清空我的全部通知 v2.3.0 M04 */
+    @Modifying
+    @Query("delete from NotificationEntity n where n.userId = :userId")
+    int deleteAllByUserId(@Param("userId") String userId);
+
     /** 保留清理：删除早于 before 的通知 */
     @Modifying
     @Query("delete from NotificationEntity n where n.createdAt < :before")

@@ -64,11 +64,13 @@ describe('MapOpenLink', () => {
 
   /* ── 紧凑态（v1.77.1）：岗位卡片 / 收藏夹这类元信息密集处 ── */
 
-  it('紧凑态只渲染一个默认底图，文案为「地图」', () => {
+  it('紧凑态只渲染一个默认底图，文案为动作措辞「查看地图」', () => {
     const wrapper = mount(MapOpenLink, { props: { keyword: '深圳', compact: true } })
     const links = wrapper.findAll('a')
     expect(links).toHaveLength(1)
-    expect(links[0].text()).toBe('地图')
+    expect(links[0].text()).toContain('查看地图')
+    // Q08：不再是孤零零的「地图」二字（容易被当成岗位数据字段）
+    expect(links[0].text()).not.toBe('地图')
     // 仍是白名单首位（腾讯）——顺序由 MAP_PROVIDERS 决定，不在这里另立规则
     expect(new URL(links[0].attributes('href')!).host).toBe('apis.map.qq.com')
   })
@@ -78,7 +80,7 @@ describe('MapOpenLink', () => {
     expect(wrapper.find('.map-open-hint').exists()).toBe(false)
   })
 
-  it('紧凑态文案虽只剩「地图」，读屏仍能听到在哪个地图搜什么', () => {
+  it('紧凑态按钮读屏仍能听到在哪个地图搜什么，并提示会打开新窗口', () => {
     const wrapper = mount(MapOpenLink, { props: { keyword: '深圳', compact: true } })
     const a = wrapper.findAll('a')[0]
     expect(a.attributes('target')).toBe('_blank')

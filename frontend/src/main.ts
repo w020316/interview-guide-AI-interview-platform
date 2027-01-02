@@ -19,11 +19,16 @@ import { prewarmBackend, installWakeRecovery } from './utils/backendWake'
 import { installSessionGuard } from './utils/sessionGuard'
 import { clearChunkReloadFlag, shouldAutoReloadForChunkError } from './utils/chunkReload'
 import { setupPwa } from './utils/pwa'
+import { installToastGovernor } from './utils/toastGovernor'
 import { ElMessage } from 'element-plus'
 import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
 
-// 在任何渲染前应用主题，避免首屏闪烁
+// 任何渲染前应用主题，避免首屏闪烁
 initTheme()
+
+// 全局错误提示治理（v2.3.0 · Q02）：同一文案窗口期内只展示一次、同屏最多 3 条。
+// 必须在挂载前安装，覆盖首屏并发请求（如工作台 9 个接口同时 503/429）产生的重复提示。
+installToastGovernor()
 
 // PWA（第三批 D）：注册 Service Worker（prompt 模式，不自动刷新）。
 // 放在挂载前：让 app shell 尽早开始预缓存；新版本只提示，由用户在页脚确认后刷新。

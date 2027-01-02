@@ -44,6 +44,16 @@
           <span>该页面需要登录后使用（你当前未登录），登录成功后将自动返回原页面</span>
         </div>
 
+        <!-- v2.3.0（M08）：账号切换提示 —— 说明「为什么回到了登录页、要切到哪个账号」 -->
+        <div v-else-if="switchTip" class="session-expired-tip" role="status" data-switch-tip>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 7.5v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1.1" fill="currentColor"/>
+          </svg>
+          <span>{{ switchTip }}</span>
+        </div>
+
         <!-- 持久错误条（C13）：错误原因此前只通过 ElMessage 弹出，3 秒后消失，
              用户回头想再看一遍失败原因时已经找不到。这里把它常驻在表单上方，
              直到下一次提交或成功才清除。 -->
@@ -204,7 +214,7 @@
             <span v-if="regPasswordError" class="field-error">{{ regPasswordError }}</span>
           </div>
           <div class="field">
-            <label>邮箱 <span class="hint">可选</span></label>
+            <label>邮箱 <span class="hint">可选 · 建议填写，用于找回密码</span></label>
             <div class="input-wrap">
               <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M22 6l-10 7L2 6"
@@ -214,6 +224,8 @@
                 @keyup.enter="handleRegister" />
             </div>
             <span v-if="regForm.email && !isEmailValid" class="field-error">邮箱格式不正确</span>
+            <!-- v2.3.0（C06/Q18）：如实说明不填邮箱的后果，避免注册后陷入「无法自助找回」 -->
+            <p class="submit-hint" data-register-email-hint>邮箱用于找回密码与邮件提醒（需平台开启邮件服务）；不填则无法通过邮箱自助找回，忘记密码时需联系管理员 1181264839@qq.com 线下核验后重置。</p>
           </div>
           <!-- 冷启动提示：由共享唤醒器状态驱动，展示实时进度 -->
           <div v-if="coldStartHint" class="cold-start-hint" role="status" aria-live="polite">
@@ -250,8 +262,8 @@
           <!-- 邮件服务前置说明：服务未配置时直接告知并默认落到可用方式，杜绝「假成功发码」 -->
           <div v-if="mailEnabled === false" class="mail-service-notice" role="note">
             <b>邮件服务暂未开启：</b>平台当前未配置邮件通道，<b>无法发送重置验证码邮件</b>。
-            请直接使用下方「备用方式」（用户名 + 注册邮箱 + 新密码）重置；若提示需验证码或核验失败，请联系管理员邮箱
-            <a href="mailto:1181264839@qq.com">1181264839@qq.com</a>。
+            请直接使用下方「备用方式」（用户名 + 注册邮箱 + 新密码）重置。若账号未绑定邮箱、忘记注册邮箱或忘记用户名，已无法自助找回，请联系管理员邮箱
+            <a href="mailto:1181264839@qq.com">1181264839@qq.com</a> 线下核验后由管理员代设临时密码（登录后请尽快在个人中心修改）。
           </div>
           <!-- v1.104.0：找回方式双模式 —— 邮箱验证码（推荐）优先，三要素核验降级为备用 -->
           <div class="filter-chips" style="margin-bottom: 14px;">
@@ -432,6 +444,16 @@ const sessionExpired = computed(() => {
 const loginRequiredTip = computed(() =>
   !isForgotPage.value && !!route.query.redirect && !sessionExpired.value,
 )
+
+/** v2.3.0（M08）：账号快速切换提示（?switch=1） */
+const switchTip = computed(() => {
+  const q = route.query.switch
+  const on = (Array.isArray(q) ? q[0] : q) === '1'
+  if (!on) return ''
+  let from = ''
+  try { from = sessionStorage.getItem('offergo_switch_from') || '' } catch { from = '' }
+  return from ? `已退出「${from}」，请使用其他账号登录（切换后原账号需重新登录）` : '已退出当前账号，请使用其他账号登录'
+})
 
 const mailEnabled = ref<boolean | null>(null)
 let mailAutoSwitched = false

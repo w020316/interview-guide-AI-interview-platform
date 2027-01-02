@@ -907,15 +907,59 @@ public class AdminService {
         return summary;
     }
 
-    /** userId → username 脱敏展示；非数字或不存在时原样回显 */
+    /**
+     * userId → 展示名（v2.3.0 Q11）。
+     * 账号已删除/查不到时返回「已注销用户 #id」而不是裸数字 ID —— 排行榜里出现「136/137」
+     * 会被误解为用户名或数据异常；非数字（历史游客等）同样给出可读占位。
+     */
     private String resolveUsername(String userId) {
         try {
             return userRepository.findById(Long.valueOf(userId))
                     .map(UserEntity::getUsername)
-                    .orElse(userId);
+                    .orElse("已注销用户 #" + userId);
         } catch (NumberFormatException e) {
-            return userId;
+            return "匿名用户 #" + userId;
         }
+    }
+
+    /**
+     * 批量清理疑似测试账号及其全部关联数据（v2.3.0 · M10 / Q12）。
+     *
+     * <p>dryRun=true 只返回命中数量与前 10 个样例用户名，不删除任何数据；
+     * apply 时逐个复用 {@link #deleteUserByAdmin}（带「不能删自己 / 不能删管理员」防护），
+     * 单个失败不影响其余账号，返回成功/失败计数与失败样例。
+     */
+    public Map<String, Object> purgeTestUsers(Long currentAdminId, boolean dryRun) {
+        List<UserEntity> candidates = new ArrayList<>();
+        for (UserEntity u : userRepository.findAll(testOnlySpec())) {
+            if (u.getId() == null) continue;
+            if (currentAdminId != null && currentAdminId.equals(u.getId())) continue;
+            if (isConfiguredAdmin(u.getUsername())) continue;
+            candidates.add(u);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("dryRun", dryRun);
+        res.put("count", candidates.size());
+        res.put("sampleUsernames", candidates.stream().limit(10).map(UserEntity::getUsername).toList());
+        if (dryRun) return res;
+        int removed = 0;
+        int failed = 0;
+        List<String> failedNames = new ArrayList<>();
+        for (UserEntity u : candidates) {
+            try {
+                deleteUserByAdmin(u.getId(), currentAdminId, u.getUsername());
+                removed++;
+            } catch (Exception e) {
+                failed++;
+                if (failedNames.size() < 10) failedNames.add(u.getUsername());
+                log.warn("批量清理测试账号失败 id={} username={} 原因={}", u.getId(), u.getUsername(), e.getMessage());
+            }
+        }
+        res.put("removed", removed);
+        res.put("failed", failed);
+        res.put("failedUsernames", failedNames);
+        log.warn("管理员批量清理疑似测试账号：命中 {} 删除 {} 失败 {}", candidates.size(), removed, failed);
+        return res;
     }
 
     // ── 系统指标 ──

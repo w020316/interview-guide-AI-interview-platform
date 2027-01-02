@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.8'
+export const CURRENT_VERSION = '2.3.0'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,39 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.3.0',
+    date: '2027-01-03',
+    time: '00:10',
+    title: '全站体验测试问题集中修复：错误提示治理、占位词拦截、结果页导出与后台清理能力',
+    tag: '功能迭代',
+    summary: '同一网络错误不再刷屏（相同提示只出现一次、同屏最多 3 条），后端休眠唤醒或限流时顶部出现统一状态横幅并显示倒计时与重试入口；模拟面试拦截「测试」等占位岗位名并改为输入即清的内联提示；简历分析结果页可直接导出评分报告 PDF；点击官方申请会自动记入投递看板；通知支持单条已读/删除与清空；管理后台新增操作审计、测试数据清理与自动重试；404 返回真实状态码。',
+    items: [
+      { text: '错误提示治理：相同文案的提示在短时间内只出现一次，同屏最多 3 条（超出时关闭最早一条），移动端不再被重复弹窗占满', level: 'user' },
+      { text: '后端休眠唤醒（503）、请求限流（429）与网络连续失败时，页面顶部显示统一的服务状态横幅：说明原因、已等待秒数或限流倒计时，后台自动探测恢复，恢复后提示重新加载页面', level: 'user' },
+      { text: '模拟面试「目标岗位」拦截「测试」「aaa」「正常字符串」等占位词与纯数字/符号，校验不通过改为输入框下方常驻提示（修改即消失），不再残留在页面上', level: 'user' },
+      { text: '个人中心修改密码与意见反馈的内联提示互不残留；模拟面试「收藏状态暂未同步」改为收藏按钮旁的就地提示与重试', level: 'user' },
+      { text: '简历分析结果页新增「导出评分报告 PDF」：将当前总分、各维度建议、优势与改进项导出为可检索的 PDF 报告', level: 'user' },
+      { text: '招聘广场点击「立即申请 / 前往官方申请」时，登录用户会自动在投递看板记入该岗位并标记为「已投递」（已记录则跳过），之后可继续修改状态', level: 'user' },
+      { text: '通知铃铛新增每条通知的「已读 / 删除」与「清空」操作（清空前二次确认）', level: 'user' },
+      { text: '右上角头像菜单新增「切换账号」：退出当前账号并直达登录页，登录页会显示「已退出 xxx，请使用其他账号登录」', level: 'user' },
+      { text: '个人中心「最近活动」区分加载中 / 加载失败 / 确实为空，加载失败可直接重试，不再在已有记录时误显示「暂无活动记录」', level: 'user' },
+      { text: '首页「今日任务」说明文案随内容变化：有待办提醒时说明「勾选只是自我提醒，不改变投递状态」，无待办时显示推荐准备清单', level: 'user' },
+      { text: '岗位卡片地点后的「地图」入口改为带定位图标的「查看地图」小按钮，与学历/经验等岗位字段明显区分', level: 'user' },
+      { text: 'JD 拆解从链接导入失败时给出常驻说明（仅支持 Ashby / Greenhouse 公开岗位页）、保留已输入的链接，并提供「重新导入 / 改为手动粘贴 JD」', level: 'user' },
+      { text: '简历模板打开文档时显示「正在打开文档…」，切换模板不再像「点了没反应」', level: 'user' },
+      { text: '面试历史对超过 48 小时未续答的「进行中」会话显示提示与「选中这些陈旧会话」，方便批量整理', level: 'user' },
+      { text: '空简历导出 PDF 时，弹窗内直接提示「简历还是空的」并禁用「生成并下载」按钮', level: 'user' },
+      { text: '招聘广场「简历匹配推荐」在未登录时引导去登录、无简历时提供「去上传 / 粘贴简历」与「直接粘贴」两个出口', level: 'user' },
+      { text: '管理后台新增「操作审计」页签（刷新岗位、清理来源、清理测试数据、删除账号等写操作）；「手动刷新岗位数据」前先确认影响范围；新增「清理测试反馈 / 清理疑似测试账号」（先预览条数，二次确认后执行）', level: 'user' },
+      { text: '管理后台「AI 用量」「反馈」加载超过 15 秒自动重试一次并说明失败原因；排行榜中已注销账号显示为「已注销用户 #ID」；「处理中」的反馈不再重复显示「标记处理中」', level: 'user' },
+      { text: '帮助中心 FAQ 补全：邮件未开启时的找回密码方式、503/429 自助恢复、通知偏好、PWA 安装与离线、各类导出 PDF 的区别、备份与注销、官方申请链接安全；用户协议与通知偏好文案与实际邮件状态一致', level: 'user' },
+      { text: '未知路径现在返回真实的 HTTP 404 状态码（不再返回 200），404 页面标记 noindex；/legal/terms 与 /legal/privacy 纳入 sitemap', level: 'tech' },
+      { text: '/tasks 遗留路径改为回到工作台并自动打开「我的任务」抽屉；已登录时访问登录页会提示已返回工作台及切换账号入口', level: 'user' },
+      { text: '全局提示治理：ElMessage.error/warning 入口统一去重（3.5s 窗口）与同屏上限 3 条；新增 utils/toastGovernor、networkStatus、requestQueue、autoRetry、draftStash、jobTitle、analysisReportDoc、applyTracking', level: 'tech' },
+      { text: '请求层：并发闸门（同时最多 4 个在途）+ 429 文案带等待秒数 + 冷启动信号即时进入全局降级态；后端新增通知删除/清空、审计日志、测试反馈/测试账号清理、岗位占位词校验补全', level: 'tech' },
+    ],
+  },
   {
     version: '2.2.8',
     date: '2027-01-02',

@@ -5,6 +5,8 @@ import { ensureAwake } from '../utils/backendWake'
 import { finishAiTask, startAiTask } from '../utils/aiTasks'
 import { buildSessionExpiredLoginUrl } from '../utils/sessionExpiry'
 import { isPublicRoute } from '../utils/publicRoutes'
+import { acquireRequestSlot } from '../utils/requestQueue'
+import { reportNetworkFailure, reportNetworkSuccess } from '../utils/networkStatus'
 
 /**
  * 后端 API 统一封装
@@ -222,7 +224,7 @@ export function getErrMessage(e: unknown, fallback: string): string {
 }
 
 // 请求拦截器：自动注入 JWT token + Content-Type + 超时
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   const token = localStorage.getItem('token')
   // 仅在 token 格式合法且未过期时注入，避免污染请求头
   if (token && isTokenValid(token)) {
@@ -253,8 +255,22 @@ api.interceptors.request.use((config) => {
   // N3：托管长耗时 AI 任务（全局任务中心据此展示「进行中 / 已完成」，视图零改动）
   const aiTaskId = startAiTask(config.url)
   if (aiTaskId) (config as { __aiTaskId?: string }).__aiTaskId = aiTaskId
+  // 并发闸门（v2.3.0 · Q03）：同时在途最多 requestQueue.maxConcurrent 个，
+  // 避免页面首屏 6–9 个并发请求在同一瞬间放行、叠加后端限流触发 429。
+  const release = await acquireRequestSlot()
+  ;(config as { __releaseSlot?: () => void }).__releaseSlot = release
   return config
 })
+
+/** 释放请求占用的并发名额（幂等；由响应拦截器两个分支调用） */
+function releaseSlot(config: unknown): void {
+  const cfg = config as { __releaseSlot?: () => void } | undefined
+  if (cfg && typeof cfg.__releaseSlot === 'function') {
+    const fn = cfg.__releaseSlot
+    cfg.__releaseSlot = undefined
+    fn()
+  }
+}
 
 /** 当前页面相对地址（含查询串），用于登录后回跳 */
 function currentRelativeUrl(): string {
@@ -264,6 +280,7 @@ function currentRelativeUrl(): string {
 // 响应拦截器：统一处理返回结构和 401 跳登录
 api.interceptors.response.use(
   (response) => {
+    releaseSlot(response?.config)
     const aiTaskId = (response.config as { __aiTaskId?: string } | undefined)?.__aiTaskId
     const data = response.data
     // 防御：返回 HTML（SPA fallback / 代理错误页）时按来源区分说明，不一概甩锅「反向代理配置」
@@ -276,17 +293,23 @@ api.interceptors.response.use(
     if (data && typeof data.code !== 'undefined') {
       if (data.code === 200 || data.code === 0) {
         finishAiTask(aiTaskId, true)
+        reportNetworkSuccess()
         return data.data
       }
       finishAiTask(aiTaskId, false, data.message || '请求失败')
+      // 能拿到业务 JSON 说明后端进程在线：解除降级态（业务失败 ≠ 服务不可用）
+      reportNetworkSuccess()
       // 附带 response/code，便于调用方对 HTTP 200 + code=503/400 的旧式响应也能识别真实状态码
       return Promise.reject(Object.assign(new Error(data.message || '请求失败'), { response, code: data.code }))
     }
     finishAiTask(aiTaskId, true)
+    reportNetworkSuccess()
     return data
   },
   async (error) => {
     const cfg = error.config as (InternalAxiosRequestConfig & { url?: string; __retried?: boolean }) | undefined
+    // 并发闸门：无论成功失败，先释放本次占用的名额（幂等）
+    releaseSlot(error.config)
     // N3：失败也要收口 AI 任务（否则任务中心会一直显示「进行中」）
     const aiTaskId = (cfg as { __aiTaskId?: string } | undefined)?.__aiTaskId
     const url = cfg?.url || ''
@@ -323,10 +346,13 @@ api.interceptors.response.use(
       // 区分「未登录」与「登录已过期」，不把后端笼统的「登录已过期或未登录」直接抛给用户
       error.message = hadToken ? '登录已过期，请重新登录' : '请先登录后再使用该功能'
       finishAiTask(aiTaskId, false, hadToken ? '登录已过期' : '请先登录')
+      // 能返回 401 说明后端在线：解除可能的降级态
+      reportNetworkSuccess()
       return Promise.reject(error)
     }
 
     if (error.response?.status === 403) {
+      reportNetworkSuccess()
       const body = error.response.data as { code?: number; message?: string } | undefined
       const isBusinessJson =
         body != null && typeof body === 'object' && typeof body.code !== 'undefined'
@@ -377,15 +403,23 @@ api.interceptors.response.use(
         body != null && typeof body === 'object' && typeof body.code !== 'undefined'
       // 优先用后端中文文案（AI 配额文案带「上限 N 次/分钟」，注册限流带「请稍后再试」），
       // 其次兜底，最后才是 axios 的英文 message —— 永远不要把英文抛给用户。
-      error.message = (isBusinessJson && body?.message) || '操作过于频繁，请稍后再试'
+      const baseMsg = (isBusinessJson && body?.message) || '操作过于频繁，请稍后再试'
       // Retry-After（秒）供页面做倒计时；解析失败就不带该字段，页面回退到默认文案。
       const retryAfterRaw = (error.response.headers as Record<string, string> | undefined)?.[
         'retry-after'
       ]
       const retryAfter = Number(retryAfterRaw)
-      if (Number.isFinite(retryAfter) && retryAfter > 0) {
+      const hasRetryAfter = Number.isFinite(retryAfter) && retryAfter > 0
+      if (hasRetryAfter) {
         Object.assign(error, { retryAfter })
       }
+      // v2.3.0（Q03）：把「等多久」直接写进提示里，让用户能区分限流与宕机；
+      // 没有 Retry-After 头时给默认等待建议，而不是让用户对着「操作过于频繁」盲等。
+      error.message = baseMsg + (hasRetryAfter
+        ? `（已限流：约 ${Math.ceil(retryAfter)} 秒后可重试，请勿连续点击）`
+        : '（已限流：请暂停操作 15 秒左右再试，连续点击会延长限流时间）')
+      // 上报全局降级态：横幅展示倒计时与重试入口，不再靠多条重复 toast 刷屏
+      reportNetworkFailure('limit', error.message, hasRetryAfter ? retryAfter : undefined)
       // 与 401/403 分支一致地收口 AI 任务中心，否则被限流的 AI 任务会一直显示「进行中」
       finishAiTask(aiTaskId, false, error.message)
       return Promise.reject(error)
@@ -400,6 +434,11 @@ api.interceptors.response.use(
     }
 
     const coldStart = isColdStartError(error)
+    // 一旦识别为冷启动/休眠唤醒信号，立刻进入全局降级态（横幅展示唤醒进度 + 自动探测），
+    // 不等到长轮询结束才告知用户 —— 这正是 Q01 场景（503 持续 3–4 分钟）。
+    if (coldStart) {
+      reportNetworkFailure('wake', '后端服务正在唤醒，恢复后会自动提示')
+    }
 
     // 冷启动自动重放：**仅对「非 AI 的幂等 GET」生效**。
     // 设计取舍（2026-09-19 收紧）：
@@ -428,6 +467,7 @@ api.interceptors.response.use(
         // 唤醒或重放失败，落到下方统一文案
       }
       const friendly = '后端服务唤醒超时，请稍后重试（免费实例冷启动通常 1–3 分钟，最慢可能超过 8 分钟）'
+      reportNetworkFailure('wake', friendly)
       const wrapped = Object.assign(new Error(friendly), { config: cfg, response: error.response })
       return Promise.reject(wrapped)
     }
@@ -438,8 +478,10 @@ api.interceptors.response.use(
         error.message = 'AI 服务响应超时，可能正在冷启动或推理中，请稍后重试'
       } else if (isAuthRequest(url)) {
         error.message = '后端服务正在冷启动（首次访问通常需 1–3 分钟唤醒，最慢可能超过 8 分钟），请稍等后重试'
+        reportNetworkFailure('wake', error.message)
       } else {
         error.message = '请求超时，后端服务可能正在冷启动，请稍后重试'
+        reportNetworkFailure('wake', error.message)
       }
     } else if (coldStart) {
       // 502/503/504 与 HTML 响应此前会原样抛出 "Request failed with status code 502"
@@ -455,6 +497,14 @@ api.interceptors.response.use(
       // 因此只给网络/服务可用性的中性说明，绝不臆测成「用户输入了特殊符号」。
       error.message =
         '请求未收到响应：可能是网络波动、后端实例正在唤醒/重启或网关临时不可达，请稍后重试（通常 1–3 分钟内恢复）；若持续失败请检查网络连接'
+      // 单次抖动不降级（阈值：10s 内 ≥2 次），避免偶尔一次断网就弹全站横幅
+      reportNetworkFailure('network', error.message)
+    } else if (error.response?.status && Number(error.response.status) >= 500) {
+      // 后端在线但 5xx：可能是数据库/上游依赖异常，连续多次才进入降级态
+      reportNetworkFailure('error', error.message)
+    } else if (error.response?.status) {
+      // 其余 4xx 业务错误：服务在线，解除降级态
+      reportNetworkSuccess()
     }
 
     finishAiTask(aiTaskId, false, error.message)

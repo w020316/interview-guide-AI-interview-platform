@@ -81,6 +81,12 @@
         </div>
       </div>
 
+      <!-- v2.3.0（Q16）：长期未续答的「进行中」会话提示整理，不再静默地与已完成/已过期记录混排 -->
+      <div v-if="staleOngoingIds.length" class="stale-notice" role="status" data-stale-notice>
+        <span>有 {{ staleOngoingIds.length }} 场「进行中」的面试已超过 48 小时未续答（最早 {{ staleOngoingMaxDays }} 天前）。你可以点「继续作答」接着练，或勾选后删除不再需要的记录。</span>
+        <button type="button" class="stale-action" @click="selectStaleOngoing">选中这些陈旧会话</button>
+      </div>
+
       <div class="session-list" v-auto-animate>
         <div v-for="s in sessions" :key="s.sessionId" class="session-card fade-in-up" :class="{ selected: batchMode && selected.has(s.sessionId) }">
           <label v-if="batchMode" class="batch-check" aria-label="选择这场面试记录">
@@ -106,6 +112,7 @@
                   <span class="status-badge" :class="statusClass(s.status)">{{ statusText(s.status) }}</span>
                   <!-- v2.2.6（体验审计 P2）：进行中会话展示答题进度，与 /progress「仅统计已结束场次」口径互相印证 -->
                   <span v-if="isResumableSession(s.status) && ongoingProgressText(s.sessionId)" class="ongoing-progress">{{ ongoingProgressText(s.sessionId) }}</span>
+                  <span v-if="isStaleOngoing(s)" class="stale-badge" :title="'创建于 ' + fmtDate(s.createdAt) + '，超过 48 小时未续答'">已 {{ staleDays(s) }} 天未续答</span>
                 </div>
               </div>
               <div class="session-actions">
@@ -268,6 +275,24 @@ function toggleSelectAll() {
 function enterBatchMode() {
   batchMode.value = true
   selected.value = new Set()
+}
+
+/** v2.3.0（Q16）：超过 48 小时未续答的「进行中」会话视为陈旧会话，提示用户整理 */
+const STALE_ONGOING_MS = 48 * 60 * 60 * 1000
+function isStaleOngoing(s: { status: string; createdAt?: string | null }): boolean {
+  if (!isResumableSession(s.status)) return false
+  const t = s.createdAt ? new Date(s.createdAt).getTime() : NaN
+  return Number.isFinite(t) && Date.now() - t > STALE_ONGOING_MS
+}
+function staleDays(s: { createdAt?: string | null }): number {
+  const t = s.createdAt ? new Date(s.createdAt).getTime() : NaN
+  return Number.isFinite(t) ? Math.max(1, Math.floor((Date.now() - t) / 86400000)) : 0
+}
+const staleOngoingIds = computed(() => sessions.value.filter(isStaleOngoing).map((s) => s.sessionId))
+const staleOngoingMaxDays = computed(() => Math.max(0, ...sessions.value.filter(isStaleOngoing).map(staleDays)))
+function selectStaleOngoing() {
+  batchMode.value = true
+  selected.value = new Set(staleOngoingIds.value)
 }
 
 function exitBatchMode() {
@@ -951,4 +976,40 @@ function statusText(status: string) {
 
 .retry-btn { padding: 8px 20px; border: 1px solid var(--c-accent); background: transparent; color: var(--c-accent); border-radius: var(--radius-md); cursor: pointer; font-size: 14px; transition: color 0.2s, background-color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s; }
 .retry-btn:hover { background: var(--c-accent-soft); }
+
+/* v2.3.0（Q16）：陈旧「进行中」会话提示条与徽标 */
+.stale-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-secondary);
+  background: var(--c-warning-light);
+  border: 1px solid var(--c-warning-border);
+  border-radius: var(--radius-md);
+}
+.stale-action {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--brand-primary);
+  background: var(--c-surface);
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-height: 30px;
+}
+.stale-badge {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--c-warning);
+  background: var(--c-warning-light);
+  border-radius: var(--radius-full);
+}
 </style>

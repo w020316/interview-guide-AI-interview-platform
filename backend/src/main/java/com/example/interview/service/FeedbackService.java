@@ -94,6 +94,41 @@ public class FeedbackService {
         return repository.save(e);
     }
 
+    /** 疑似自动化测试反馈的内容特征（大小写不敏感，命中任一即视为测试数据） */
+    private static final List<String> TEST_FEEDBACK_MARKERS = List.of(
+            "测试反馈", "自动化测试", "自动验收", "体验测试", "测试数据", "测试消息",
+            "冒烟", "smoke", "autotest", "test feedback", "请忽略", "这是一条测试", "测试用",
+            "@example.com", "test@");
+
+    private boolean looksLikeTestFeedback(FeedbackEntity e) {
+        String content = e.getContent() == null ? "" : e.getContent().toLowerCase(Locale.ROOT);
+        String contact = e.getContact() == null ? "" : e.getContact().toLowerCase(Locale.ROOT);
+        for (String m : TEST_FEEDBACK_MARKERS) {
+            if (content.contains(m) || contact.contains(m)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 清理线上残留的自动化测试反馈（v2.3.0 · Q12 / M10）。
+     * dryRun=true 只统计并返回样例，不删除；apply 时永久删除命中的反馈。
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> purgeTestFeedback(boolean dryRun) {
+        List<FeedbackEntity> hits = repository.findAll().stream().filter(this::looksLikeTestFeedback).toList();
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("dryRun", dryRun);
+        res.put("count", hits.size());
+        res.put("sampleContents", hits.stream().limit(3)
+                .map(f -> f.getContent() == null ? "" : f.getContent().substring(0, Math.min(40, f.getContent().length())))
+                .toList());
+        if (dryRun) return res;
+        repository.deleteAll(hits);
+        res.put("removed", hits.size());
+        log.warn("管理员清理疑似测试反馈：删除 {} 条", hits.size());
+        return res;
+    }
+
     private static String normalizeType(String type) {
         String t = type == null ? "OTHER" : type.trim().toUpperCase(Locale.ROOT);
         if (!Arrays.asList(FeedbackEntity.TYPES).contains(t)) {

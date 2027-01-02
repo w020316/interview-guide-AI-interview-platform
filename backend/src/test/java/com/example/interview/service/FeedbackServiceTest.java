@@ -95,4 +95,24 @@ class FeedbackServiceTest {
                 .thenReturn(new PageImpl<>(List.of()));
         assertThat(service.adminList("open", 0, 10).getTotalElements()).isZero();
     }
+
+    @Test
+    @DisplayName("v2.3.0 M10：清理测试反馈 —— 预览不删除，apply 只删除命中的测试数据")
+    void purgeTestFeedback_dryRunThenApply() {
+        FeedbackEntity test = FeedbackEntity.builder().id(1L).content("体验测试反馈：这是一条自动化测试反馈，请忽略").build();
+        FeedbackEntity real = FeedbackEntity.builder().id(2L).content("投递看板在手机上会横向溢出，希望修复").build();
+        when(repository.findAll()).thenReturn(List.of(test, real));
+
+        var preview = service.purgeTestFeedback(true);
+        assertThat(preview.get("dryRun")).isEqualTo(true);
+        assertThat(preview.get("count")).isEqualTo(1);
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).deleteAll(any());
+
+        var applied = service.purgeTestFeedback(false);
+        assertThat(applied.get("removed")).isEqualTo(1);
+        @SuppressWarnings("unchecked")
+        var cap = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(repository).deleteAll(cap.capture());
+        assertThat(cap.getValue()).hasSize(1);
+    }
 }

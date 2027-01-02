@@ -73,7 +73,8 @@
             </li>
           </ul>
           <p class="alert-hint">
-            上方异常已映射为运营可读原因（原始堆栈仅记录在服务端日志）。系统会按退避策略自动重试，也可切到「数据源」页点击「立即重试」手动恢复或解除熔断。
+            上方异常已映射为运营可读原因（原始堆栈仅记录在服务端日志）。<b>影响范围</b>：该来源岗位停止更新（新岗位不会入库），库内已有的有效岗位仍可正常检索；不会影响登录、AI 分析与投递看板。
+            系统会按退避策略自动重试（熔断中显示冷却倒计时）；也可切到「数据源」页点击「立即重试」立即拉取。若连续失败超过 24 小时，请按「升级路径」处理：先看错误摘要是否属上游改版/封禁 → 联系源站确认 → 仍不可用则在配置中停用该源并在运营记录中标注。
           </p>
         </div>
         <button class="alert-action" @click="switchTab('sources')">查看数据源</button>
@@ -198,10 +199,12 @@
               <td>
                 <span :class="statusOf(s).cls">{{ statusOf(s).label }}</span>
                 <!-- v1.107.0：被自动停用/隔离的源可人工立即重试，不必等冷却结束 -->
+                <!-- v2.3.0（Q10）：普通拉取失败（如电鸭社区）同样给出「立即重试」，不再无路可走 -->
                 <button
-                  v-if="s.autoDisabled || s.circuitOpen || s.quarantined"
+                  v-if="s.autoDisabled || s.circuitOpen || s.quarantined || (s.health && !s.health.healthy)"
                   class="link-btn"
                   :disabled="resettingPlatform === s.platform"
+                  :title="s.health && !s.health.healthy ? '立即重新拉取该数据源（失败后按退避策略继续自动重试）' : '重置熔断/隔离并立即重新拉取'"
                   @click="resetSource(s)"
                 >{{ resettingPlatform === s.platform ? '重置中…' : '立即重试' }}</button>
               </td>
@@ -286,6 +289,10 @@
           <input type="checkbox" v-model="excludeTestUsers" data-exclude-test-users @change="userPage = 0; fetchUsers()" />
           隐藏疑似测试账号<template v-if="excludeTestUsers && excludedTestCount > 0">（已隐藏 {{ excludedTestCount }} 个）</template>
         </label>
+        <!-- v2.3.0（Q12/M10）：批量清理疑似测试账号（先预览数量与样例，二次确认后逐个删除并写审计） -->
+        <button class="ghost-btn" :disabled="purgingTestUsers" data-purge-test-users @click="purgeTestUsers">
+          {{ purgingTestUsers ? '清理中…' : '清理疑似测试账号' }}
+        </button>
       </div>
       <div class="table-wrap">
         <table class="data-table" v-loading="usersLoading">
@@ -390,7 +397,7 @@
 
       <LoadErrorState
         v-if="aiUsageError"
-        description="AI 用量统计没能取到，通常是服务暂时波动，稍后重试即可。"
+        :description="aiUsageErrorText || 'AI 用量统计没能取到，通常是服务暂时波动，稍后重试即可。'"
         @retry="fetchAiUsage"
       />
 
@@ -411,7 +418,9 @@
           </div>
         </div>
 
-        <h3 class="usage-h">用户用量排行榜（Top 20 · 按请求数）</h3>
+        <h3 class="usage-h">用户用量排行榜（Top 20 · 按请求数）
+          <span class="tip">「已注销用户 #ID」表示该账号已删除，历史用量记录仍会保留展示</span>
+        </h3>
         <div v-if="aiUsage.leaderboard.length" class="usage-table-wrap">
           <table class="usage-table">
             <thead>
@@ -420,7 +429,7 @@
             <tbody>
               <tr v-for="(r, i) in aiUsage.leaderboard" :key="r.userId">
                 <td>{{ i + 1 }}</td>
-                <td>{{ r.username || r.userId }}</td>
+                <td :class="{ 'cell-missing-user': isMissingUserLabel(r.username) }">{{ displayUserName(r) }}</td>
                 <td>{{ r.requests }}</td>
                 <td>{{ r.successRate == null ? '—' : r.successRate + '%' }}</td>
                 <td>{{ fmtTokens(r.tokens) }}</td>
@@ -446,7 +455,8 @@
         <span class="sk-line short"></span>
         <p class="chart-empty">
           用量加载中…{{ aiUsageElapsed > 0 ? `（已等待 ${aiUsageElapsed}s）` : '' }}
-          <span v-if="aiUsageSlow" class="usage-slow-hint">首次统计较慢，通常 6–12 秒，请稍候或重试</span>
+          <span v-if="aiUsageRetrying" class="usage-slow-hint">响应较慢，正在自动重试…</span>
+          <span v-else-if="aiUsageSlow" class="usage-slow-hint">首次统计较慢，通常 6–12 秒；超过 15 秒会自动重试一次，也可手动重试</span>
         </p>
         <button class="ghost-btn" type="button" @click="fetchAiUsage">重试</button>
       </div>
@@ -463,6 +473,10 @@
           </button>
         </div>
         <button class="ghost-btn" :disabled="feedbackLoading" @click="fetchFeedback">刷新</button>
+        <!-- v2.3.0（Q12/M10）：清理线上残留的自动化测试反馈（先预览条数，二次确认后删除，写入操作审计） -->
+        <button class="ghost-btn" :disabled="purgingTestFeedback" data-purge-test-feedback @click="purgeTestFeedback">
+          {{ purgingTestFeedback ? '清理中…' : '清理测试反馈' }}
+        </button>
       </div>
 
       <div v-if="feedback?.items?.length" class="fb-admin-list">
@@ -482,7 +496,8 @@
             <BaseTextarea v-if="row.status !== 'RESOLVED'" v-model="replyDrafts[row.id]"
               block :rows="2" :maxlength="1000" placeholder="回复内容（可选）" />
             <div class="fb-admin-btns">
-              <button v-if="row.status !== 'RESOLVED'" class="ghost-btn"
+              <!-- v2.3.0（Q11）：仅「待处理」才展示「标记处理中」；处理中/已解决的记录不再出现同语义按钮 -->
+              <button v-if="row.status === 'OPEN'" class="ghost-btn"
                 :disabled="processingId === row.id" @click="processFeedback(row, 'PROCESSING')">
                 标记处理中
               </button>
@@ -494,13 +509,48 @@
           </div>
         </div>
       </div>
-      <p v-else-if="feedbackLoading" class="chart-empty">反馈加载中…</p>
+      <p v-else-if="feedbackLoading" class="chart-empty">
+        反馈加载中…{{ feedbackElapsed > 0 ? `（已等待 ${feedbackElapsed}s）` : '' }}
+        <span v-if="feedbackRetrying" class="usage-slow-hint">响应较慢，正在自动重试…</span>
+      </p>
+      <div v-else-if="feedbackError" class="chart-empty" role="alert">
+        <p>{{ feedbackErrorText }}</p>
+        <button class="ghost-btn" type="button" @click="fetchFeedback">重试</button>
+      </div>
       <!-- 空态引导（缺失内容 #8）：区分「该筛选下没有」与「没有任何反馈」，给出下一步 -->
       <div v-else class="chart-empty">
         <p v-if="feedbackStatus">当前筛选「{{ FEEDBACK_STATUS_LABELS[feedbackStatus] }}」下暂无反馈，可切回「全部」查看其它状态。</p>
         <p v-else>暂无用户反馈。用户可通过页脚「意见反馈」提交问题与建议，提交后会出现在这里。</p>
       </div>
     </section>
+    <!-- ══════════ 操作审计（v2.3.0 · M10） ══════════ -->
+    <section v-show="activeTab === 'audit'" class="panel">
+      <div class="toolbar">
+        <span class="tip">最近 {{ auditLogs.length }} 条管理端写操作（内存保留最近 200 条；更早记录请查服务端日志 audit adminId=…）。高影响操作：刷新岗位、清理已下线来源、重置熔断、清理测试数据、删除/禁用账号等。</span>
+        <button class="ghost-btn" :disabled="auditLoading" @click="fetchAuditLogs">刷新</button>
+      </div>
+      <div v-if="auditLoading" class="chart-empty" role="status">审计日志加载中…</div>
+      <div v-else-if="auditError" class="chart-empty" role="alert">
+        <p>审计日志加载失败，请稍后重试。</p>
+        <button class="ghost-btn" type="button" @click="fetchAuditLogs">重试</button>
+      </div>
+      <div v-else-if="auditLogs.length" class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>时间</th><th>操作</th><th>动作标识</th><th>对象</th><th>管理员 ID</th></tr></thead>
+          <tbody>
+            <tr v-for="a in auditLogs" :key="a.id">
+              <td class="mono">{{ fmtDate(a.at) }}</td>
+              <td class="strong">{{ a.label || a.action }}</td>
+              <td class="mono">{{ a.action }}</td>
+              <td class="mono">{{ a.target || '—' }}</td>
+              <td class="mono">{{ a.adminId ?? '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="chart-empty">暂无操作审计记录。执行一次高影响后台操作后即可在这里看到。</p>
+    </section>
+
     <!-- 管理员重置用户密码弹窗（v2.2.2）：支持生成一次性临时密码或自定义密码 -->
     <el-dialog v-model="resetPwdVisible" title="重置用户密码" width="480px" align-center data-reset-pwd-dialog>
       <div v-if="resetPwdTarget" class="rp-body">
@@ -560,6 +610,7 @@ import { authState } from '../auth'
 import { recruitTypeLabel, RECRUIT_TYPE_CODES, RECRUIT_TYPE_LABELS } from '../utils/recruitType'
 import { BaseTextarea, EmptyChart, LoadErrorState } from '../components'
 import { asArray, asObject, asFiniteNumber } from '../utils/safeData'
+import { withAutoRetry, describeRetryFailure } from '../utils/autoRetry'
 
 /**
  * 管理后台（v1.37.0 视觉与信息架构重构）
@@ -645,7 +696,7 @@ interface Metrics {
   scopeNote?: string
 }
 
-type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage' | 'feedback'
+type TabKey = 'overview' | 'sources' | 'jobs' | 'users' | 'metrics' | 'aiUsage' | 'feedback' | 'audit'
 
 const TABS: { k: TabKey; l: string }[] = [
   { k: 'overview', l: '数据总览' },
@@ -655,6 +706,7 @@ const TABS: { k: TabKey; l: string }[] = [
   { k: 'metrics', l: '系统指标' },
   { k: 'aiUsage', l: 'AI 用量' },
   { k: 'feedback', l: '反馈' },
+  { k: 'audit', l: '操作审计' },
 ]
 
 // P3-03（v1.44.0）：此前此处内联了一份 5 项的清单，漏了 PART_TIME，导致管理后台
@@ -882,6 +934,10 @@ const aiUsageLoading = ref(false)
 const aiUsageError = ref(false)
 const aiUsageSlow = ref(false)
 const aiUsageElapsed = ref(0)
+/** v2.3.0（Q14）：自动重试状态与失败归因文案 */
+const aiUsageRetrying = ref(false)
+const aiUsageErrorText = ref('')
+const ADMIN_QUERY_TIMEOUT_MS = 15000
 let usageTick: ReturnType<typeof setInterval> | undefined
 let usageSlowTimer: ReturnType<typeof setTimeout> | undefined
 function stopUsageTimers() {
@@ -892,13 +948,20 @@ function stopUsageTimers() {
 async function fetchAiUsage() {
   aiUsageLoading.value = true
   aiUsageError.value = false
+  aiUsageErrorText.value = ''
   aiUsageSlow.value = false
+  aiUsageRetrying.value = false
   aiUsageElapsed.value = 0
   stopUsageTimers()
   usageTick = setInterval(() => { aiUsageElapsed.value += 1 }, 1000)
   usageSlowTimer = setTimeout(() => { aiUsageSlow.value = true }, 6000)
   try {
-    const res = (await api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}&excludeTest=${excludeTestUsage.value}`)) as unknown as AiUsageData
+    // v2.3.0（Q14）：15 秒超时 + 自动重试一次，慢响应不必用户手动重点「重试」
+    const res = await withAutoRetry(
+      () => api.get(`/api/admin/ai-usage?days=${aiUsageDays.value}&excludeTest=${excludeTestUsage.value}`,
+        { timeout: ADMIN_QUERY_TIMEOUT_MS }) as unknown as Promise<AiUsageData>,
+      { retries: 1, delayMs: 1200, onRetry: () => { aiUsageRetrying.value = true } },
+    )
     aiUsage.value = {
       days: asFiniteNumber(res?.days, aiUsageDays.value),
       summary: asObject(res?.summary, EMPTY_AI_USAGE_SUMMARY),
@@ -908,11 +971,24 @@ async function fetchAiUsage() {
     }
   } catch (e) {
     aiUsageError.value = true
+    aiUsageErrorText.value = describeRetryFailure(e, Math.round(ADMIN_QUERY_TIMEOUT_MS / 1000), 'AI 用量统计')
     ElMessage.error(getErrMessage(e, '获取 AI 用量失败'))
   } finally {
     aiUsageLoading.value = false
+    aiUsageRetrying.value = false
     stopUsageTimers()
   }
+}
+
+/** v2.3.0（Q11）：排行榜用户名兜底，不把裸数字 ID 当用户名展示 */
+function isMissingUserLabel(name: unknown): boolean {
+  const s = String(name || '')
+  return s.startsWith('已注销用户') || s.startsWith('匿名用户')
+}
+function displayUserName(r: AiUsageRow): string {
+  const name = String(r.username || '').trim()
+  if (!name) return `已注销用户 #${r.userId}`
+  return name
 }
 
 /** token 量格式化：万级缩写，避免排行榜出现 10 位长数字 */
@@ -949,6 +1025,13 @@ interface FeedbackPage {
 const feedback = ref<FeedbackPage | null>(null)
 const feedbackStatus = ref('')
 const feedbackLoading = ref(false)
+/** v2.3.0（Q14）：自动重试 / 耗时 / 失败归因 / 清理状态 */
+const feedbackRetrying = ref(false)
+const feedbackElapsed = ref(0)
+const feedbackError = ref(false)
+const feedbackErrorText = ref('')
+const purgingTestFeedback = ref(false)
+let feedbackTick: ReturnType<typeof setInterval> | undefined
 const processingId = ref<number | null>(null)
 const replyDrafts = reactive<Record<number, string>>({})
 /** 请求序号（体验测试 2027-01-01 · 问题10）：快速切换筛选时，慢的旧响应回来
@@ -965,22 +1048,71 @@ const FEEDBACK_STATUS_LABELS: Record<string, string> = {
 async function fetchFeedback() {
   const seq = ++feedbackReqSeq
   feedbackLoading.value = true
+  feedbackError.value = false
+  feedbackErrorText.value = ''
+  feedbackRetrying.value = false
+  feedbackElapsed.value = 0
+  if (feedbackTick) { clearInterval(feedbackTick); feedbackTick = undefined }
+  feedbackTick = setInterval(() => { feedbackElapsed.value += 1 }, 1000)
   try {
     // _ts 缓存穿透（问题10）：同参数重复请求在部分网络环境下可能命中浏览器缓存，
     // 导致「切回已访问过的筛选状态不发请求、仍显示上一轮结果」。
-    const res = (await api.get('/api/admin/feedback', {
-      params: {
-        ...(feedbackStatus.value ? { status: feedbackStatus.value } : {}),
-        _ts: Date.now(),
-      },
-    })) as unknown as FeedbackPage
+    // v2.3.0（Q14）：15 秒超时 + 自动重试一次。
+    const res = await withAutoRetry(
+      () => api.get('/api/admin/feedback', {
+        params: {
+          ...(feedbackStatus.value ? { status: feedbackStatus.value } : {}),
+          _ts: Date.now(),
+        },
+        timeout: ADMIN_QUERY_TIMEOUT_MS,
+      }) as unknown as Promise<FeedbackPage>,
+      { retries: 1, delayMs: 1200, onRetry: () => { if (seq === feedbackReqSeq) feedbackRetrying.value = true } },
+    )
     if (seq !== feedbackReqSeq) return // 已有更新的筛选请求，丢弃本响应
     feedback.value = res
   } catch (e) {
     if (seq !== feedbackReqSeq) return
+    feedbackError.value = true
+    feedbackErrorText.value = describeRetryFailure(e, Math.round(ADMIN_QUERY_TIMEOUT_MS / 1000), '反馈列表')
     ElMessage.error(getErrMessage(e, '获取反馈列表失败'))
   } finally {
-    if (seq === feedbackReqSeq) feedbackLoading.value = false
+    if (seq === feedbackReqSeq) {
+      feedbackLoading.value = false
+      feedbackRetrying.value = false
+      if (feedbackTick) { clearInterval(feedbackTick); feedbackTick = undefined }
+    }
+  }
+}
+
+/** v2.3.0（Q12/M10）：清理测试反馈 —— 先预览命中条数，确认后永久删除（写入审计） */
+async function purgeTestFeedback() {
+  if (purgingTestFeedback.value) return
+  try {
+    const preview = (await api.post('/api/admin/feedback/purge-test', { apply: false })) as unknown as {
+      count?: number
+      sampleContents?: string[]
+    }
+    const count = Number(preview?.count) || 0
+    if (!count) {
+      ElMessage.info('未发现疑似测试反馈，无需清理')
+      return
+    }
+    const sample = preview?.sampleContents?.[0] ? `\n样例：「${preview.sampleContents[0]}…」` : ''
+    await ElMessageBox.confirm(
+      `将永久删除 ${count} 条疑似自动化测试反馈（内容含「测试反馈 / 自动化测试 / 请忽略」等特征）。${sample}\n真实用户反馈不含上述特征，不受影响。该操作不可恢复，并会写入操作审计。`,
+      '清理测试反馈',
+      { type: 'warning', confirmButtonText: `删除 ${count} 条`, cancelButtonText: '取消' },
+    )
+    purgingTestFeedback.value = true
+    const res = (await api.post('/api/admin/feedback/purge-test', { apply: true })) as unknown as { removed?: number }
+    ElMessage.success(`已清理 ${res?.removed ?? count} 条测试反馈`)
+    await fetchFeedback()
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') {
+      ElMessage.error(getErrMessage(e, '清理测试反馈失败'))
+    }
+  } finally {
+    purgingTestFeedback.value = false
   }
 }
 
@@ -998,6 +1130,34 @@ async function processFeedback(row: FeedbackRow, status: string) {
     ElMessage.error(getErrMessage(e, '处理失败'))
   } finally {
     processingId.value = null
+  }
+}
+
+/** v2.3.0（M10）：操作审计日志 */
+interface AuditLogRow {
+  id: number
+  at: string
+  adminId: number | null
+  action: string
+  target: string
+  label?: string
+}
+const auditLogs = ref<AuditLogRow[]>([])
+const auditLoading = ref(false)
+const auditError = ref(false)
+async function fetchAuditLogs() {
+  auditLoading.value = true
+  auditError.value = false
+  try {
+    const res = (await api.get('/api/admin/audit-logs', { params: { limit: 50 }, timeout: ADMIN_QUERY_TIMEOUT_MS })) as unknown as {
+      items?: AuditLogRow[]
+    }
+    auditLogs.value = asArray<AuditLogRow>(res?.items)
+  } catch (e) {
+    auditError.value = true
+    ElMessage.error(getErrMessage(e, '获取操作审计失败'))
+  } finally {
+    auditLoading.value = false
   }
 }
 
@@ -1123,7 +1283,7 @@ async function cleanupRetired() {
   const list = retiredSources.value.map((s) => s.platform).join('、')
   try {
     await ElMessageBox.confirm(
-      `将永久删除以下已下线来源中「已失效且 30 天未更新」的岗位：${list}。有效岗位不受影响，删除后不可恢复。`,
+      `将永久删除以下已下线来源中「已失效且 30 天未更新」的岗位：${list}。有效岗位不受影响，删除后不可恢复；本次操作会记录到「操作审计」。`,
       '清理已下线来源',
       { type: 'warning', confirmButtonText: '清理', cancelButtonText: '取消' },
     )
@@ -1148,6 +1308,7 @@ function switchTab(k: TabKey) {
   if (k === 'metrics' && !metrics.value) fetchMetrics()
   if (k === 'aiUsage' && !aiUsage.value) fetchAiUsage()
   if (k === 'feedback' && !feedback.value) fetchFeedback()
+  if (k === 'audit') fetchAuditLogs()
 }
 
 async function fetchOverview() {
@@ -1180,6 +1341,17 @@ async function fetchSources() {
 
 async function doRefresh() {
   if (refreshing.value) return
+  // v2.3.0（M10）：高影响操作执行前先说明影响范围（数据源数量、是否改动用户数据、是否记入审计）
+  const enabledSources = sources.value.filter((s) => s.enabled && !s.retired).length
+  try {
+    await ElMessageBox.confirm(
+      `将立即向${enabledSources ? ` ${enabledSources} 个` : '全部'}已启用数据源发起拉取并更新岗位库（新增 / 更新 / 下架岗位），耗时约 10–60 秒，期间可能触发上游限流。\n不会修改用户数据与已下线来源存量；操作会记录到「操作审计」。`,
+      '手动刷新岗位数据',
+      { type: 'info', confirmButtonText: enabledSources ? `刷新 ${enabledSources} 个数据源` : '开始刷新', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
   refreshing.value = true
   refreshResult.value = null
   try {
@@ -1290,6 +1462,42 @@ const TEST_NAME_PATTERN = /(^测试|测试账号|smoke[_-]?\d|boot\d|abc\d?$)/
 function isTestUsername(username: string | null | undefined): boolean {
   const u = (username || '').toLowerCase()
   return TEST_NAME_PREFIXES.some((p) => u.startsWith(p)) || TEST_NAME_PATTERN.test(username || '')
+}
+
+/** v2.3.0（Q12/M10）：批量清理疑似测试账号 —— 先预览，再输入确认词执行 */
+const purgingTestUsers = ref(false)
+async function purgeTestUsers() {
+  if (purgingTestUsers.value) return
+  try {
+    const preview = (await api.post('/api/admin/users/purge-test', { apply: false })) as unknown as {
+      count?: number
+      sampleUsernames?: string[]
+    }
+    const count = Number(preview?.count) || 0
+    if (!count) {
+      ElMessage.info('未发现疑似测试账号，无需清理')
+      return
+    }
+    const samples = (preview?.sampleUsernames || []).slice(0, 5).join('、')
+    await ElMessageBox.confirm(
+      `将永久删除 ${count} 个疑似测试账号及其全部关联数据（简历、面试、投递、知识库、AI 用量记录）。\n样例：${samples}${count > 5 ? ' 等' : ''}\n管理员账号与当前登录账号不会被删除。该操作不可恢复，并会写入操作审计。`,
+      '清理疑似测试账号',
+      { type: 'warning', confirmButtonText: `删除 ${count} 个账号`, cancelButtonText: '取消' },
+    )
+    purgingTestUsers.value = true
+    const res = (await api.post('/api/admin/users/purge-test', { apply: true })) as unknown as {
+      removed?: number
+      failed?: number
+    }
+    ElMessage.success(`已清理 ${res?.removed ?? 0} 个疑似测试账号${res?.failed ? `（${res.failed} 个失败，详见服务端日志）` : ''}`)
+    await fetchUsers()
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') {
+      ElMessage.error(getErrMessage(e, '清理测试账号失败'))
+    }
+  } finally {
+    purgingTestUsers.value = false
+  }
 }
 
 async function deleteTestUser(u: UserRow) {
@@ -1893,6 +2101,8 @@ onMounted(() => {
 }
 
 /* 拉取失败的单元格：让异常行在表格里能一眼扫出来 */
+/* v2.3.0（Q11）：已注销账号的排行榜标识（弱化显示，避免误认为用户名异常） */
+.cell-missing-user { color: var(--c-text-tertiary); font-style: italic; }
 .cell-error {
   color: var(--c-danger);
   font-weight: 600;

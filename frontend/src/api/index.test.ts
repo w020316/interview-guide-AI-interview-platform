@@ -15,6 +15,15 @@ vi.mock('../utils/backendWake', () => ({
 }))
 
 import api, { getErrMessage, AUTH_TIMEOUT, AI_TIMEOUT, DEFAULT_TIMEOUT, apiBaseUrl, isColdStartError, isNetworkLayerFailure, isRequestCanceled } from './index'
+import { __resetRequestQueueForTest } from '../utils/requestQueue'
+import { __resetNetworkStatusForTest } from '../utils/networkStatus'
+
+// v2.3.0：请求拦截器现在会占用并发名额（await 排队），响应/错误拦截器负责释放。
+// 直接调用拦截器函数的单测不会走完整的 axios 生命周期，因此在每个用例前重置队列与降级状态。
+beforeEach(() => {
+  __resetRequestQueueForTest()
+  __resetNetworkStatusForTest()
+})
 
 /** 构造一个未过期的合法 JWT（3 段式，payload 含未来 exp） */
 function validToken(): string {
@@ -241,7 +250,9 @@ describe('api/index 响应拦截器（rejected）', () => {
       response: { status: 429, data: '', headers: {} },
       message: 'Request failed with status code 429',
     }
-    await expect(resRejected(err)).rejects.toMatchObject({ message: '操作过于频繁，请稍后再试' })
+    await expect(resRejected(err)).rejects.toMatchObject({
+      message: expect.stringContaining('操作过于频繁，请稍后再试'),
+    })
     expect(err.retryAfter).toBeUndefined()
   })
 
@@ -259,7 +270,9 @@ describe('api/index 响应拦截器（rejected）', () => {
       },
       message: 'Request failed with status code 429',
     }
-    await expect(resRejected(err)).rejects.toMatchObject({ message: '操作过于频繁，请稍后再试' })
+    await expect(resRejected(err)).rejects.toMatchObject({
+      message: expect.stringContaining('操作过于频繁，请稍后再试'),
+    })
     expect(ensureAwakeMock).not.toHaveBeenCalled()
     expect(cfg.__retried).toBeUndefined()
     expect(err.retryAfter).toBe(12)
@@ -273,7 +286,9 @@ describe('api/index 响应拦截器（rejected）', () => {
       response: { status: 429, data: { code: 429, message: '注册过于频繁，请稍后再试' }, headers: {} },
       message: 'Request failed with status code 429',
     }
-    await expect(resRejected(err)).rejects.toMatchObject({ message: '注册过于频繁，请稍后再试' })
+    await expect(resRejected(err)).rejects.toMatchObject({
+      message: expect.stringContaining('注册过于频繁，请稍后再试'),
+    })
     expect(localStorage.getItem('token')).not.toBeNull()
     expect((window.location as any).href).toBe('')
   })

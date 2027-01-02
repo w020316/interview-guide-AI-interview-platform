@@ -143,6 +143,7 @@ export async function downloadResumePdf(
   doc: ResumeDoc,
   templateId: string,
   rawOptions?: Partial<ResumePdfOptions> | null,
+  filenameOverride?: string,
 ): Promise<{ filename: string; options: ResumePdfOptions }> {
   const options = normalizePdfOptions(rawOptions)
   let result: unknown
@@ -162,7 +163,8 @@ export async function downloadResumePdf(
     const msg = await messageFromBlob(result)
     throw new Error(msg || '导出 PDF 失败，请稍后重试')
   }
-  const filename = resumePdfFilename(doc)
+  // v2.3.0：允许调用方指定文件名（评分报告等非简历场景不能都叫「姓名-简历.pdf」）
+  const filename = filenameOverride || resumePdfFilename(doc)
   triggerDownload(result, filename)
   return { filename, options }
 }

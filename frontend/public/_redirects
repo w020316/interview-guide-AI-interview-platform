@@ -1,1 +1,36 @@
-/* /index.html 200
+# v2.3.0（C09）：显式列出 SPA 路由（200），未知路径走 404.html 并返回真实 404 状态码。
+# 此前 `/* /index.html 200` 导致任意不存在的 URL 都以 HTTP 200 返回（软 404，SEO 与监控失真）。
+# 静态文件（/assets/*、/favicon.svg、/sw.js、/robots.txt、/sitemap.xml 等）优先于本规则直接命中。
+/                    /index.html 200
+/login               /index.html 200
+/register            /index.html 200
+/forgot-password     /index.html 200
+/oauth/github        /index.html 200
+/terms               /index.html 200
+/privacy             /index.html 200
+/legal/*             /index.html 200
+/resume              /index.html 200
+/resume/history      /index.html 200
+/resume/studio       /index.html 200
+/job                 /index.html 200
+/jobs                /index.html 200
+/jobs/*              /index.html 200
+/agent               /index.html 200
+/career              /index.html 200
+/salary              /index.html 200
+/applications        /index.html 200
+/interview           /index.html 200
+/history             /index.html 200
+/learning            /index.html 200
+/calendar            /index.html 200
+/wrong-book          /index.html 200
+/wrongbook           /index.html 200
+/favorites           /index.html 200
+/progress            /index.html 200
+/trend               /index.html 200
+/profile             /index.html 200
+/tasks               /index.html 200
+/knowledge           /index.html 200
+/admin               /index.html 200
+# 未命中的其它路径：Cloudflare Pages 自动返回构建产物根目录的 404.html 与 HTTP 404 状态码
+# （v2.3.0 通过 vite 插件生成带 noindex 的 dist/404.html）。

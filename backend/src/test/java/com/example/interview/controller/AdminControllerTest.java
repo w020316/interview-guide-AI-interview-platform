@@ -54,6 +54,10 @@ class AdminControllerTest {
     @MockitoBean
     private com.example.interview.service.FeedbackService feedbackService;
 
+    /** v2.3.0（M10）：AdminController 构造器新增的审计日志依赖 */
+    @MockitoBean
+    private com.example.interview.service.AdminAuditLog auditLog;
+
     @MockitoBean
     private JwtUtil jwtUtil;
 

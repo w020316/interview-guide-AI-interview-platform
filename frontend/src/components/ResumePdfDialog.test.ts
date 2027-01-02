@@ -46,6 +46,17 @@ describe('ResumePdfDialog（M03 服务端导出选项）', () => {
     })
   })
 
+  it('空简历（Q20/C07）：弹窗内展示内联引导并禁用「生成并下载」', async () => {
+    const wrapper = mountDialog()
+    expect(wrapper.find('[data-pdf-empty-hint]').exists()).toBe(false)
+    await wrapper.setProps({ empty: true })
+    expect(wrapper.find('[data-pdf-empty-hint]').text()).toContain('简历还是空的')
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('生成并下载'))!
+    expect(btn.attributes('disabled')).toBeDefined()
+    await btn.trigger('click')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+
   it('生成中：按钮禁用并显示「正在生成…」，取消也禁用', () => {
     const wrapper = mountDialog(true, true)
     const buttons = wrapper.findAll('button')

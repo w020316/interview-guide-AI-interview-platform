@@ -5,12 +5,27 @@
       v-for="l in shownLinks"
       :key="l.id"
       class="map-open-link"
+      :class="{ 'is-compact-link': compact }"
       :href="l.url"
       target="_blank"
       rel="noopener noreferrer"
-      :aria-label="`在${l.label}中搜索「${keyword}」`"
-      :title="`在${l.label}中搜索「${keyword}」`"
-    >{{ compact ? '地图' : l.label }}</a>
+      :aria-label="`在${l.label}中搜索「${keyword}」（将打开新窗口）`"
+      :title="`在${l.label}中搜索「${keyword}」（外部网站，新窗口打开）`"
+    >
+      <!-- v2.3.0（Q08）：紧凑态此前直接显示「地图」二字，与学历/经验/来源并排像数据字段。
+           改为带定位图标与「查看地图」动作措辞的小按钮形态，一眼能看出是可点击的外部动作 -->
+      <template v-if="compact">
+        <svg class="map-open-pin" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span>查看地图</span>
+        <svg class="map-open-ext" width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M14 4h6v6M20 4l-8 8M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </template>
+      <template v-else>{{ l.label }}</template>
+    </a>
   </span>
 </template>
 
@@ -81,6 +96,27 @@ const shownLinks = computed<MapLink[]>(() =>
   gap: 0;
 }
 
+/* v2.3.0（Q08）：紧凑态做成独立小按钮（描边 + 图标 + 动作词），与学历/经验等纯文本标签区分开 */
+.map-open-link.is-compact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  margin-left: 2px;
+  border: 1px solid var(--c-border-light);
+  border-bottom-style: solid;
+  border-radius: var(--radius-full);
+  background: var(--c-surface);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.map-open-link.is-compact-link:hover {
+  border-color: var(--c-accent-hover);
+  background: var(--c-accent-soft);
+}
+.map-open-pin,
+.map-open-ext { flex: none; }
+
 .map-open-hint {
   color: var(--c-text-quaternary);
 }
@@ -117,6 +153,11 @@ const shownLinks = computed<MapLink[]>(() =>
     /* 水平 padding 让「地图」两字也达到 48px 宽（实测 24×20 → 48×48） */
     padding: 0 12px;
     margin: -14px -12px;
+  }
+  /* v2.3.0（Q08）：紧凑态小按钮保留自身外观，只把触控高度抬到 48px */
+  .map-open-link.is-compact-link {
+    padding: 0 10px;
+    margin: -14px 0 -14px 2px;
   }
 }
 </style>

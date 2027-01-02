@@ -172,6 +172,21 @@
           <button type="button" class="link-btn" @click="router.push('/resume')">「简历分析」</button>
           完成一次分析（上传文件或粘贴文本均可），回到这里会自动带入最近一份简历。
         </p>
+        <!-- v2.3.0（M09）：未登录 / 无简历时的引导闭环（明确 CTA 按钮，而不是只靠一行弱提示） -->
+        <div v-if="matchGuide === 'login'" class="match-guide" role="status" data-match-guide="login">
+          <p>匹配推荐需要先登录，才能读取你的简历并按岗位匹配。</p>
+          <div class="match-guide-actions">
+            <BaseButton variant="gradient" size="sm" @click="goLogin">去登录</BaseButton>
+            <BaseButton variant="ghost" size="sm" @click="matchGuide = ''">先手动粘贴简历</BaseButton>
+          </div>
+        </div>
+        <div v-else-if="matchGuide === 'no-resume'" class="match-guide" role="status" data-match-guide="no-resume">
+          <p>你还没有可用的简历：先到「简历分析」上传或粘贴一份简历，完成后回到这里会自动带入并匹配；也可以直接在上方文本框粘贴简历核心内容立即匹配。</p>
+          <div class="match-guide-actions">
+            <BaseButton variant="gradient" size="sm" @click="router.push('/resume')">去上传 / 粘贴简历</BaseButton>
+            <BaseButton variant="ghost" size="sm" @click="matchGuide = ''">我直接在上方粘贴</BaseButton>
+          </div>
+        </div>
         <div class="match-actions">
           <BaseButton variant="gradient" :loading="matching" :disabled="matching || matchPrefilling" @click="runMatch">
             {{ matchPrefilling ? '正在载入简历…' : (matching ? '匹配中...' : '开始匹配') }}
@@ -382,7 +397,7 @@
             rel="noopener noreferrer"
             class="apply-btn"
             :title="trustOf(job).kind === 'community' ? '该岗位来自社区发帖，链接指向原帖' : ''"
-            @click="guardApplyClick($event, job.applyUrl)"
+            @click="onApplyClick($event, job)"
           >
             {{ trustOf(job).actionLabel }}
           </a>
@@ -528,7 +543,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="apply-btn primary"
-            @click="guardApplyClick($event, detail.applyUrl)"
+            @click="onApplyClick($event, detail)"
           >
             {{ trustOf(detail).actionLabel === '查看原帖' ? '前往原帖查看投递方式 →' : '前往官方申请入口 →' }}
           </a>
@@ -586,6 +601,7 @@ import { createLatestGuard } from '../utils/latestRequest'
 import { safeExternalUrl } from '../utils/safeLink'
 // v2.2.6（体验审计 P1）：明文 http 申请入口点击拦截确认
 import { guardApplyClick } from '../utils/insecureLink'
+import { trackExternalApply } from '../utils/applyTracking'
 import { isLoggedIn } from '../auth'
 import { isOnline } from '../utils/onlineStatus'
 
@@ -845,6 +861,9 @@ const matchResume = ref('')
 const matchPrefilling = ref(false)
 const matchPrefillNote = ref('')
 const matchError = ref('')
+/** v2.3.0（M09）：未登录 / 无简历时的引导状态（'' | 'login' | 'no-resume'） */
+const matchGuide = ref<'' | 'login' | 'no-resume'>('')
+watch(matchResume, () => { if (matchGuide.value === 'no-resume' && matchResume.value.trim()) matchGuide.value = '' })
 // 体验审计 #1：匹配是同步 AI 接口，等待期间必须有已用时长与停止出口（与简历分析页一致）
 const matchWait = useAiWait()
 const matchElapsedLabel = matchWait.elapsedLabel
@@ -871,6 +890,7 @@ async function toggleMatchPanel() {
   }
   matchOpen.value = true
   matchError.value = ''
+  matchGuide.value = ''
   if (matchResume.value.trim()) {
     matchPrefillNote.value = ''
     return
@@ -878,6 +898,7 @@ async function toggleMatchPanel() {
   // 未登录访客直接给出明确提示，不发必然 401 的简历历史请求
   if (!isLoggedIn()) {
     matchPrefillNote.value = '未登录状态无法自动读取简历，请登录后自动带入，或在上方手动粘贴简历内容。'
+    matchGuide.value = 'login'
     return
   }
   matchPrefilling.value = true
@@ -897,10 +918,12 @@ async function toggleMatchPanel() {
         return
       }
       matchPrefillNote.value = ''
+      matchGuide.value = 'no-resume'
       ElMessage.warning('最近一份简历内容为空，请手动粘贴或重新上传')
       return
     }
     matchPrefillNote.value = ''
+    matchGuide.value = 'no-resume'
     ElMessage.warning('还没有可用的简历，请先在「简历分析」上传或粘贴一份')
   } catch {
     matchPrefillNote.value = '简历自动带入失败（服务暂时波动），你可以直接在上方文本框手动粘贴简历内容。'
@@ -913,9 +936,13 @@ async function toggleMatchPanel() {
 async function runMatch() {
   if (matching.value || matchPrefilling.value) return
   matchError.value = ''
+  // v2.3.0（M09）：未登录先引导登录，不发必然 401 的匹配请求
+  if (!isLoggedIn()) {
+    matchGuide.value = 'login'
+    return
+  }
   if (!matchResume.value.trim()) {
     matchError.value = '请先粘贴简历核心内容再开始匹配（上方文本框当前为空）'
-    ElMessage.warning(matchError.value)
     return
   }
   matching.value = true
@@ -1122,6 +1149,22 @@ async function toggleFavorite(job: JobPosting) {
  * 加入投递计划（v1.35.0）：把岗位加入本地投递台账，后续在「投递看板」跟踪状态与回复。
  * 平台不代替用户投递，实际投递仍需点击「前往官方申请入口」自行完成。
  */
+/**
+ * v2.3.0（M06）：点击「立即申请 / 前往官方申请」→ 照常打开官方页，同时在后台把该岗位
+ * 自动记入投递看板并标记为「已投递」（已存在则跳过，不重复建档）。
+ * 明文 http 链接先走 guardApplyClick 的安全确认，确认流程由用户决定，不自动记账。
+ */
+async function onApplyClick(e: MouseEvent, job: Pick<JobPosting, 'id' | 'applyUrl'>) {
+  await guardApplyClick(e, job.applyUrl)
+  if (e.defaultPrevented) return
+  if (!isLoggedIn()) return
+  const res = await trackExternalApply(job.id)
+  if (res.tracked) {
+    addedPlanIds.value.add(job.id)
+    if (res.message) ElMessage.success(res.message + '，可在「投递看板」查看')
+  }
+}
+
 async function addToPlan(job: JobPosting) {
   // P2-21：按钮位于可点击卡片内，快速双击会发出两次请求并弹两次 toast
   if (planning.value || addedPlanIds.value.has(job.id)) return
@@ -2525,4 +2568,18 @@ onMounted(() => {
   .page-jump { font-size: 12px; gap: 4px; }
   .page-jump input { width: 48px; padding: 5px 4px; }
 }
+
+/* v2.3.0（M09）：匹配推荐引导闭环 */
+.match-guide {
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-secondary);
+  background: var(--c-bg-alt);
+  border: 1px solid var(--c-border-light);
+  border-radius: var(--radius-md);
+}
+.match-guide p { margin: 0 0 8px; }
+.match-guide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

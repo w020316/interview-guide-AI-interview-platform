@@ -13,12 +13,16 @@
       <section v-if="documents.length" class="section">
         <h2 class="section-title">我的简历</h2>
         <div class="doc-list">
+          <!-- v2.3.0（Q15）：打开文档需请求详情 + 解析，2–3 秒等待期给出明确 loading，避免「点了没反应」 -->
           <article
             v-for="d in documents"
             :key="d.id"
             class="doc-item"
+            :class="{ 'is-opening': openingDocId === d.id }"
             role="button"
             tabindex="0"
+            :aria-busy="openingDocId === d.id"
+            :aria-disabled="openingDocId != null"
             @click="openDocument(d.id)"
             @keydown.enter="openDocument(d.id)"
             @keydown.space.prevent="openDocument(d.id)"
@@ -29,6 +33,7 @@
                 <span>{{ templateName(d.templateId) }}</span>
                 <span class="dot-sep" aria-hidden="true"></span>
                 <span>更新于 {{ formatDate(d.updatedAt) }}</span>
+                <span v-if="openingDocId === d.id" class="doc-opening" role="status">正在打开文档…</span>
               </p>
             </div>
             <button
@@ -239,7 +244,7 @@
       <!-- 导出体检：解析「刚保存的 PDF」，判断招聘系统能否正常读取（纯本地规则，不调 AI） -->
       <ExportCheckDialog v-model:visible="exportCheckVisible" />
       <!-- 服务端导出 PDF 选项弹窗（M03）：纸张 / 页边距 / 字号 -->
-      <ResumePdfDialog v-model:visible="pdfDialogVisible" :busy="pdfExporting" @confirm="onServerExportPdf" />
+      <ResumePdfDialog v-model:visible="pdfDialogVisible" :busy="pdfExporting" :empty="isDocEmpty(doc)" @confirm="onServerExportPdf" />
     </template>
   </div>
 </template>
@@ -417,7 +422,11 @@ async function createFromTemplate(id: string) {
   dirty.value = false
 }
 
+/** v2.3.0（Q15）：正在打开的文档 id（null 表示空闲）；期间给出 loading 并屏蔽重复点击 */
+const openingDocId = ref<number | null>(null)
 async function openDocument(id: number) {
+  if (openingDocId.value != null) return
+  openingDocId.value = id
   try {
     const detail = (await api.get(`/api/resume/documents/${id}`)) as unknown as {
       id: number
@@ -438,6 +447,8 @@ async function openDocument(id: number) {
   } catch (e) {
     loadingGuard = false
     ElMessage.error(getErrMessage(e, '打开简历失败'))
+  } finally {
+    openingDocId.value = null
   }
 }
 
@@ -1410,4 +1421,25 @@ watch(mode, async () => {
     display: none;
   }
 }
+
+/* v2.3.0（Q15）：打开文档等待态 */
+.doc-item.is-opening { opacity: .72; cursor: progress; }
+.doc-opening {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--brand-primary);
+}
+.doc-opening::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border: 2px solid var(--brand-primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: doc-open-spin .7s linear infinite;
+}
+@keyframes doc-open-spin { to { transform: rotate(360deg); } }
 </style>

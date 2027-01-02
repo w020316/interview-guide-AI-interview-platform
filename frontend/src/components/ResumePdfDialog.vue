@@ -35,6 +35,11 @@
         </label>
       </div>
 
+      <!-- v2.3.0（Q20/C07）：空简历时在弹窗内常驻说明并禁用「生成并下载」，不再只靠顶部一闪而过的 toast -->
+      <div v-if="empty" class="rpdf-empty" role="alert" data-pdf-empty-hint>
+        <b>简历还是空的：</b>请先填写姓名、经历等内容再导出。关闭本弹窗，在左侧表单补充内容后再回来即可；现有已填写内容不会丢失。
+      </div>
+
       <p class="rpdf-note">
         分页规则：内容超出页面会自动续页，多页时页脚显示页码；emoji 或字库未收录的生僻字会以 ? 代替。
       </p>
@@ -43,7 +48,7 @@
     <template #footer>
       <div class="rpdf-footer">
         <BaseButton variant="ghost" size="sm" :disabled="busy" @click="emit('update:visible', false)">取消</BaseButton>
-        <BaseButton variant="primary" size="sm" :disabled="busy" @click="emit('confirm', { ...form })">
+        <BaseButton variant="primary" size="sm" :disabled="busy || empty" @click="emit('confirm', { ...form })">
           {{ busy ? '正在生成…' : '生成并下载' }}
         </BaseButton>
       </div>
@@ -69,7 +74,11 @@ import {
   type ResumePdfOptions,
 } from '../utils/resumePdfExport'
 
-const props = defineProps<{ visible: boolean; busy?: boolean }>()
+const props = withDefaults(defineProps<{ visible: boolean; busy?: boolean; empty?: boolean }>(), {
+  busy: false,
+  // v2.3.0（Q20/C07）：空简历时禁用导出并在弹窗内给出内联引导
+  empty: false,
+})
 const emit = defineEmits<{
   'update:visible': [boolean]
   confirm: [ResumePdfOptions]
@@ -150,5 +159,15 @@ watch(
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.rpdf-empty {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--c-warning);
+  background: var(--c-warning-light);
+  border: 1px solid var(--c-warning-border);
+  border-radius: var(--radius-sm);
 }
 </style>

@@ -40,6 +40,10 @@
         </button>
       </div>
 
+      <!-- 全局服务降级横幅（v2.3.0 · Q01/Q03/M03）：后端唤醒中 / 429 限流 / 网络连续失败
+           时只出现这一条统一横幅（含倒计时、自动探测与重试入口），取代此前满屏重复 toast -->
+      <ServiceDegradedBanner />
+
       <!-- 顶部导航栏 -->
       <header ref="navRef" class="navbar" :class="{ scrolled }" @focusout="onFocusOut">
         <div class="nav-inner">
@@ -202,19 +206,31 @@
                   <div v-if="notifOpen" class="dropdown-panel notif-panel" role="menu">
                     <div class="notif-head">
                       <b>通知</b>
-                      <button v-if="notifUnread > 0" class="btn-link" type="button" @click.stop="markAllNotif">全部已读</button>
+                      <span class="notif-head-actions">
+                        <button v-if="notifUnread > 0" class="btn-link" type="button" @click.stop="markAllNotif">全部已读</button>
+                        <button v-if="notifItems.length" class="btn-link" type="button" @click.stop="clearAllNotif">清空</button>
+                      </span>
                     </div>
                     <div v-if="!notifItems.length" class="notif-empty">暂无通知</div>
                     <div v-else class="notif-list">
-                      <button v-for="n in notifItems" :key="n.id" class="notif-item"
-                        :class="{ unread: !n.read }" type="button" @click.stop="openNotif(n)">
-                        <span class="notif-dot" aria-hidden="true"></span>
-                        <span class="notif-body">
-                          <b class="notif-title">{{ n.title }}</b>
-                          <span v-if="n.body" class="notif-text">{{ n.body }}</span>
-                          <span class="notif-time">{{ fmtNotifTime(n.createdAt) }}</span>
+                      <!-- v2.3.0（Q13/M04）：每条通知补齐「已读 / 删除」独立操作，不再只能点进详情或全部已读 -->
+                      <div v-for="n in notifItems" :key="n.id" class="notif-row" :class="{ unread: !n.read }">
+                        <button class="notif-item"
+                          :class="{ unread: !n.read }" type="button" @click.stop="openNotif(n)">
+                          <span class="notif-dot" aria-hidden="true"></span>
+                          <span class="notif-body">
+                            <b class="notif-title">{{ n.title }}</b>
+                            <span v-if="n.body" class="notif-text">{{ n.body }}</span>
+                            <span class="notif-time">{{ fmtNotifTime(n.createdAt) }}</span>
+                          </span>
+                        </button>
+                        <span class="notif-acts">
+                          <button v-if="!n.read" class="notif-act" type="button"
+                            :aria-label="`标记「${n.title}」为已读`" @click.stop="markNotifRead(n)">已读</button>
+                          <button class="notif-act danger" type="button"
+                            :aria-label="`删除通知「${n.title}」`" @click.stop="removeNotif(n)">删除</button>
                         </span>
-                      </button>
+                      </div>
                     </div>
                   </div>
                 </transition>
@@ -274,6 +290,16 @@
                       <span class="dd-text"><b>管理后台</b></span>
                     </router-link>
                     <div class="dd-sep" />
+                    <!-- v2.3.0（M08）：账号快速切换 —— 退出当前账号并直达登录页切换其它账号 -->
+                    <button class="dd-item compact" type="button" role="menuitem" data-switch-account @click="switchAccount">
+                      <span class="dd-ico">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path d="M16 3l5 5-5 5M21 8H9a5 5 0 0 0-5 5v1M8 21l-5-5 5-5M3 16h12a5 5 0 0 0 5-5V10"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </span>
+                      <span class="dd-text"><b>切换账号</b></span>
+                    </button>
                     <button class="dd-item compact danger" type="button" role="menuitem" @click="logout">
                       <span class="dd-ico">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -557,7 +583,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useScroll, useResizeObserver } from '@vueuse/core'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { authState, clearAuth, isAdmin } from './auth'
 import { logoutRequestConfig } from './utils/logout'
 import api from './api'
@@ -574,6 +600,7 @@ import {
 import AiTaskCenter from './components/AiTaskCenter.vue'
 import MyTasksDrawer from './components/MyTasksDrawer.vue'
 import RouteErrorBoundary from './components/RouteErrorBoundary.vue'
+import ServiceDegradedBanner from './components/ServiceDegradedBanner.vue'
 import { CURRENT_VERSION } from './changelog'
 import { theme, toggleTheme as toggle } from './theme'
 import { ICONS, primaryNav, toolNav, buildMobileGroups, buildMobileTabbar, buildMobileToolSheet, mobileLabelOf } from './navigation'
@@ -767,6 +794,50 @@ async function markAllNotif() {
   } catch { /* 失败静默，下次轮询会同步 */ }
 }
 
+/** v2.3.0（M04）：单条标记已读（不跳转详情） */
+async function markNotifRead(n: NotifItem) {
+  if (n.read) return
+  try {
+    await api.put(`/api/notifications/${n.id}/read`)
+    n.read = true
+    notifUnread.value = Math.max(0, notifUnread.value - 1)
+  } catch {
+    ElMessage.error('标记已读失败，请稍后重试')
+  }
+}
+
+/** v2.3.0（M04）：删除单条通知 */
+async function removeNotif(n: NotifItem) {
+  try {
+    await api.delete(`/api/notifications/${n.id}`)
+    notifItems.value = notifItems.value.filter((x) => x.id !== n.id)
+    if (!n.read) notifUnread.value = Math.max(0, notifUnread.value - 1)
+  } catch {
+    ElMessage.error('删除通知失败，请稍后重试')
+  }
+}
+
+/** v2.3.0（M04）：清空全部通知（带确认，说明不可恢复） */
+async function clearAllNotif() {
+  try {
+    await ElMessageBox.confirm(
+      `将删除全部 ${notifItems.value.length} 条以上通知（含已读），删除后不可恢复。`,
+      '清空通知',
+      { type: 'warning', confirmButtonText: '清空', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    const res = (await api.delete('/api/notifications')) as unknown as { removed?: number }
+    notifItems.value = []
+    notifUnread.value = 0
+    ElMessage.success(`已清空 ${res?.removed ?? 0} 条通知`)
+  } catch {
+    ElMessage.error('清空通知失败，请稍后重试')
+  }
+}
+
 function fmtNotifTime(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime())
@@ -943,6 +1014,26 @@ function showMyTasks(): void {
   openTaskDrawer()
 }
 
+/**
+ * v2.3.0（Q19）：/tasks 遗留入口 → 回到工作台后自动打开「我的任务」抽屉并清掉一次性参数。
+ * 未登录时按其实际能力（需要账号）引导登录，登录后回跳 /tasks 再触发本逻辑。
+ */
+watch(
+  () => route.query.openTasks,
+  (flag) => {
+    if (flag !== '1') return
+    if (!authState.token) {
+      router.replace({ path: '/login', query: { redirect: '/tasks' } })
+      return
+    }
+    showMyTasks()
+    const rest = { ...route.query }
+    delete rest.openTasks
+    router.replace({ path: route.path === '/tasks' ? '/' : route.path, query: rest })
+  },
+  { immediate: true },
+)
+
 function toggleTheme() {
   toggle()
 }
@@ -957,6 +1048,21 @@ function logout() {
   api.post('/api/auth/logout', null, logoutRequestConfig(token)).catch(() => {})
   clearAuth()
   router.push('/login')
+}
+
+/**
+ * v2.3.0（M08）：账号快速切换。
+ * 语义与退出登录一致（吊销旧 token + 清本地会话），额外把当前用户名带到登录页
+ * 显示「已退出 小吴同学，请使用其他账号登录」，避免用户以为「点击没反应」。
+ */
+function switchAccount() {
+  closeMenu()
+  const prev = authState.username || ''
+  try { if (prev) sessionStorage.setItem('offergo_switch_from', prev) } catch { /* ignore */ }
+  const token = authState.token
+  if (token) api.post('/api/auth/logout', null, logoutRequestConfig(token)).catch(() => {})
+  clearAuth()
+  router.push({ path: '/login', query: { switch: '1' } })
 }
 </script>
 
@@ -1589,6 +1695,25 @@ function logout() {
   -webkit-box-orient: vertical;
 }
 .notif-time { font-size: 11px; color: var(--c-text-quaternary); }
+/* v2.3.0（Q13/M04）：通知逐条操作 + 清空 */
+.notif-head-actions { display: inline-flex; align-items: center; gap: 10px; }
+.notif-row { display: flex; align-items: stretch; gap: 2px; }
+.notif-row .notif-item { flex: 1; min-width: 0; }
+.notif-acts { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.notif-act {
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--c-text-tertiary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-height: 28px;
+}
+.notif-act:hover { color: var(--brand-primary); border-color: var(--c-border-light); background: var(--c-surface); }
+.notif-act.danger:hover { color: var(--c-danger); }
+.notif-act:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
 .theme-toggle:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 1px;

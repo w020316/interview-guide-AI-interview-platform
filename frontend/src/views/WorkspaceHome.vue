@@ -31,7 +31,7 @@
     <div class="desk-grid">
       <section class="desk-card plan">
         <header>
-          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">{{ checklistLabel }} {{ doneCount }} / {{ plan.length }}</small></h2>
+          <h2>今日任务 <small v-if="!todoLoading && !todoError" aria-live="polite">{{ hasServerTasks ? '待办提醒' : '推荐准备清单' }} · {{ checklistLabel }} {{ doneCount }} / {{ plan.length }}</small></h2>
           <RouterLink to="/history">面试记录 <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></RouterLink>
         </header>
         <p v-if="todoLoading" role="status">正在整理任务…</p>
@@ -161,13 +161,23 @@ function writeLocalChecklist(keys: string[]) {
 }
 completed.value = readLocalChecklist()
 const doneCount = computed(() => plan.value.filter(task => completed.value.includes(task.key)).length)
+/** 服务端是否真的返回了待办（投递催办 / 日程 / 截止）；否则展示的是推荐准备清单 */
+const hasServerTasks = computed(() => todo.value.groups.some(group => group.items.length > 0))
 const checklistLabel = computed(() => {
   if (!authState.token) return '本机清单'
   return checklistSynced.value ? '账号同步' : '本机暂存'
 })
-const checklistNote = computed(() => authState.token
-  ? '勾选会同步到你的账号，换设备或换浏览器也能看到；仅用于自我提醒，不代表平台已记录完成，真实完成情况以下方「准备进展」与成长趋势为准。'
-  : '未登录时勾选只保存在本机浏览器；登录后会自动同步到你的账号。仅用于自我提醒，不代表平台已记录完成。')
+// v2.3.0（Q07）：说明文案必须与「当前展示的是哪类任务」一致 ——
+// 未登录 / 无待办时是推荐准备清单，有服务端待办时是投递与日程提醒（勾选不改投递状态）。
+const checklistNote = computed(() => {
+  if (!authState.token) {
+    return '未登录时显示推荐的准备清单，勾选只保存在本机浏览器；登录后会自动同步到你的账号。仅用于自我提醒，不代表平台已记录完成。'
+  }
+  if (hasServerTasks.value) {
+    return '以上条目来自你的投递 / 日程提醒：勾选表示你已跟进或已知晓，会同步到你的账号（换设备可见）。勾选只是自我提醒，不会改变投递状态或面试进度。'
+  }
+  return '今日暂无待办提醒，以下为推荐的准备清单；勾选会同步到你的账号，换设备或换浏览器也能看到，仅用于自我提醒，不代表平台已记录完成。'
+})
 async function loadChecklist() {
   if (!authState.token || loadingChecklist) return
   loadingChecklist = true

@@ -30,13 +30,43 @@ public class AdminController {
 
     private final AdminService adminService;
     private final com.example.interview.service.FeedbackService feedbackService;
+    /** v2.3.0（M10）：管理端写操作审计（最近 200 条，供后台界面展示） */
+    private final com.example.interview.service.AdminAuditLog auditLog;
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdminController.class);
 
     public AdminController(AdminService adminService,
-                           com.example.interview.service.FeedbackService feedbackService) {
+                           com.example.interview.service.FeedbackService feedbackService,
+                           com.example.interview.service.AdminAuditLog auditLog) {
         this.adminService = adminService;
         this.feedbackService = feedbackService;
+        this.auditLog = auditLog;
+    }
+
+    @Operation(summary = "管理端操作审计日志（最近 N 条，v2.3.0 M10）")
+    @GetMapping("/audit-logs")
+    public Result<Map<String, Object>> auditLogs(
+            @RequestParam(defaultValue = "50") int limit) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("items", auditLog.recent(limit));
+        body.put("note", "内存保留最近 200 条写操作；更早记录请查服务端日志（audit adminId=... action=... target=...）");
+        return Result.success(body);
+    }
+
+    @Operation(summary = "清理疑似测试反馈（v2.3.0 M10）：apply=false 仅预览，不删除")
+    @PostMapping("/feedback/purge-test")
+    public Result<Map<String, Object>> purgeTestFeedback(@RequestBody(required = false) Map<String, Object> req) {
+        boolean apply = req != null && Boolean.TRUE.equals(req.get("apply"));
+        audit("feedback.purge-test", apply ? "apply" : "dry-run");
+        return Result.success(feedbackService.purgeTestFeedback(!apply));
+    }
+
+    @Operation(summary = "清理疑似测试账号及其数据（v2.3.0 M10）：apply=false 仅预览，不删除")
+    @PostMapping("/users/purge-test")
+    public Result<Map<String, Object>> purgeTestUsers(@RequestBody(required = false) Map<String, Object> req) {
+        boolean apply = req != null && Boolean.TRUE.equals(req.get("apply"));
+        audit("users.purge-test", apply ? "apply" : "dry-run");
+        return Result.success(adminService.purgeTestUsers(currentUserId(), !apply));
     }
 
     // ── 意见反馈处理（v1.103.0，缺失功能清单 #4） ──
@@ -315,7 +345,9 @@ public class AdminController {
      * 日志级别 INFO（生产仅 AdminController 等少数类放开 INFO），便于追溯误操作。
      */
     private void audit(String action, String target) {
-        log.info("管理端写操作 audit adminId={} action={} target={}", currentUserId(), action, target);
+        Long adminId = currentUserId();
+        log.info("管理端写操作 audit adminId={} action={} target={}", adminId, action, target);
+        if (auditLog != null) auditLog.record(adminId, action, target);
     }
 
     /** 当前登录用户 ID（JWT subject，由 JwtAuthFilter 写入 principal）；解析失败返回 null */

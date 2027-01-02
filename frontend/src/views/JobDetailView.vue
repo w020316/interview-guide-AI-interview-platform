@@ -56,7 +56,7 @@
           target="_blank"
           rel="noopener noreferrer"
           class="detail-apply"
-          @click="guardApplyClick($event, job.applyUrl)"
+          @click="onApplyClick($event)"
         >前往官方申请入口 →</a>
         <p v-else class="detail-no-url">该岗位没有可安全打开的投递链接，请回到原平台搜索岗位名。</p>
       </header>
@@ -151,6 +151,7 @@ import JobPostingScanBlock from '../components/JobPostingScanBlock.vue'
 import { recruitTypeLabel } from '../utils/recruitType'
 import { safeExternalUrl } from '../utils/safeLink'
 import { guardApplyClick } from '../utils/insecureLink'
+import { trackExternalApply } from '../utils/applyTracking'
 import { isLoggedIn } from '../auth'
 import { jobTrust, jobFreshness, classifySource } from '../utils/jobTrust'
 import { scanJobPosting } from '../utils/jobPostingScan'
@@ -268,6 +269,18 @@ async function toggleFavorite() {
     ElMessage.error(getErrMessage(e, '收藏操作失败'))
   } finally {
     favLoading.value = false
+  }
+}
+
+/** v2.3.0（M06）：点击官方申请入口时自动记入投递看板并标记已投递（已存在则跳过） */
+async function onApplyClick(e: MouseEvent) {
+  await guardApplyClick(e, job.value?.applyUrl)
+  if (e.defaultPrevented) return
+  if (!isLoggedIn() || !job.value) return
+  const res = await trackExternalApply(jobId())
+  if (res.tracked) {
+    planned.value = true
+    if (res.message) ElMessage.success(res.message + '，可在「投递看板」查看')
   }
 }
 

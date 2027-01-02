@@ -240,7 +240,7 @@
           </div>
           <div v-if="emailNote" class="data-note" :class="'note-' + emailNoteKind">{{ emailNote }}</div>
         </template>
-        <div v-else class="data-note note-info">邮件服务未配置，暂无法自助验证邮箱。</div>
+        <div v-else class="data-note note-info" data-mail-disabled-note>邮件服务未配置，暂无法自助验证邮箱。找回密码请使用「备用方式」；若账号未绑定邮箱请联系管理员 1181264839@qq.com。</div>
       </div>
     </section>
 
@@ -286,7 +286,7 @@
     <section class="data-section fade-in-up" data-notification-pref-section>
       <div class="section-header">
         <h2>通知偏好</h2>
-        <span class="section-note">控制通知类型、收藏岗位截止提醒提前天数与免打扰时段；「面试日程提醒」「收藏岗位截止提醒」会同时发站内消息和邮件（邮件仅发往已验证的绑定邮箱）</span>
+        <span class="section-note">控制通知类型、收藏岗位截止提醒提前天数与免打扰时段。{{ identity?.mailEnabled ? '「面试日程提醒」「收藏岗位截止提醒」会同时发站内消息和邮件（邮件仅发往已验证的绑定邮箱）' : '当前邮件服务未配置：仅站内通知可用，邮件提醒无法发送（面试日程、收藏截止提醒只发站内消息）' }}</span>
       </div>
       <div class="data-actions ai-key-form">
         <label class="ai-field"><span><input v-model="pref.inAppEnabled" type="checkbox" /> 开启站内通知</span></label>
@@ -463,7 +463,25 @@
         </div>
       </div>
 
-      <div v-if="!loading && stats?.recentActivities?.length" class="activity-list">
+      <!-- v2.3.0（Q06）：最近活动区分「加载中 / 加载失败 / 确实为空」三种状态，
+           不再在统计接口失败或数据异常时显示「暂无活动记录」误导用户 -->
+      <div v-if="loading" class="activity-list" role="status" aria-live="polite">
+        <div class="activity-item"><div class="activity-content"><div class="activity-title">正在加载最近活动…</div></div></div>
+      </div>
+
+      <div v-else-if="statsError && !stats" class="empty-state" role="alert">
+        <div class="empty-title">最近活动加载失败</div>
+        <div class="empty-desc">统计接口暂时不可用，你的数据没有丢失，请稍后重试。</div>
+        <BaseButton variant="gradient" @click="loadStats">重新加载</BaseButton>
+      </div>
+
+      <div v-else-if="stats && !stats.recentActivities?.length && hasStatsActivity" class="empty-state" role="status">
+        <div class="empty-title">最近活动暂未同步</div>
+        <div class="empty-desc">检测到你已有简历或面试记录，但活动列表没有返回内容，可能是本次请求不完整。</div>
+        <BaseButton variant="gradient" @click="loadStats">刷新活动</BaseButton>
+      </div>
+
+      <div v-else-if="stats?.recentActivities?.length" class="activity-list">
         <div v-for="(a, idx) in stats.recentActivities" :key="idx"
              class="activity-item fade-in-up" :style="{ animationDelay: (idx * 60) + 'ms' }">
           <div class="activity-icon" :class="a.type">
@@ -501,10 +519,11 @@
 
 <script setup lang="ts">
 import WorkspaceLead from '../components/WorkspaceLead.vue'
-import { computed, nextTick, reactive, ref, onMounted } from 'vue'
+import { computed, nextTick, reactive, ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { validateEmailFormat, validateLengthRange } from '../utils/formFeedback'
+import { draftKey, saveDraft, loadDraft, clearDraft } from '../utils/draftStash'
 import api, { getErrMessage } from '../api'
 import { clearAuth, authState } from '../auth'
 import { EMPTY } from '../utils/format'
@@ -823,6 +842,13 @@ async function loadAiKey() {
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const pwdSaving = ref(false)
 const pwdError = ref('')
+// v2.3.0（Q04）：改密内联错误随输入即清、随其它表单提交即清，不再残留到「意见反馈」区域
+watch(pwdForm, () => { if (pwdError.value) pwdError.value = '' })
+/** 已有简历/面试数据但活动列表为空：视为「未同步」而不是「没有活动」（Q06） */
+const hasStatsActivity = computed(() => {
+  const s = stats.value
+  return !!s && (Number(s.resumeCount) > 0 || Number(s.sessionCount) > 0)
+})
 
 /**
  * 修改密码（G5）。
@@ -833,6 +859,8 @@ const pwdError = ref('')
  */
 async function changePassword() {
   pwdError.value = ''
+  // 进入改密流程时清掉反馈区的报错提示（跨模块残留治理 · Q04）
+  if (fbNoteKind.value === 'error') fbNote.value = ''
   if (!pwdForm.oldPassword || !pwdForm.newPassword) {
     pwdError.value = '请填写原密码与新密码'
     return
@@ -896,6 +924,19 @@ const fbSubmitting = ref(false)
 const fbNote = ref('')
 const fbNoteKind = ref<'ok' | 'error'>('ok')
 const myFeedback = ref<FeedbackItem[]>([])
+// v2.3.0（Q04）：反馈内容一旦修改，上一次的校验/提交失败提示即失效，立即清除
+watch(fbForm, () => {
+  if (fbNoteKind.value === 'error' && fbNote.value) fbNote.value = ''
+})
+// v2.3.0（M03）：反馈草稿自动暂存（降级/限流/误关页面不丢已写内容），提交成功后清除
+const feedbackDraftKey = draftKey('feedback', authState.username || '')
+try {
+  if (!fbForm.content) {
+    const draft = loadDraft(feedbackDraftKey)
+    if (draft) fbForm.content = draft
+  }
+} catch { /* ignore */ }
+watch(() => fbForm.content, (v) => saveDraft(feedbackDraftKey, v || ''))
 
 // 反馈按钮不再因内容不足而禁用：保持可点击，点击后给出内联 + toast 双通道原因。
 
@@ -907,6 +948,8 @@ async function loadMyFeedback() {
 
 async function submitFeedback() {
   fbNote.value = ''
+  // v2.3.0（Q04）：跨模块提交时清掉上一个表单的内联错误，避免「改了密码的报错挂在反馈区」
+  pwdError.value = ''
   const lenErr = validateLengthRange(fbForm.content, 10, 2000, '反馈内容')
   if (lenErr) {
     fbNote.value = lenErr
@@ -925,6 +968,7 @@ async function submitFeedback() {
     fbNoteKind.value = 'ok'
     fbForm.content = ''
     fbForm.contact = ''
+    clearDraft(feedbackDraftKey)
     await loadMyFeedback()
   } catch (e: unknown) {
     fbNote.value = getErrMessage(e, '提交失败，请稍后再试')
