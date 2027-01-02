@@ -68,9 +68,10 @@ describe('ExportCheckDialog —— 导出体检', () => {
     expect(wrapper.find('.dialog-stub').exists()).toBe(false)
   })
 
-  it('引导文案写清「先导出 PDF 再上传」，避免用户拿 docx / 截图来体检', () => {
+  it('引导文案写清「先打印/另存为 PDF 再上传」，避免用户拿 docx / 截图来体检', () => {
     const text = mountDialog().text()
-    expect(text).toContain('导出 PDF')
+    // v2.2.6：编辑器主按钮已更名为「打印 / 另存为 PDF」，弹窗引导与按钮文案保持一致
+    expect(text).toContain('打印 / 另存为 PDF')
     expect(text).toContain('另存为 PDF')
     expect(text).toContain('刚刚保存的那份文件')
     expect(text).toContain('不调用 AI')

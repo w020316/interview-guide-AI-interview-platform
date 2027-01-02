@@ -615,7 +615,7 @@
 
 <script setup lang="ts">
 import WorkspaceLead from '../components/WorkspaceLead.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton, BaseTag, LoadErrorState, MapOpenLink } from '../components'
@@ -1410,6 +1410,32 @@ function resetImportMapping() {
 }
 
 const importSpecOpen = ref(false)
+
+// v2.2.6（体验审计 P2）：弹窗互斥——此前依次打开「粘贴通知识别」「新增投递」「从表格导入」
+// 会层层堆叠（实测快照中 4 个可见弹窗层），ESC/遮罩只关一层，用户被卡在多层遮罩里。
+// 现在单实例互斥：打开任何一个，自动关闭其余三个（投递助手以 kitTarget 是否置空为准）。
+watch([noticeOpen, manualOpen, importOpen, kitTarget], () => {
+  if (noticeOpen.value) {
+    manualOpen.value = false
+    importOpen.value = false
+    kitTarget.value = null
+  }
+  if (manualOpen.value) {
+    noticeOpen.value = false
+    importOpen.value = false
+    kitTarget.value = null
+  }
+  if (importOpen.value) {
+    noticeOpen.value = false
+    manualOpen.value = false
+    kitTarget.value = null
+  }
+  if (kitTarget.value) {
+    noticeOpen.value = false
+    manualOpen.value = false
+    importOpen.value = false
+  }
+})
 
 function downloadCsvTemplate() {
   const header = ['公司名称', '岗位名称', '工作地点', '薪资', '截止日期', '投递链接', '当前状态', '备注']

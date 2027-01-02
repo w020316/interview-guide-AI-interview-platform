@@ -157,6 +157,11 @@
             </svg>
             使用 GitHub 登录
           </button>
+          <!-- v2.2.6（体验审计 P2）：探测失败不再静默隐藏入口，给出可见降级提示与重试 -->
+          <p v-if="githubProbeFailed" class="oauth-degraded" role="status">
+            第三方登录（GitHub）状态探测失败，可能是网络波动或后端冷启动，暂无法显示该入口。
+            <button type="button" class="link-btn" @click="loadGithubAvailability">重新探测</button>
+          </p>
         </form>
 
         <form v-else-if="!isForgotPage && activeTab === 'register'" @submit.prevent="handleRegister" class="auth-form">
@@ -576,13 +581,20 @@ watch(isForgotPage, (v) => {
 
 // ── GitHub OAuth 登录（v1.105.x，缺失功能清单 #3）──
 const githubEnabled = ref(false)
+/** v2.2.6（体验审计 P2）：区分「后端明确未启用」与「探测请求失败」——
+ *  后者只说明本次请求没成功（冷启动/网络波动），应给用户可见的降级提示与重试入口，
+ *  而不是静默隐藏按钮让用户以为平台没有第三方登录。 */
+const githubProbeFailed = ref(false)
 
 async function loadGithubAvailability() {
   try {
     const data = (await api.get('/api/auth/oauth/github/url')) as unknown as { enabled?: boolean }
     githubEnabled.value = !!data?.enabled
+    githubProbeFailed.value = false // 请求成功（无论 enabled 真假）：后端已应答，无需降级提示
   } catch {
     githubEnabled.value = false // 探测失败按无 OAuth 处理，不影响账号密码登录
+    // 仅在后端已确认就绪时提示「探测失败」；冷启动等待中由既有唤醒流程兜底，不重复打扰
+    githubProbeFailed.value = isBackendKnownReady()
   }
 }
 
@@ -1412,6 +1424,17 @@ async function handleRegister() {
 .link-btn:hover {
   color: var(--brand-primary-hover);
   text-decoration: underline;
+}
+
+/* v2.2.6：GitHub 探测失败降级提示 */
+.oauth-degraded {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-text-tertiary);
+}
+.oauth-degraded .link-btn {
+  margin-left: 4px;
 }
 
 /* ── 响应式 ── */

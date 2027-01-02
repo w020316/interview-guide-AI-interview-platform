@@ -125,7 +125,7 @@ export function decideChangelogAction(
 /** 老用户遇到新版本时自动弹窗的延迟（毫秒）：让首屏先渲染完成 */
 export const CHANGELOG_AUTO_OPEN_DELAY_MS = 1500
 
-export const CURRENT_VERSION = '2.2.4'
+export const CURRENT_VERSION = '2.2.6'
 
 export type ChangelogGroupKey = 'feature' | 'improve' | 'fix'
 export interface ChangelogGroup {
@@ -154,6 +154,30 @@ export function categorizeUserItems(items: string[]): ChangelogGroup[] {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.2.6',
+    date: '2027-01-02',
+    time: '19:10',
+    title: '全站体验测试二轮修复：数据打通、历史留存与管理员代设邮箱',
+    tag: '功能迭代',
+    summary: 'JD 拆解与谈薪建议新增历史留存；差距诊断/求职信自动载入最近简历；管理员可为用户代设邮箱打通自助找回密码闭环；非 HTTPS 申请入口加拦截确认；岗位筛选「重置」语义统一；多处空态补充引导与示例。',
+    items: [
+      { text: 'JD 拆解、差距诊断、求职信生成与谈薪建议新增「结果历史」：每次成功生成自动留存，可随时回看结果、复用输入或删除，离开页面不再丢失', level: 'user' },
+      { text: '差距诊断与求职信生成自动载入你最近一份简历（与简历分析页一致），不必重复粘贴；可一键清除后重新上传', level: 'user' },
+      { text: '管理后台用户列表新增「设置/更换邮箱」：线下核实身份后为未绑定邮箱的用户代设邮箱，绑定后即可用「用户名 + 注册邮箱 + 新密码」自助找回密码，修复"没邮箱 → 无法找回密码"的死循环', level: 'user' },
+      { text: '面试日程与收藏截止提醒在站内通知之外同步发送邮件（需平台配置邮件通道后生效）', level: 'user' },
+      { text: '岗位申请入口为明文 http 链接时弹窗提醒加密风险（说明风险并建议核实官网），确认后才跳转', level: 'user' },
+      { text: '招聘广场「重置筛选」语义统一：一键清空搜索关键词与全部筛选并立即生效，不再出现"重置了却没反应"', level: 'user' },
+      { text: '投递看板的通知识别 / 新增投递 / 表格导入弹窗互斥，打开一个自动关闭其余，不再层层堆叠', level: 'user' },
+      { text: 'GitHub 登录状态探测失败时给出明确提示与「重新探测」入口，不再静默隐藏按钮让用户以为没有第三方登录', level: 'user' },
+      { text: '历史记录中「进行中」的面试显示已答/已评分题数；成长趋势页新增口径说明：仅统计已结束场次，进行中的场次结束后自动计入', level: 'user' },
+      { text: '简历编辑器「导出 PDF」更名「打印 / 另存为 PDF」并前置操作提示；导出体检弹窗点击弹窗外可直接关闭', level: 'user' },
+      { text: '谈薪助手新增「填入示例数值」一键入口，不再需要先猜"税前元/月""年薪月数"的口径', level: 'user' },
+      { text: '个人中心统计卡启用"先展示上次结果、后台静默刷新"策略，进页不再先空 1–2 秒', level: 'user' },
+      { text: '移动端智能体页面会话栏溢出修复：会话列表在 375px 视口内正常横向滚动', level: 'user' },
+      { text: '岗位 404 空态新增「搜索相似岗位」内联搜索；知识库、故事库空态补充示例与引导；管理后台 AI 用量页统计口径徽标化（数据库累计 vs 实时计数一目了然）', level: 'user' },
+    ],
+  },
   {
     version: '2.2.4',
     date: '2027-01-01',

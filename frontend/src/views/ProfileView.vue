@@ -1120,12 +1120,43 @@ async function clearAiKey() {
   }
 }
 
+const PROFILE_STATS_CACHE_KEY = 'offergo_profile_stats_cache'
+
 async function loadStats() {
+  // v2.2.6（体验审计 P2-6）：stale-while-revalidate——先用上次成功结果立即渲染统计卡，
+  // 后台静默刷新。此前每次进页都先渲染 4 张骨架卡 1-2 秒（后端冷启动时更久），
+  // 首屏信任感差；缓存命中时完全跳过骨架。缓存键已登记进 businessCache（换账号自动清除）。
+  if (!stats.value) {
+    try {
+      const cached = sessionStorage.getItem(PROFILE_STATS_CACHE_KEY)
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (parsed && typeof parsed === 'object') {
+          stats.value = parsed
+          statsError.value = false
+        }
+      }
+    } catch {
+      // 缓存损坏/存储不可用：按无缓存处理
+    }
+  }
+  if (stats.value) {
+    // 有缓存可先渲染：静默刷新，不显示骨架、失败不打错误弹窗（下一轮再试）
+    try {
+      const data = await api.get('/api/stats/dashboard') as unknown as any
+      stats.value = data
+      try { sessionStorage.setItem(PROFILE_STATS_CACHE_KEY, JSON.stringify(data)) } catch { /* ignore */ }
+    } catch {
+      // 保留缓存展示；刷新失败静默
+    }
+    return
+  }
   loading.value = true
   statsError.value = false
   try {
     const data = await api.get('/api/stats/dashboard') as unknown as any
     stats.value = data
+    try { sessionStorage.setItem(PROFILE_STATS_CACHE_KEY, JSON.stringify(data)) } catch { /* ignore */ }
   } catch (e: unknown) {
     ElMessage.error(getErrMessage(e, '加载统计数据失败'))
     statsError.value = true

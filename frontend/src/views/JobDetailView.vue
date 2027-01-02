@@ -18,7 +18,18 @@
     <div v-else-if="!job" class="detail-empty">
       <h1>岗位不存在或已下架</h1>
       <p>该岗位可能已过期，或链接中的编号不正确。</p>
-      <BaseButton variant="primary" @click="goList">返回招聘广场</BaseButton>
+      <!-- v2.2.6（体验审计 C10）：给「下一步」——页内直接搜相似岗位，不必回列表重新找入口 -->
+      <div class="empty-search">
+        <input
+          v-model="similarKeyword"
+          class="empty-search-input"
+          placeholder="输入岗位名 / 公司名，搜索相似岗位"
+          aria-label="搜索相似岗位"
+          @keyup.enter="searchSimilar"
+        />
+        <BaseButton variant="primary" @click="searchSimilar">搜索相似岗位</BaseButton>
+      </div>
+      <BaseButton variant="ghost" style="margin-top: 12px;" @click="goList">返回招聘广场</BaseButton>
     </div>
 
     <!-- 详情 -->
@@ -45,6 +56,7 @@
           target="_blank"
           rel="noopener noreferrer"
           class="detail-apply"
+          @click="guardApplyClick($event, job.applyUrl)"
         >前往官方申请入口 →</a>
         <p v-else class="detail-no-url">该岗位没有可安全打开的投递链接，请回到原平台搜索岗位名。</p>
       </header>
@@ -138,6 +150,7 @@ import { BaseButton, BaseTag, LoadErrorState, MapOpenLink } from '../components'
 import JobPostingScanBlock from '../components/JobPostingScanBlock.vue'
 import { recruitTypeLabel } from '../utils/recruitType'
 import { safeExternalUrl } from '../utils/safeLink'
+import { guardApplyClick } from '../utils/insecureLink'
 import { isLoggedIn } from '../auth'
 import { jobTrust, jobFreshness, classifySource } from '../utils/jobTrust'
 import { scanJobPosting } from '../utils/jobPostingScan'
@@ -320,11 +333,39 @@ function goList() {
   router.push('/jobs')
 }
 
+/** v2.2.6（体验审计 C10）：404 空态内直接搜相似岗位（带关键词跳广场） */
+const similarKeyword = ref('')
+function searchSimilar() {
+  const kw = similarKeyword.value.trim()
+  router.push({ path: '/jobs', query: kw ? { q: kw } : undefined })
+}
+
 watch(() => route.params.id, () => { void load() })
 onMounted(load)
 </script>
 
 <style scoped>
+/* v2.2.6：404 空态的相似岗位搜索 */
+.empty-search {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 16px;
+}
+.empty-search-input {
+  min-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+.empty-search-input:focus {
+  outline: none;
+  border-color: var(--brand-primary);
+}
 .job-detail-page {
   /* designGuards：页面容器只允许 900（阅读/编辑列）/ 1080（宽页面）两档 */
   max-width: 900px;

@@ -111,6 +111,27 @@ export function emptySalaryForm(): SalaryForm {
   }
 }
 
+/**
+ * 示例表单（v2.2.6，体验审计 C03）：谈薪三个模式都涉及"税前元/月""年薪月数"等
+ * 语义模糊的数字字段，首次使用者不知道该填什么口径。「填入示例」一键灌入一套
+ * 自洽的示例数值（数字间有真实对比关系），用户可在其上改数——比空表单的
+ * placeholder 更能传达字段间的组合关系。
+ */
+export function exampleSalaryForm(): SalaryForm {
+  return {
+    mode: 'EXPECTATION',
+    targetJob: 'Java 后端工程师',
+    city: '杭州',
+    years: '3',
+    currentMonthly: '18000',
+    expectedMonthly: '25000',
+    offerMonthly: '22000',
+    offerMonths: '14',
+    competing: '另有一家上海公司给了 24000×12，离家较远',
+    situation: '手上有 offer 但不是最满意，期望争取更高薪资；对方 HR 已问过期望薪资',
+  }
+}
+
 /** 数值字段的标签与边界（与后端 CareerController.number 保持一致） */
 const NUMBER_FIELDS: ReadonlyArray<{
   key: 'years' | 'currentMonthly' | 'expectedMonthly' | 'offerMonthly' | 'offerMonths'

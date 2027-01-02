@@ -382,6 +382,7 @@
             rel="noopener noreferrer"
             class="apply-btn"
             :title="trustOf(job).kind === 'community' ? '该岗位来自社区发帖，链接指向原帖' : ''"
+            @click="guardApplyClick($event, job.applyUrl)"
           >
             {{ trustOf(job).actionLabel }}
           </a>
@@ -527,6 +528,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="apply-btn primary"
+            @click="guardApplyClick($event, detail.applyUrl)"
           >
             {{ trustOf(detail).actionLabel === '查看原帖' ? '前往原帖查看投递方式 →' : '前往官方申请入口 →' }}
           </a>
@@ -582,6 +584,8 @@ import { asArray, asObject, asFiniteNumber } from '../utils/safeData'
 import { createLatestGuard } from '../utils/latestRequest'
 // P1-04：applyUrl 来自第三方岗位源，渲染前必须过协议白名单
 import { safeExternalUrl } from '../utils/safeLink'
+// v2.2.6（体验审计 P1）：明文 http 申请入口点击拦截确认
+import { guardApplyClick } from '../utils/insecureLink'
 import { isLoggedIn } from '../auth'
 import { isOnline } from '../utils/onlineStatus'
 
@@ -806,6 +810,9 @@ function applyAdvFilters() {
 
 function resetAdvFilters() {
   if (loading.value) return
+  // v2.2.6（体验审计 P2）：「重置筛选」语义统一为"清空全部筛选并立即生效"——
+  // 此前只重置高级筛选下拉，搜索关键词仍保留，空结果页看起来像"重置没反应"。
+  keyword.value = ''
   draftIndustry.value = ''
   draftJobType.value = ''
   draftSource.value = ''

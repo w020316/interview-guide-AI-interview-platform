@@ -21,6 +21,12 @@
         </button>
       </div>
 
+      <!-- v2.2.6（体验审计 C03）：一键填入示例——首次使用者不必猜"税前元/月""年薪月数"的口径 -->
+      <div class="example-bar">
+        <button type="button" class="link-btn" data-fill-example @click="fillExample">填入示例数值</button>
+        <span class="example-note">不确定字段口径时先填示例感受一下，再把数字换成你自己的（示例不会自动发送）。</span>
+      </div>
+
       <div class="field">
         <label class="label" for="salary-job">目标岗位</label>
         <input
@@ -101,6 +107,34 @@
         <span class="hint">AI 生成，首次调用可能因后端冷启动需要 1–3 分钟；不会编造任何市场行情，也不会替你决定接或不接。</span>
       </div>
       <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+    </section>
+
+    <!-- ── 方案历史（v2.2.6，体验审计 M06）：谈薪方案留存与回看，为多 offer 对比打底 ── -->
+    <section class="card tool-history" aria-label="谈薪方案历史">
+      <button type="button" class="history-toggle" :aria-expanded="historyOpen" @click="toggleHistory">
+        {{ historyOpen ? '收起历史方案' : '历史方案' }}
+        <span v-if="historyOpen && historyItems.length" class="history-count">{{ historyItems.length }} 条</span>
+      </button>
+      <div v-if="historyOpen" class="history-body">
+        <p v-if="historyLoading" class="history-note">正在加载历史…</p>
+        <p v-else-if="historyError" class="history-note">{{ historyError }}</p>
+        <p v-else-if="!historyItems.length" class="history-note">
+          还没有历史方案。每次成功生成谈薪建议都会自动留存在这里，可回看、复用输入或删除。
+        </p>
+        <ul v-else class="history-list">
+          <li v-for="h in historyItems" :key="h.id" class="history-item">
+            <div class="history-main">
+              <span class="history-title" :title="h.title">{{ h.title }}</span>
+              <span class="history-time">{{ fmtHistoryDate(h.createdAt) }}</span>
+            </div>
+            <div class="history-actions">
+              <button type="button" class="history-btn" @click="viewHistoryItem(h)">查看方案</button>
+              <button type="button" class="history-btn" @click="reuseHistoryInput(h)">复用输入</button>
+              <button type="button" class="history-btn danger" :disabled="historyBusyId === h.id" @click="deleteHistoryItem(h)">删除</button>
+            </div>
+          </li>
+        </ul>
+      </div>
     </section>
 
     <!-- ── 结果 ── -->
@@ -198,13 +232,15 @@ import WorkspaceLead from '../components/WorkspaceLead.vue'
  * 2. **切换场景即清空上一份结果**：不同场景的建议不可混用，留着会误导。
  */
 import { computed, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { getErrMessage } from '../api'
 import { BaseButton } from '../components'
+import { saveToolHistory, useToolHistory, type ToolHistoryItem } from '../utils/toolHistory'
 import {
   SALARY_MODES,
   buildSalaryPayload,
   emptySalaryForm,
+  exampleSalaryForm,
   formatMoney,
   formatPercent,
   formatSignedMoney,
@@ -224,6 +260,14 @@ const report = ref<SalaryReport | null>(null)
 const currentMode = computed(() => modeMeta(form.mode))
 const hasNumbers = computed(() => (report.value ? hasSalaryNumbers(report.value.numbers) : false))
 
+/** v2.2.6（体验审计 C03）：一键填入示例数值（覆盖当前输入，明确提示） */
+function fillExample(): void {
+  Object.assign(form, exampleSalaryForm())
+  report.value = null
+  formError.value = ''
+  ElMessage.success('已填入示例数值，把数字换成你自己的再生成即可')
+}
+
 function setMode(mode: SalaryMode): void {
   if (form.mode === mode) return
   form.mode = mode
@@ -234,6 +278,69 @@ function setMode(mode: SalaryMode): void {
 function toneOf(v: number | null): string {
   if (v === null || v === 0) return ''
   return v > 0 ? 'is-up' : 'is-down'
+}
+
+// ── 方案历史（v2.2.6，体验审计 M06）：多 offer 横向对比前的留存基础 ──
+const { items: historyItems, loading: historyLoading, error: historyError, load: loadHistory, remove: removeHistory } = useToolHistory(() => 'SALARY')
+const historyOpen = ref(false)
+const historyBusyId = ref(0)
+
+function toggleHistory(): void {
+  historyOpen.value = !historyOpen.value
+  if (historyOpen.value) void loadHistory()
+}
+
+function fmtHistoryDate(dt: string): string {
+  if (!dt) return ''
+  const d = new Date(dt)
+  return isNaN(d.getTime()) ? dt : d.toLocaleString('zh-CN', { hour12: false })
+}
+
+/** 回看一条历史方案：灌回报告区（与新生成同一渲染路径） */
+function viewHistoryItem(item: ToolHistoryItem): void {
+  if (!item.result) return
+  try {
+    const normalized = normalizeSalaryReport(JSON.parse(item.result))
+    if (!normalized) {
+      ElMessage.warning('这条历史的结果数据不完整，无法回看')
+      return
+    }
+    report.value = normalized
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    ElMessage.success('已载入历史方案')
+  } catch {
+    ElMessage.warning('这条历史的结果数据无法解析')
+  }
+}
+
+/** 复用一条历史的表单输入（三个模式的全部数字） */
+async function reuseHistoryInput(item: ToolHistoryItem): Promise<void> {
+  if (!item.payload) return
+  let snap: Record<string, unknown> = {}
+  try { snap = JSON.parse(item.payload) } catch { return }
+  if (form.targetJob.trim() || form.currentMonthly || form.expectedMonthly || form.offerMonthly) {
+    try {
+      await ElMessageBox.confirm('回填会覆盖当前表单的全部内容（含数字）。继续？', '复用历史输入', { type: 'warning' })
+    } catch { return }
+  }
+  Object.assign(form, emptySalaryForm(), snap)
+  report.value = null
+  ElMessage.success('已回填该次的谈薪输入')
+}
+
+async function deleteHistoryItem(item: ToolHistoryItem): Promise<void> {
+  try {
+    await ElMessageBox.confirm('删除这条历史方案？将不可恢复。', '删除历史', { type: 'warning' })
+  } catch { return }
+  historyBusyId.value = item.id
+  try {
+    await removeHistory(item.id)
+    ElMessage.success('已删除')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '删除失败'))
+  } finally {
+    historyBusyId.value = 0
+  }
 }
 
 async function doCoach(): Promise<void> {
@@ -256,6 +363,8 @@ async function doCoach(): Promise<void> {
     }
     report.value = normalized
     ElMessage.success('建议已生成')
+    // v2.2.6（体验审计 M06）：谈薪方案历史留存——期望报价/offer 评估/还价话术可回看
+    void saveToolHistory('SALARY', `${form.targetJob.slice(0, 60)} · ${currentMode.value.label}`, JSON.stringify(res), JSON.stringify({ ...form }))
   } catch (e: unknown) {
     // 后端服务/冷启动故障如实提示服务原因，不误导用户去改输入内容
     const msg = getErrMessage(e, '生成失败，请稍后重试')
@@ -289,11 +398,98 @@ async function doCoach(): Promise<void> {
   margin-bottom: 16px;
 }
 
+/* ── 方案历史（v2.2.6，M06） ── */
+.history-toggle {
+  background: transparent;
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius-md);
+  color: var(--c-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.history-toggle:hover { color: var(--brand-primary); border-color: var(--brand-primary); }
+.history-count {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--c-bg-alt);
+}
+.history-body { margin-top: 10px; }
+.history-note { font-size: 13px; color: var(--c-text-tertiary); margin: 0; }
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-bg);
+  flex-wrap: wrap;
+}
+.history-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.history-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text);
+}
+.history-time { flex-shrink: 0; font-size: 12px; color: var(--c-text-tertiary); }
+.history-actions { display: flex; gap: 12px; flex-shrink: 0; }
+.history-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--brand-primary);
+  cursor: pointer;
+}
+.history-btn.danger { color: var(--c-danger); }
+.history-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .mode-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 18px;
+}
+
+/* v2.2.6：示例填入条 */
+.example-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -6px 0 14px;
+}
+.link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--brand-primary);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.link-btn:hover { text-decoration: underline; }
+.example-note {
+  font-size: 12px;
+  color: var(--c-text-tertiary);
 }
 
 .mode-tab {

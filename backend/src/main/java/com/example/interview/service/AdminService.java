@@ -673,6 +673,57 @@ public class AdminService {
         return res;
     }
 
+    /**
+     * 管理员设置/更换用户绑定邮箱（v2.2.6，体验审计 P1「邮件闭环缺口」）。
+     *
+     * <p><b>要解决的问题</b>：忘记密码有两条链路——邮箱验证码（需邮件通道）与
+     * 「用户名 + 注册邮箱 + 新密码」三要素核验（不需要邮件通道）。账号未绑定邮箱时，
+     * 两条都走不通：自助绑定邮箱又依赖邮件验证码，形成死循环。管理员在线下核实
+     * 用户身份后代设邮箱，即可立即恢复三要素自助重置链路。
+     *
+     * <p><b>安全边界</b>：需输入目标用户名二次确认；邮箱格式与全库唯一性校验
+     * （排除本人）；管理员代设的邮箱视为已验证（{@code emailVerified=true}）——
+     * 管理员操作本身即代表已线下核实归属，与「重置密码」同一信任级别；
+     * 日志只记掩码邮箱，不落明文。
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> setUserEmail(Long id, String email, String confirmUsername) {
+        UserEntity target = requireUser(id);
+        if (confirmUsername == null || !confirmUsername.trim().equals(target.getUsername())) {
+            throw new IllegalArgumentException("确认用户名与目标账号不一致，已取消设置");
+        }
+        String trimmed = email == null ? "" : email.trim();
+        if (trimmed.isEmpty()) {
+            // 允许传空 = 解绑邮箱（如填错了需要纠正）
+            target.setEmail(null);
+            target.setEmailVerified(false);
+        } else {
+            if (trimmed.length() > 128 || !trimmed.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                throw new IllegalArgumentException("邮箱格式不正确");
+            }
+            userRepository.findByEmail(trimmed).ifPresent(other -> {
+                if (!other.getId().equals(id)) {
+                    throw new IllegalArgumentException("该邮箱已被其他账号绑定");
+                }
+            });
+            target.setEmail(trimmed);
+            target.setEmailVerified(true);
+        }
+        userRepository.saveAndFlush(target);
+        log.warn("管理员设置用户邮箱 targetUserId={} username={} emailMasked={}",
+                id, target.getUsername(),
+                trimmed.isEmpty() ? "(已解绑)" : com.example.interview.service.MailService.maskEmail(trimmed));
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("id", id);
+        res.put("username", target.getUsername());
+        res.put("emailBound", !trimmed.isEmpty());
+        res.put("emailVerified", !trimmed.isEmpty());
+        res.put("notice", trimmed.isEmpty()
+                ? "已解绑该账号的邮箱。"
+                : "邮箱已绑定并标记为已验证。该账号现在可用「用户名 + 注册邮箱 + 新密码」自助重置密码（无需邮件通道）。");
+        return res;
+    }
+
     private static final char[] PWD_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
     private static final char[] PWD_LOWER = "abcdefghijkmnopqrstuvwxyz".toCharArray();
     private static final char[] PWD_DIGIT = "23456789".toCharArray();

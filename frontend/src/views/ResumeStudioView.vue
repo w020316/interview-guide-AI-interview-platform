@@ -143,7 +143,9 @@
           </BaseButton>
           <BaseButton variant="ghost" size="sm" :disabled="saving" @click="save">保存</BaseButton>
           <BaseButton variant="ghost" size="sm" @click="exportCheckVisible = true">导出体检</BaseButton>
-          <BaseButton variant="primary" size="sm" @click="onExportPdf">导出 PDF</BaseButton>
+          <!-- v2.2.6（体验审计 P3/C04）：按钮如实命名——导出走的是系统打印对话框「另存为 PDF」，
+               此前叫「导出 PDF」且说明藏在导出体检弹窗里，首次点击容易困惑 -->
+          <BaseButton variant="primary" size="sm" title="将打开系统打印对话框：在「目标/打印机」里选择「另存为 PDF」即可保存文件" @click="onExportPdf">打印 / 另存为 PDF</BaseButton>
         </div>
       </header>
 

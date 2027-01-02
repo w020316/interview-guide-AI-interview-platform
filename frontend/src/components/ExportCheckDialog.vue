@@ -3,14 +3,14 @@
     :model-value="visible"
     title="导出体检"
     width="min(640px, 92vw)"
-    :close-on-click-modal="false"
+    :close-on-click-modal="true"
     align-center
     class="export-check-dialog"
     @update:model-value="(v: boolean) => emit('update:visible', v)"
   >
     <div class="export-check-body">
       <p class="intro">
-        先在编辑器点「导出 PDF」，在系统打印对话框里选「另存为 PDF」，再上传<strong>刚刚保存的那份文件</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
+        先在编辑器点「打印 / 另存为 PDF」，在系统打印对话框里选「另存为 PDF」，再上传<strong>刚刚保存的那份文件</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
       </p>
 
       <input

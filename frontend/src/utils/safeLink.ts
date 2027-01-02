@@ -44,3 +44,19 @@ export function safeExternalUrl(url: string | null | undefined): string | null {
 export function isSafeExternalUrl(url: string | null | undefined): boolean {
   return safeExternalUrl(url) !== null
 }
+
+/**
+ * 是否为「协议合法但明文 http」的外链（v2.2.6，体验审计 P1）。
+ *
+ * <p>仅返回 false 的情况包括链接非法——此时谈不上加密与否，调用方按无链接处理。
+ * 供申请入口的点击拦截使用（utils/insecureLink.ts）。
+ */
+export function isInsecureHttpUrl(url: string | null | undefined): boolean {
+  const safe = safeExternalUrl(url)
+  if (!safe) return false
+  try {
+    return new URL(safe).protocol === 'http:'
+  } catch {
+    return false
+  }
+}

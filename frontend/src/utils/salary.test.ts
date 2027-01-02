@@ -3,6 +3,7 @@ import {
   SALARY_MODES,
   buildSalaryPayload,
   emptySalaryForm,
+  exampleSalaryForm,
   formatMoney,
   formatPercent,
   formatSignedMoney,
@@ -54,6 +55,17 @@ describe('buildSalaryPayload —— 本地校验与请求组装', () => {
   it('目标岗位为空：直接拒绝，不发请求', () => {
     expect(buildSalaryPayload(emptySalaryForm()).error).toBe('请填写目标岗位')
     expect(buildSalaryPayload(form({ targetJob: '   ' })).error).toBe('请填写目标岗位')
+  })
+
+  it('exampleSalaryForm（v2.2.6 C03）：示例数值自洽，可直接通过本地校验并组装出数字', () => {
+    const ex = exampleSalaryForm()
+    const { payload, error } = buildSalaryPayload(ex)
+    expect(error).toBeNull()
+    expect(payload.targetJob).toBe('Java 后端工程师')
+    // 示例的数字必须真实可算：月薪/薪数均在合法区间
+    expect(payload.years).toBe(3)
+    expect(payload.offerMonthly).toBe(22000)
+    expect(payload.offerMonths).toBe(14)
   })
 
   it('可选数字全部不填 → null（不是 0）；年薪月数默认 12 薪（v1.99.0）', () => {

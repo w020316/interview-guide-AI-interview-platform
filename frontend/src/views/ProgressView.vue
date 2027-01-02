@@ -92,7 +92,7 @@
       <div class="stat-card">
         <div class="stat-label">已完成面试</div>
         <div class="stat-value num-display">{{ stats.count }}</div>
-        <div class="stat-sub">次已评分模拟面试</div>
+        <div class="stat-sub">次已评分的<b>已结束</b>模拟面试</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">平均得分</div>
@@ -115,6 +115,14 @@
         </div>
       </div>
     </section>
+
+    <!-- v2.2.6（体验审计 P2 / C05）：统计口径显式说明——
+         「进行中」会话即使已有已评分作答，也只在 /history 展示进度、不计入趋势与均分，
+         避免用户把口径差异误读成"刚答的 90 分丢了"。 -->
+    <p v-if="!loadError" class="stats-scope-note" role="note">
+      口径说明：本页仅统计<b>已结束（点了「结束本场」）</b>的面试场次；「进行中」的场次（含已作答并评分的题）会在
+      <RouterLink to="/history">历史记录</RouterLink>中展示答题进度，待结束后自动计入本页趋势与均分。
+    </p>
 
     <!-- 目标追踪（真实可设定、可跟踪）：与上方统计同源，始终统计全部已评分场次 -->
     <section v-if="!loadError" class="goal-track-card fade-in-up" data-goal-track>
@@ -873,6 +881,15 @@ onMounted(loadMain)
   padding: 0 5px;
 }
 .readiness-rule { margin: 16px 0 0; font-size: 12px; color: var(--c-text-tertiary); }
+
+/* v2.2.6：统计口径说明（紧跟统计卡片区） */
+.stats-scope-note {
+  margin: -6px 0 20px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-text-tertiary);
+}
+.stats-scope-note a { color: var(--brand-primary); }
 
 .readiness-empty { text-align: center; padding: 22px 16px 14px; }
 .readiness-empty-title {

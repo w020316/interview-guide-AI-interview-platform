@@ -313,7 +313,18 @@ public class SchemaInitializer implements CommandLineRunner {
                     + "dnd_enabled BOOLEAN NOT NULL DEFAULT FALSE, "
                     + "dnd_start_hour INTEGER NOT NULL DEFAULT 23, "
                     + "dnd_end_hour INTEGER NOT NULL DEFAULT 7, "
-                    + "updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+                    + "updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            // v2.2.6（体验审计 M05/M06）：工具结果历史（JD 拆解 / 差距诊断 / 求职信 / 谈薪留存）
+            "CREATE TABLE IF NOT EXISTS tool_result_history ("
+                    + "id BIGSERIAL PRIMARY KEY, "
+                    + "user_id VARCHAR(64) NOT NULL, "
+                    + "tool VARCHAR(32) NOT NULL, "
+                    + "title VARCHAR(200) NOT NULL, "
+                    + "payload TEXT, "
+                    + "result TEXT, "
+                    + "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE INDEX IF NOT EXISTS idx_tool_history_user ON tool_result_history(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_tool_history_user_tool ON tool_result_history(user_id, tool)"
     };
 
     /**
@@ -370,7 +381,9 @@ public class SchemaInitializer implements CommandLineRunner {
             // v1.103.0：反馈闭环 / 消息中心 / 自动备份
             "feedback",
             "notification",
-            "auto_backup"
+            "auto_backup",
+            // v2.2.6：工具结果历史（JD 拆解 / 差距诊断 / 求职信 / 谈薪留存）
+            "tool_result_history"
     };
 
     @Override

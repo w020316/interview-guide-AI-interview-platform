@@ -104,6 +104,8 @@
                     {{ fmtDate(s.createdAt) }}
                   </span>
                   <span class="status-badge" :class="statusClass(s.status)">{{ statusText(s.status) }}</span>
+                  <!-- v2.2.6（体验审计 P2）：进行中会话展示答题进度，与 /progress「仅统计已结束场次」口径互相印证 -->
+                  <span v-if="isResumableSession(s.status) && ongoingProgressText(s.sessionId)" class="ongoing-progress">{{ ongoingProgressText(s.sessionId) }}</span>
                 </div>
               </div>
               <div class="session-actions">
@@ -430,10 +432,44 @@ async function loadHistory() {
     // userId 由后端从 token 提取，前端不传
     const data = await api.get('/api/session/list') as unknown as Session[]
     sessions.value = asArray<Session>(data)
+    // v2.2.6（体验审计 P2）：「进行中」会话补展示已答/已评分题数——
+    // 此前进行中记录只有状态角标，用户看不出"答了 90 分却不在 /progress 里"是口径问题还是丢数据。
+    void fillOngoingProgress()
   } catch (e: unknown) {
     loadError.value = true
     ElMessage.error(getErrMessage(e, '加载历史失败'))
   } finally { loading.value = false }
+}
+
+/** 进行中会话的答题进度（懒加载，量少：只有 ONGOING/IN_PROGRESS 状态才发请求） */
+const ongoingProgress = ref<Record<string, { answered: number; scored: number; total: number }>>({})
+
+async function fillOngoingProgress() {
+  const ongoing = sessions.value.filter((s) => isResumableSession(s.status))
+  if (!ongoing.length) return
+  await Promise.all(ongoing.map(async (s) => {
+    try {
+      const qs = await api.get(`/api/session/${s.sessionId}/questions`) as unknown as Question[]
+      const list = asArray<Question>(qs)
+      ongoingProgress.value = {
+        ...ongoingProgress.value,
+        [s.sessionId]: {
+          answered: list.filter((q) => (q.userAnswer || '').trim()).length,
+          scored: list.filter((q) => q.evaluationScore != null).length,
+          total: list.length,
+        },
+      }
+    } catch {
+      // 进度补齐是增强信息，失败不影响列表展示
+    }
+  }))
+}
+
+function ongoingProgressText(sessionId: string): string {
+  const p = ongoingProgress.value[sessionId]
+  if (!p) return ''
+  if (!p.total) return '尚未出题'
+  return `已答 ${p.answered}/${p.total} 题 · 已评分 ${p.scored} 题`
 }
 
 async function loadQuestions(sessionId: string) {
@@ -786,6 +822,12 @@ function statusText(status: string) {
 .status-default {
   background: var(--c-bg-alt);
   color: var(--c-text-secondary);
+}
+
+/* v2.2.6：进行中会话的答题进度小字（紧随状态角标） */
+.ongoing-progress {
+  font-size: 12px;
+  color: var(--c-text-tertiary);
 }
 
 /* ── 题目列表 ── */

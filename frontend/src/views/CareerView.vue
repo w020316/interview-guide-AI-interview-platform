@@ -227,7 +227,12 @@
         description="故事库没能取到，这不代表你的故事丢了。通常是服务暂时波动，请稍后重试。"
         @retry="loadStories"
       />
-      <div v-else-if="!stories.length" class="hint">还没有存入故事。先在上面的输入框提炼故事候选，再点「存入故事库」。</div>
+      <div v-else-if="!stories.length" class="hint">
+        还没有存入故事。先在上面的输入框提炼故事候选，再点「存入故事库」。
+        <p class="story-example">
+          示例（STAR）：<b>S</b>·项目上线前两天核心依赖服务故障；<b>T</b>·我是当值负责人，需当天给出替代方案；<b>A</b>·拆解故障影响面，2 小时内切换到备用通道并同步各方；<b>R</b>·按时上线，事后沉淀了应急预案文档。像这样把经历写进上方输入框即可提炼。
+        </p>
+      </div>
       <div v-for="s in stories" :key="s.id" class="story-card">
         <div class="story-head">
           <div class="story-title">{{ s.title }}</div>
@@ -707,6 +712,9 @@ async function doFollowUp(s: StoryItem) {
 .row { display: flex; gap: 12px; align-items: center; }
 .row .input { flex: 1; }
 .hint { font-size: 12px; color: var(--c-text-quaternary); margin-top: 10px; }
+/* v2.2.6：空故事库的 STAR 示例（帮助用户理解输入格式） */
+.story-example { margin-top: 8px; line-height: 1.8; color: var(--c-text-tertiary); }
+.story-example b { color: var(--brand-primary); }
 .form-err { font-size: 13px; color: var(--c-danger); margin: 8px 0 0; line-height: 1.5; }
 
 .result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }

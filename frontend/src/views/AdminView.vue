@@ -302,6 +302,8 @@
               <td class="ops">
                 <button class="mini-btn" :disabled="credentialLoadingId === u.id" data-credential-query title="查看该账号登录凭据状态（密码为 BCrypt 单向加密，任何角色都无法查看明文；遗忘密码请走「重置密码」）" @click="queryCredential(u)">凭据状态</button>
                 <button v-if="!isSelf(u)" class="mini-btn" data-reset-password title="重置该用户密码并使其全部旧登录失效" @click="openResetPassword(u)">重置密码</button>
+                <!-- v2.2.6（体验审计 P1）：代设邮箱——修复「未绑定邮箱→无法自助找回密码」闭环缺口 -->
+                <button v-if="!isSelf(u)" class="mini-btn" data-set-email title="线下核实用户身份后，为其绑定邮箱（绑定后可用「用户名+注册邮箱」自助找回密码）" @click="openSetEmail(u)">{{ u.email ? '更换邮箱' : '设置邮箱' }}</button>
                 <!-- P2-07：当前登录账号不给「禁用」入口——误点会立刻把自己锁在外面 -->
                 <span v-if="isSelf(u)" class="tip" title="不能禁用当前登录的管理员账号">当前账号</span>
                 <button v-else class="mini-btn" :class="{ danger: !u.banned }" @click="toggleBan(u)">{{ u.banned ? '解禁' : '禁用' }}</button>
@@ -380,7 +382,10 @@
           <input type="checkbox" v-model="excludeTestUsage" data-ai-usage-exclude-test @change="fetchAiUsage" />
           排除测试账号（默认）
         </label>
-        <span class="tip">持久化审计记录（数据库累计，不受实例重启清零影响）<template v-if="excludeTestUsage && aiUsage?.excludedTestAccounts">；本次已排除 {{ aiUsage.excludedTestAccounts }} 个测试账号</template></span>
+        <!-- v2.2.6（体验审计 P3）：口径徽标化——「数据库累计」与系统指标的「进程内实时」天然不一致，
+             此前只是弱化的 tip 文案，运营人员易误读成"数据丢失" -->
+        <span class="scope-badge" data-ai-usage-scope-badge>数据库累计 · 不受重启清零影响</span>
+        <span class="tip">持久化审计记录<template v-if="excludeTestUsage && aiUsage?.excludedTestAccounts">；本次已排除 {{ aiUsage.excludedTestAccounts }} 个测试账号</template></span>
       </div>
 
       <LoadErrorState
@@ -1421,6 +1426,61 @@ async function copyTempPassword() {
   }
 }
 
+/**
+ * v2.2.6（体验审计 P1「邮件闭环缺口」）：管理员代设邮箱。
+ * 未绑定邮箱的账号无法自助验证邮箱（需邮件通道）、也无法走「用户名+注册邮箱」
+ * 自助找回密码——死循环。管理员线下核实身份后代设邮箱即可恢复三要素重置链路。
+ */
+async function openSetEmail(u: UserRow) {
+  let email = ''
+  try {
+    const r = await ElMessageBox.prompt(
+      u.email
+        ? `为「${u.username}」更换绑定邮箱（当前：${u.email}）。请先在线下核实用户身份；绑定后该用户可用「用户名 + 注册邮箱 + 新密码」自助找回密码。`
+        : `为「${u.username}」绑定邮箱。请先在线下核实用户身份；绑定后该用户可用「用户名 + 注册邮箱 + 新密码」自助找回密码（无需邮件通道）。`,
+      u.email ? '更换绑定邮箱' : '设置绑定邮箱',
+      {
+        confirmButtonText: '下一步',
+        cancelButtonText: '取消',
+        inputPlaceholder: 'user@example.com（留空表示解绑）',
+        inputValidator: (v: string) => {
+          const t = (v || '').trim()
+          if (!t) return true // 留空=解绑
+          return (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) && t.length <= 128) || '邮箱格式不正确'
+        },
+      },
+    )
+    email = String(r.value || '').trim()
+  } catch {
+    return
+  }
+  // 二次确认用户名（与重置密码同一防误操作级别）
+  let confirmUsername = ''
+  try {
+    const r2 = await ElMessageBox.prompt(
+      email
+        ? `即将把「${u.username}」的绑定邮箱设为 ${email}，并标记为已验证（等同管理员已线下核实归属）。输入完整用户名确认：`
+        : `即将解绑「${u.username}」的绑定邮箱。输入完整用户名确认：`,
+      '二次确认',
+      { confirmButtonText: '确认设置', cancelButtonText: '取消' },
+    )
+    confirmUsername = String(r2.value || '').trim()
+  } catch {
+    return
+  }
+  if (confirmUsername !== u.username) {
+    ElMessage.error('确认用户名与目标账号不一致，已取消')
+    return
+  }
+  try {
+    const res = (await api.post(`/api/admin/users/${u.id}/set-email`, { email, confirmUsername })) as unknown as { notice?: string }
+    ElMessage.success(res?.notice || '邮箱已更新')
+    fetchUsers()
+  } catch (e) {
+    ElMessage.error(getErrMessage(e, '设置邮箱失败'))
+  }
+}
+
 async function toggleBan(u: UserRow) {
   // 解禁是恢复性操作，直接执行
   if (u.banned) {
@@ -2172,6 +2232,17 @@ onMounted(() => {
   font-size: 13px;
   color: var(--c-text-tertiary);
   line-height: 1.6;
+}
+
+/* v2.2.6：AI 用量统计口径徽标（与系统指标「进程内实时」明确区分） */
+.scope-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--c-info);
 }
 
 /* ── 表格 ── */

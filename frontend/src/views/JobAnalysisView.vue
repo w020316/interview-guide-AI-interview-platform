@@ -35,7 +35,8 @@
         </div>
         <p class="url-hint">
           支持 <strong>Ashby / Greenhouse</strong> 托管的岗位页（很多科技公司用它们发布官方岗位，
-          如 <code>jobs.ashbyhq.com/…</code>）。这类页面能从官方公开接口读到完整 JD 原文。
+          示例格式：<code>jobs.ashbyhq.com/公司名/职位ID</code>、<code>boards.greenhouse.io/公司名/jobs/职位ID</code>）。
+          这类页面能从官方公开接口读到完整 JD 原文。
           BOSS直聘、拉勾、牛客等 App 内页面为动态渲染，服务端读不到正文——
           <strong>请直接复制正文粘贴到下方输入框</strong>，不要在这里白试。
         </p>
@@ -182,6 +183,7 @@
               <span v-if="resumeFileName" class="resume-file-name">{{ resumeFileName }}</span>
               <button v-if="resumeFileName" class="btn-clear-resume" @click="clearResumeFile">清除</button>
             </div>
+            <p v-if="resumePrefillNote" class="field-hint resume-prefill-note" role="status" aria-live="polite">{{ resumePrefillNote }}</p>
           </div>
         </div>
         <BaseButton variant="gradient" :loading="gapLoading" :disabled="gapLoading || !jdText.trim() || !resumeText.trim()" @click="diagnoseGap">
@@ -284,6 +286,7 @@
           <p class="field-count" :class="{ 'is-over': resumeOverLimit }">
             {{ resumeText.length }}/{{ MAX_TEXT_LEN }}<template v-if="resumeOverLimit"> · 已超出 4000 字上限</template>
           </p>
+          <p v-if="resumePrefillNote" class="field-hint resume-prefill-note" role="status" aria-live="polite">{{ resumePrefillNote }}</p>
         </div>
         <div class="field-row">
           <label>生成类型</label>
@@ -331,12 +334,41 @@
         <div class="letter-preview md-body is-document" v-html="letterHtml"></div>
       </div>
     </div>
+
+    <!-- 结果历史（v2.2.6，体验审计 M05）：JD 拆解 / 差距诊断 / 求职信生成结果不再"离开即丢" -->
+    <section class="tool-history fade-in-up" aria-label="结果历史">
+      <button type="button" class="history-toggle" :aria-expanded="historyOpen" @click="toggleHistory">
+        {{ historyOpen ? '收起历史' : '结果历史' }}
+        <span v-if="historyOpen && historyItems.length" class="history-count">{{ historyItems.length }} 条</span>
+      </button>
+      <div v-if="historyOpen" class="history-body">
+        <p v-if="historyLoading" class="history-note">正在加载历史…</p>
+        <p v-else-if="historyError" class="history-note">{{ historyError }}</p>
+        <p v-else-if="!historyItems.length" class="history-note">
+          还没有历史结果。每次成功生成（岗位分析 / 差距诊断 / 求职信）都会自动留存在这里，可回看、复用输入或删除。
+        </p>
+        <ul v-else class="history-list">
+          <li v-for="h in historyItems" :key="h.id" class="history-item">
+            <div class="history-main">
+              <span class="history-tool">{{ h.tool === 'GAP' ? '差距诊断' : h.tool === 'LETTER' ? '求职信' : '岗位分析' }}</span>
+              <span class="history-title" :title="h.title">{{ h.title }}</span>
+              <span class="history-time">{{ fmtHistoryDate(h.createdAt) }}</span>
+            </div>
+            <div class="history-actions">
+              <button type="button" class="link-btn" @click="viewHistoryItem(h)">查看结果</button>
+              <button type="button" class="link-btn" @click="reuseHistoryInput(h)">复用输入</button>
+              <button type="button" class="link-btn danger" :disabled="historyBusyId === h.id" @click="deleteHistoryItem(h)">删除</button>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import WorkspaceLead from '../components/WorkspaceLead.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { AI_TIMEOUT, getErrMessage } from '../api'
@@ -347,6 +379,8 @@ import renderMarkdown from '../utils/markdown'
 import { BaseButton, BaseTextarea, BaseInput } from '../components'
 import AiWaitHint from '../components/AiWaitHint.vue'
 import { useAiWait } from '../utils/aiWait'
+import { isLoggedIn } from '../auth'
+import { saveToolHistory, useToolHistory, type ToolHistoryItem } from '../utils/toolHistory'
 
 /**
  * 三处长耗时 AI 调用各自的等待态（v1.91.4 · P2-18）。
@@ -565,6 +599,119 @@ async function handleResumeUpload(file: File) {
 function clearResumeFile() {
   resumeText.value = ''
   resumeFileName.value = ''
+  resumePrefillNote.value = ''
+}
+
+// ── 最近简历自动载入（v2.2.6，体验审计 P2：差距诊断/求职信体验断层）──
+// 此前切到「差距诊断 / 求职信生成」时简历框为空、提示"请先填写简历内容"，
+// 而简历分析页、模板编辑器、招聘广场匹配均支持自动载入最近简历——同一份简历要重复粘贴。
+// 现在与模板编辑器对齐：进入 gap/letter 且简历为空时自动载入最近一份，可一键清除/替换。
+const resumePrefillNote = ref('')
+let resumePrefillAttempted = false // 每次进入页面只自动尝试一次，失败不反复打扰
+
+async function prefillLatestResume() {
+  if (resumePrefillAttempted || resumeText.value.trim()) return
+  resumePrefillAttempted = true
+  if (!isLoggedIn()) {
+    resumePrefillNote.value = ''
+    return
+  }
+  try {
+    const list = (await api.get('/api/resume/history')) as unknown as Array<{ id?: number; fileName?: string; title?: string }>
+    const latest = Array.isArray(list) ? list.find((r) => r?.id != null) : null
+    if (latest?.id == null) return // 没有历史简历：保持空态与原有提示，不打扰
+    const detail = (await api.get(`/api/resume/${latest.id}`)) as unknown as { content?: string }
+    const text = (detail?.content || '').trim()
+    if (!text) return
+    resumeText.value = text.slice(0, MAX_TEXT_LEN)
+    resumeFileName.value = latest.fileName || latest.title || '最近一次简历'
+    await nextTick()
+    resumePrefillNote.value = '已自动载入最近一次简历内容，可直接开始；也可清除后重新粘贴或上传。'
+    ElMessage.success('已自动载入最近一份简历')
+  } catch {
+    // 静默降级：自动载入是增强能力，失败时保持原有"请粘贴简历内容"引导
+  }
+}
+
+watch(tab, (t) => {
+  if (t === 'gap' || t === 'letter') void prefillLatestResume()
+  // 历史面板开着时切 tab：列表跟随当前工具刷新
+  if (historyOpen.value) void loadToolHistory()
+})
+onMounted(() => {
+  if (tab.value === 'gap' || tab.value === 'letter') void prefillLatestResume()
+})
+
+// ── 结果历史（v2.2.6，体验审计 M05：JD 拆解/差距诊断/求职信历史留存）──
+const historyTool = (): ToolHistoryItem['tool'] =>
+  tab.value === 'gap' ? 'GAP' : tab.value === 'letter' ? 'LETTER' : 'JD_ANALYZE'
+const { items: historyItems, loading: historyLoading, error: historyError, load: loadToolHistory, remove: removeToolHistory } = useToolHistory(historyTool)
+const historyOpen = ref(false)
+const historyBusyId = ref(0)
+
+function toggleHistory() {
+  historyOpen.value = !historyOpen.value
+  if (historyOpen.value) void loadToolHistory()
+}
+
+function fmtHistoryDate(dt: string): string {
+  if (!dt) return ''
+  const d = new Date(dt)
+  return isNaN(d.getTime()) ? dt : d.toLocaleString('zh-CN', { hour12: false })
+}
+
+/** AI 调用成功且结果有效后保存（payload 存输入快照，供复用） */
+function snapshotPayload(): string {
+  return JSON.stringify({ jd: jdText.value, resume: resumeText.value })
+}
+
+/** 回看一条历史：把结果灌回对应 tab 的结果区 */
+function viewHistoryItem(item: ToolHistoryItem) {
+  if (!item.result) return
+  tab.value = item.tool === 'GAP' ? 'gap' : item.tool === 'LETTER' ? 'letter' : 'analyze'
+  const parsed = repairAndParse<Record<string, any>>(item.result, { error: '解析失败' })
+  if (item.tool === 'LETTER') {
+    letterResult.value = item.result
+    letterType.value = (parsed?.type as never) || 'coverLetter'
+    jdEmpty.value = false
+  } else if (item.tool === 'GAP') {
+    gapResult.value = parsed
+    gapEmpty.value = !isMeaningfulGap(parsed)
+  } else {
+    jdResult.value = parsed
+    jdEmpty.value = !isMeaningfulJd(parsed)
+  }
+  ElMessage.success('已载入历史结果')
+}
+
+/** 复用一条历史的输入（JD / 简历快照回填，不覆盖用户当前未保存内容时先确认） */
+async function reuseHistoryInput(item: ToolHistoryItem) {
+  if (!item.payload) return
+  let snap: { jd?: string; resume?: string } = {}
+  try { snap = JSON.parse(item.payload) } catch { return }
+  if ((jdText.value.trim() || resumeText.value.trim())) {
+    try {
+      await ElMessageBox.confirm('回填会覆盖当前输入框中的 JD 与简历内容。继续？', '复用历史输入', { type: 'warning' })
+    } catch { return }
+  }
+  jdText.value = snap.jd || ''
+  resumeText.value = snap.resume || ''
+  ElMessage.success('已回填该次的 JD 与简历输入')
+}
+
+async function deleteHistoryItem(item: ToolHistoryItem) {
+  try {
+    await ElMessageBox.confirm('删除这条历史记录？结果将不可恢复。', '删除历史', { type: 'warning' })
+  } catch { return }
+  historyBusyId.value = item.id
+  try {
+    await removeToolHistory(item.id)
+    ElMessage.success('已删除')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMessage(e, '删除失败'))
+  } finally {
+    historyBusyId.value = 0
+  }
 }
 
 // ── Tab 1: JD 分析 ──
@@ -679,6 +826,9 @@ async function analyzeJd() {
         // v1.99.0：空壳 JSON（HTTP 200 但字段全空）不再渲染一屏「—」
         jdResult.value = null
         jdEmpty.value = true
+      } else {
+        // v2.2.6（体验审计 M05）：结果有效才入库，离开页面不再丢失
+        void saveToolHistory('JD_ANALYZE', jdText.value.slice(0, 80), r.value, snapshotPayload())
       }
     } else if (!r.cancelled) {
       jdError.value = getErrMessage(r.error, '分析失败')
@@ -712,6 +862,9 @@ async function diagnoseGap() {
         // v1.99.0：空壳 JSON（HTTP 200 但字段全空）给出重试引导而非静默空结果
         gapResult.value = null
         gapEmpty.value = true
+      } else {
+        // v2.2.6（体验审计 M05）：结果有效才入库，离开页面不再丢失
+        void saveToolHistory('GAP', jdText.value.slice(0, 80), r.value, snapshotPayload())
       }
     } else if (!r.cancelled) {
       ElMessage.error(getErrMessage(r.error, '诊断失败'))
@@ -737,6 +890,8 @@ async function generateLetter() {
     if (r.ok) {
       letterResult.value = typeof r.value === 'string' ? r.value : String(r.value)
       ElMessage.success(`${letterTypeLabel.value}已生成`)
+      // v2.2.6（体验审计 M05）：求职信历史留存
+      void saveToolHistory('LETTER', `${letterTypeLabel.value} · ${jdText.value.slice(0, 60)}`, letterResult.value, snapshotPayload())
     } else if (!r.cancelled) {
       ElMessage.error(getErrMessage(r.error, '生成失败'))
     }
@@ -921,8 +1076,87 @@ function gapStatusClass(status: string): string {
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
-/* ── 从链接导入（v1.58.0） ── */
+/* ── 结果历史（v2.2.6，M05） ── */
+.tool-history {
+  margin-top: 16px;
+}
+.history-toggle {
+  background: transparent;
+  border: 1px dashed var(--c-border);
+  border-radius: var(--radius-md);
+  color: var(--c-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.history-toggle:hover { color: var(--brand-primary); border-color: var(--brand-primary); }
+.history-count {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary-50);
+}
+.history-body { margin-top: 10px; }
+.history-note { font-size: 13px; color: var(--c-text-tertiary); }
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  flex-wrap: wrap;
+}
+.history-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.history-tool {
+  flex-shrink: 0;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--c-bg-alt);
+  color: var(--c-text-secondary);
+}
+.history-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text);
+}
+.history-time { flex-shrink: 0; font-size: 12px; color: var(--c-text-tertiary); }
+.history-actions { display: flex; gap: 12px; flex-shrink: 0; }
+.history-actions .link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--brand-primary);
+  cursor: pointer;
+}
+.history-actions .link-btn.danger { color: var(--c-danger); }
 
+/* ── 从链接导入（v1.58.0） ── */
 .url-import {
   display: flex;
   gap: 8px;

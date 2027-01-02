@@ -871,15 +871,24 @@ onMounted(() => {
 
   .conv-sidebar {
     width: 100%;
+    /* v2.2.6（体验审计 P3）：flex 列布局子项默认 min-width:auto，横向会话条（多个 140px 项）
+       会把侧栏撑到 392-573px、超出 375px 视口且不出横向滚动条。显式收窄到容器宽度，
+       让 .conv-list 的 overflow-x:auto 真正生效。 */
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .conv-list {
     flex-direction: row;
     overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .conv-item {
     min-width: 140px;
+    flex-shrink: 0;
   }
 
   .msg-row.user .msg-bubble {

@@ -267,6 +267,25 @@ public class AdminController {
         return Result.success(adminService.resetUserPassword(id, currentUserId(), mode, newPassword, confirmUsername));
     }
 
+    /**
+     * 管理员设置/更换用户绑定邮箱（v2.2.6，体验审计 P1：邮件闭环缺口）。
+     *
+     * <p>Body: {"email":"a@b.com","confirmUsername":"目标用户名"}；email 传空串表示解绑。
+     * 用于修复「未绑定邮箱 → 无法自助验证邮箱 → 无法自助找回密码」的死循环：
+     * 管理员线下核实身份后代设邮箱，用户即可走「用户名 + 注册邮箱 + 新密码」三要素自助重置。
+     */
+    @Operation(summary = "管理员设置/更换用户绑定邮箱（需输入目标用户名二次确认）")
+    @org.springframework.web.bind.annotation.PostMapping("/users/{id}/set-email")
+    public Result<Map<String, Object>> setUserEmail(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body) {
+        audit("user.set-email", String.valueOf(id));
+        Map<String, Object> req = body == null ? Map.of() : body;
+        String email = req.get("email") == null ? "" : String.valueOf(req.get("email"));
+        String confirmUsername = req.get("confirmUsername") == null ? null : String.valueOf(req.get("confirmUsername"));
+        return Result.success(adminService.setUserEmail(id, email, confirmUsername));
+    }
+
     @Operation(summary = "系统指标")
     @GetMapping("/metrics")
     public Result<Map<String, Object>> metrics() {

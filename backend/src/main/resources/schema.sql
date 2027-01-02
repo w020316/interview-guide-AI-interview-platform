@@ -382,6 +382,19 @@ CREATE TABLE IF NOT EXISTS auto_backup (
 );
 CREATE INDEX IF NOT EXISTS idx_auto_backup_user ON auto_backup(user_id);
 
+-- v2.2.6（体验审计 M05/M06）：工具结果历史（JD 拆解 / 差距诊断 / 求职信 / 谈薪的结果留存）
+CREATE TABLE IF NOT EXISTS tool_result_history (
+    id         BIGSERIAL   PRIMARY KEY,
+    user_id    VARCHAR(64) NOT NULL,
+    tool       VARCHAR(32) NOT NULL,
+    title      VARCHAR(200) NOT NULL,
+    payload    TEXT,
+    result     TEXT,
+    created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_tool_history_user ON tool_result_history(user_id);
+CREATE INDEX IF NOT EXISTS idx_tool_history_user_tool ON tool_result_history(user_id, tool);
+
 -- 预置知识数据
 INSERT INTO knowledge_doc (category, title, content, source) VALUES
 ('Java 基础', 'HashMap 原理', 'HashMap 基于哈希表实现，JDK 8 后采用数组+链表+红黑树结构。', 'JavaGuide'),

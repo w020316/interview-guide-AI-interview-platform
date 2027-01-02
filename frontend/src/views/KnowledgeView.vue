@@ -89,7 +89,7 @@
       </div>
 
       <div v-if="searched && !searchLoading && !searchError && !searchHits.length" class="search-empty">
-        知识库里没有匹配的内容。换个说法试试，或到「导入知识」补一条。
+        知识库里没有匹配的内容。换个说法试试（如「Spring 事务失效」「项目难点」「缓存穿透」），或到「导入知识」补一条。
       </div>
 
       <div v-if="ownedSearchHits.length" class="batch-bar">
@@ -373,7 +373,7 @@
       </div>
 
       <div v-if="!manageLoading && !manageError && !manageItems.length" class="search-empty">
-        {{ manageCategory ? `「${manageCategory}」分类下暂无条目` : '你还没有导入任何个人知识条目，可先到「导入知识」添加。' }}
+        {{ manageCategory ? `「${manageCategory}」分类下暂无条目` : '你还没有导入任何个人知识条目，可先到「导入知识」添加（支持整段粘贴：项目复盘、常见八股、面试反思均可）。' }}
         <div style="margin-top: 10px;"><BaseButton variant="ghost" size="sm" @click="switchTab('import')">前往导入知识</BaseButton></div>
       </div>
 

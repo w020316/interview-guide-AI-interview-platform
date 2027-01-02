@@ -10,10 +10,11 @@
  * 只清业务缓存，不动主题、记住用户名、PWA 版本标记等与账号无关的偏好。
  */
 
-/** sessionStorage 中的账号级缓存（简历分析结果、面试带入的简历摘要） */
+/** sessionStorage 中的账号级缓存（简历分析结果、面试带入的简历摘要、个人中心统计 SWR 缓存） */
 const SESSION_KEYS = [
   'offergo_last_resume_analysis',
   'interview_prefill_resume',
+  'offergo_profile_stats_cache',
 ]
 
 /**
