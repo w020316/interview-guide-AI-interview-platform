@@ -48,6 +48,10 @@ export interface ReadinessInput {
   /** 题库总题量（question-summary 的 total 合计） */
   questionTotal: number | null
   storyCount: number | null
+  /** v2.2.7（M08）：工具历史中 JD 拆解的次数（自动核验「完成 1 次 JD 拆解」） */
+  jdHistoryCount: number | null
+  /** v2.2.7（M08）：工具历史中求职信的次数（自动核验「准备求职信」） */
+  coverLetterHistoryCount: number | null
   manual: ReadinessManual
 }
 
@@ -84,6 +88,19 @@ function num(v: number | null | undefined): number | null {
 function ge(v: number | null | undefined, threshold: number): boolean {
   const n = num(v)
   return n !== null && n >= threshold
+}
+
+/**
+ * 自述项的证据文案（v2.2.7，M08：自述项优先自动核验）。
+ *
+ * <p>工具历史有记录 → 「已自动核验」；否则沿用自述；都没有 → 行动引导。
+ * 自动核验与自述是「或」关系：任何一条成立即算达成，不互相覆盖。
+ */
+function manualEvidence(historyCount: number | null, selfDeclared: boolean, guide: string): string {
+  const n = num(historyCount)
+  if (n !== null && n >= 1) return `已自动核验：历史记录 ${n} 次`
+  if (selfDeclared) return '已自述完成'
+  return guide
 }
 
 /** 由达成项数判定等级；0 项 → null（不评级）。 */
@@ -169,8 +186,9 @@ function buildItems(input: ReadinessInput): ReadinessItem[] {
       id: 'jd_analysis',
       dimension: '岗位目标',
       label: '完成 1 次 JD 拆解',
-      achieved: manual.jdAnalysis === true,
-      evidence: manual.jdAnalysis ? '已自述完成' : '可在「JD 拆解」完成一次',
+      // v2.2.7（M08）：有工具历史即自动核验达成，自述仍可兜底
+      achieved: manual.jdAnalysis === true || ge(input.jdHistoryCount, 1),
+      evidence: manualEvidence(input.jdHistoryCount, manual.jdAnalysis === true, '可在「JD 拆解」完成一次'),
       manualKey: 'jdAnalysis',
     },
     {
@@ -243,8 +261,9 @@ function buildItems(input: ReadinessInput): ReadinessItem[] {
       id: 'cover_letter',
       dimension: '材料准备',
       label: '准备求职信',
-      achieved: manual.coverLetter === true,
-      evidence: manual.coverLetter ? '已自述完成' : '为心仪岗位准备一封求职信',
+      // v2.2.7（M08）：有工具历史即自动核验达成，自述仍可兜底
+      achieved: manual.coverLetter === true || ge(input.coverLetterHistoryCount, 1),
+      evidence: manualEvidence(input.coverLetterHistoryCount, manual.coverLetter === true, '为心仪岗位准备一封求职信'),
       manualKey: 'coverLetter',
     },
   ]

@@ -10,14 +10,14 @@
   >
     <div class="export-check-body">
       <p class="intro">
-        先在编辑器点「打印 / 另存为 PDF」，在系统打印对话框里选「另存为 PDF」，再上传<strong>刚刚保存的那份文件</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
+        先在编辑器导出：<b>「打印 / 另存为 PDF」</b>保存 PDF，或「下载 HTML / 下载 MD」保存对应文件，再上传<strong>刚刚导出的那份</strong>——体检的是你真正要投出去的那一份，而不是页面里的预览。
       </p>
 
       <input
         ref="fileRef"
         class="file-input"
         type="file"
-        accept=".pdf,application/pdf"
+        accept=".pdf,.html,.htm,.md,.markdown,.txt,application/pdf,text/plain,text/html,text/markdown"
         tabindex="-1"
         @change="onFileChange"
       />
@@ -29,9 +29,9 @@
             <path d="M14 2v6h6" />
           </svg>
         </span>
-        <span class="pick-main">{{ fileName || '选择要体检的 PDF' }}</span>
+        <span class="pick-main">{{ fileName || '选择要体检的导出文件' }}</span>
         <span class="pick-sub">
-          {{ busy ? '正在解析 PDF…' : fileName ? '换一份文件再体检' : '只支持 PDF，最大 10MB' }}
+          {{ busy ? '正在解析文件…' : fileName ? '换一份文件再体检' : '支持 PDF / HTML / MD / TXT，最大 10MB' }}
         </span>
       </button>
 

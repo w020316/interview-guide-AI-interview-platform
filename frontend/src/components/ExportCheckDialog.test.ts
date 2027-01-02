@@ -68,22 +68,32 @@ describe('ExportCheckDialog —— 导出体检', () => {
     expect(wrapper.find('.dialog-stub').exists()).toBe(false)
   })
 
-  it('引导文案写清「先打印/另存为 PDF 再上传」，避免用户拿 docx / 截图来体检', () => {
+  it('引导文案写清「先导出再上传体检导出产物」，避免用户拿 docx / 截图来体检', () => {
     const text = mountDialog().text()
     // v2.2.6：编辑器主按钮已更名为「打印 / 另存为 PDF」，弹窗引导与按钮文案保持一致
     expect(text).toContain('打印 / 另存为 PDF')
-    expect(text).toContain('另存为 PDF')
-    expect(text).toContain('刚刚保存的那份文件')
+    expect(text).toContain('下载 HTML')
     expect(text).toContain('不调用 AI')
   })
 
-  it('非 PDF：本地拦截、不发请求、给出可操作提示', async () => {
+  it('不支持的格式（docx）：本地拦截、不发请求、给出可操作提示', async () => {
     const wrapper = mountDialog()
     await pick(wrapper, new File(['x'], 'resume.docx'))
 
     expect(post).not.toHaveBeenCalled()
-    expect(wrapper.find('.error-block').text()).toContain('只支持 PDF')
+    expect(wrapper.find('.error-block').text()).toContain('支持 PDF / HTML / MD / TXT')
     expect(wrapper.find('.verdict').exists()).toBe(false)
+  })
+
+  it('v2.2.7（M04）：HTML / MD / TXT 文件可直接体检（不再仅限 PDF）', async () => {
+    post.mockResolvedValue(OK_REPORT)
+    const wrapper = mountDialog()
+    for (const name of ['resume.html', 'resume.md', 'resume.txt']) {
+      post.mockClear()
+      await pick(wrapper, new File(['# 张三\n\n项目经历…'], name))
+      expect(post).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('.verdict').exists()).toBe(true)
+    }
   })
 
   it('超过 10MB：本地拦截，不消耗服务端配额', async () => {
@@ -166,7 +176,8 @@ describe('ExportCheckDialog —— 导出体检', () => {
     await wrapper.setProps({ visible: true })
 
     expect(wrapper.find('.verdict').exists()).toBe(false)
-    expect(wrapper.text()).toContain('选择要体检的 PDF')
+    // v2.2.7（M04）：体检对象扩展为 PDF / HTML / MD / TXT
+    expect(wrapper.text()).toContain('选择要体检的导出文件')
   })
 
   it('上传中禁用选择入口（同一时间只处理一份文件）', async () => {

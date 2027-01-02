@@ -189,10 +189,78 @@ class ResumeExportCheckServiceTest {
         assertThat(ResumeExportCheckService.countYears("无年份")).isZero();
     }
 
+    // ───────────── v2.2.7（体验审计 M04）：HTML / MD / TXT 导出体检 ─────────────
+
+    private static final String HTML_DOC = "<html><head><style>p{color:red}</style></head><body>"
+            + "<h1>Education</h1><p>Peking University, Computer Science, 2018 - 2022</p>"
+            + "<h2>Experience</h2><p>Acme Corp, Backend Engineer, 2022.07 - 2024.06</p>"
+            + "<p>Contact: zhang.san@example.com 13800138000</p>"
+            + "<script>var secret = 1;</script></body></html>";
+
+    @Test
+    @DisplayName("HTML 导出：剥掉标签后走同一套内容检查，并给出 ATS 兼容性提醒")
+    void htmlDocChecked() {
+        ExportCheckReport report = checkNamed("resume.html", HTML_DOC.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(report.verdict()).isEqualTo("warn"); // ATS 兼容性提醒 → warn
+        assertThat(item(report, "format-open").status()).isEqualTo("pass");
+        assertThat(item(report, "contact").status()).isEqualTo("pass");
+        assertThat(item(report, "sections").status()).isEqualTo("pass"); // 剥标签后 Education/Experience 可见
+        assertThat(item(report, "format-ats").status()).isEqualTo("warn");
+        // script 内容与标签属性不得混入文本统计
+        assertThat(item(report, "text-layer").detail()).doesNotContain("secret");
+    }
+
+    @Test
+    @DisplayName("HTML 体检报告不回传邮箱/手机号原值（与 PDF 同一隐私红线）")
+    void htmlReportNeverLeaksContactValues() {
+        ExportCheckReport report = checkNamed("resume.html", HTML_DOC.getBytes(StandardCharsets.UTF_8));
+        String serialized = report.checks().toString() + report.summary();
+        assertThat(serialized).doesNotContain("zhang.san@example.com");
+        assertThat(serialized).doesNotContain("13800138000");
+    }
+
+    @Test
+    @DisplayName("Markdown 导出：标题与正文直接可读，板块/时间/联系方式照常检查")
+    void markdownDocChecked() {
+        String md = "# Education\n\nPeking University, CS, 2018 - 2022\n\n"
+                + "## Experience\n\nAcme Corp, Backend Engineer, 2022.07 - 2024.06\n\n"
+                + "SKILLS: Java, Spring, MySQL\n\nContact: mail@example.com 13900139000";
+        ExportCheckReport report = checkNamed("resume.md", md.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(item(report, "format-open").status()).isEqualTo("pass");
+        assertThat(item(report, "contact").status()).isEqualTo("pass");
+        // Markdown 不是 HTML：没有 ATS 兼容性硬提醒（风险远低于网页格式）
+        assertThat(report.checks().stream().noneMatch(c -> "format-ats".equals(c.id()))).isTrue();
+    }
+
+    @Test
+    @DisplayName("空文本文件：内容量检查如实给 fail，而不是装作通过")
+    void emptyTextDocFails() {
+        ExportCheckReport report = checkNamed("resume.txt", "  \n  ".getBytes(StandardCharsets.UTF_8));
+        assertThat(report.verdict()).isEqualTo("fail");
+        assertThat(item(report, "text-layer").status()).isEqualTo("fail");
+    }
+
+    @Test
+    @DisplayName("stripHtml：块级标签转为换行，script/style 整块剔除，常见实体还原")
+    void stripHtmlBasics() {
+        String out = ResumeExportCheckService.stripHtml(
+                "<p>A&amp;B</p><script>bad()</script><style>.x{}</style><br/>C&#39;D");
+        assertThat(out).doesNotContain("<").doesNotContain("bad()").doesNotContain(".x{}");
+        assertThat(out).contains("A&B");
+        assertThat(out).contains("C'D");
+    }
+
     // ───────────────────────── helpers ─────────────────────────
 
     private ExportCheckReport check(byte[] bytes) {
         return service.check(new MockMultipartFile("file", "resume.pdf", "application/pdf", bytes));
+    }
+
+    /** v2.2.7（M04）：HTML / MD / TXT 分支的入口（文件名决定走哪条解析路径） */
+    private ExportCheckReport checkNamed(String filename, byte[] bytes) {
+        return service.check(new MockMultipartFile("file", filename, "application/octet-stream", bytes));
     }
 
     private static CheckItem item(ExportCheckReport report, String id) {

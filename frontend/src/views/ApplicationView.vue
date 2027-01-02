@@ -657,7 +657,7 @@ import {
   type ParsedTable,
   type SpreadsheetKind,
 } from '../utils/tableImport'
-import { XLSX_READ_ERROR_HINT, parseXlsxRows } from '../utils/xlsxLazy'
+import { XLSX_READ_ERROR_HINT, parseXlsxRows, parseXlsRows } from '../utils/xlsxLazy'
 import { asArray } from '../utils/safeData'
 import { createLatestGuard } from '../utils/latestRequest'
 // P1-04：applyUrl 来自外部（第三方源 / Excel 导入 / AI），渲染前必须过协议白名单
@@ -1505,12 +1505,20 @@ async function onImportFile(ev: Event) {
   importParsing.value = true
   try {
     let table: ParsedTable
-    if (importKind.value === 'xlsx' || importKind.value === 'xls') {
+    if (importKind.value === 'xls') {
+      // v2.2.7（体验审计 M02）：旧版 .xls 用 SheetJS 原生解析（BIFF 全系），不再要求另存为 CSV；
+      // 仍失败（文件损坏/加密）时才给出转存引导
+      try {
+        table = detectTable(await parseXlsRows(file))
+      } catch {
+        importError.value = XLS_SAVE_AS_CSV_HINT
+        return
+      }
+    } else if (importKind.value === 'xlsx') {
       try {
         table = detectTable(await parseXlsxRows(file))
       } catch {
-        // .xls 走 best-effort 解析失败 → 显式引导「另存为 CSV」
-        importError.value = importKind.value === 'xls' ? XLS_SAVE_AS_CSV_HINT : XLSX_READ_ERROR_HINT
+        importError.value = XLSX_READ_ERROR_HINT
         return
       }
     } else if (importKind.value === 'csv' || importKind.value === 'tsv') {

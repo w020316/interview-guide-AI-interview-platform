@@ -78,7 +78,7 @@ export type SpreadsheetKind = 'csv' | 'tsv' | 'xlsx' | 'xls' | 'unknown'
 export const IMPORT_ACCEPT = '.xlsx,.xls,.csv,.tsv'
 
 /** 旧版 .xls 的显式引导文案（best-effort 解析失败时展示） */
-export const XLS_SAVE_AS_CSV_HINT = '暂不支持旧版 .xls 直接解析，请在 Excel/WPS 中「另存为 CSV (.csv)」后再导入'
+export const XLS_SAVE_AS_CSV_HINT = '旧版 .xls 读取失败：文件可能损坏或设置了打开密码。可在 Excel/WPS 中「另存为 CSV (.csv)」后再导入，或换一份文件'
 
 /** 依据文件名判断表格类型 */
 export function fileKind(name: string): SpreadsheetKind {

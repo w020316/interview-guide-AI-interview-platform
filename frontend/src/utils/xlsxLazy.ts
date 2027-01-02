@@ -32,9 +32,9 @@ export function normalizeXlsxRows(rows: CellValue[][]): string[][] {
   return rows.map((r) => (Array.isArray(r) ? r.map(cellToString) : []))
 }
 
-/** 读取失败时的显式引导（尤其是旧版 .xls 无法解析时） */
+/** 读取失败时的显式引导（.xlsx 损坏等场景；旧版 .xls 已由 SheetJS 原生解析，见 parseXlsRows） */
 export const XLSX_READ_ERROR_HINT =
-  'Excel 读取失败：请确认文件未损坏；若为旧版 .xls，请在 Excel/WPS 中「另存为 CSV (.csv)」后再导入'
+  'Excel 读取失败：请确认文件未损坏、未设置打开密码；也可尝试「另存为 CSV (.csv)」后再导入'
 
 /**
  * 解析 `.xlsx` 文件为字符串网格（**动态加载** read-excel-file）。
@@ -48,4 +48,31 @@ export async function parseXlsxRows(file: File): Promise<string[][]> {
     (input: File | Blob) => Promise<CellValue[][]>
   const rows = await readXlsxFile(file)
   return normalizeXlsxRows(rows)
+}
+
+/**
+ * 解析旧版 `.xls`（BIFF）为字符串网格（v2.2.7，体验审计 M02）——**动态加载 SheetJS**。
+ *
+ * <p>此前 .xls 只能 best-effort 用 read-excel-file 尝试（它只认 .xlsx zip 容器），
+ * 失败后引导"另存为 CSV"。现在用 SheetJS（xlsx 包，官方 CDN 分发的 0.20.3 修复版）
+ * 原生解析 BIFF2-8 全系格式，用户不再需要手动转存。同样只在用户选中 .xls 时
+ * 才动态 import，主包不含该依赖。
+ *
+ * <p>合规（R1）不变：解析在客户端本地完成，不上传文件、不联网。
+ */
+export async function parseXlsRows(file: File): Promise<string[][]> {
+  const XLSX = await import('xlsx')
+  const data = await file.arrayBuffer()
+  const wb = XLSX.read(data, { type: 'array', cellDates: true })
+  const sheetName = wb.SheetNames[0]
+  const sheet = sheetName ? wb.Sheets[sheetName] : null
+  if (!sheet) return []
+  // header:1 → 二维数组；defval 补齐空洞列；blankrows 去掉中间空行
+  const rows = XLSX.utils.sheet_to_json<CellValue[]>(sheet, {
+    header: 1,
+    raw: true,
+    defval: null,
+    blankrows: false,
+  })
+  return normalizeXlsxRows(rows as CellValue[][])
 }

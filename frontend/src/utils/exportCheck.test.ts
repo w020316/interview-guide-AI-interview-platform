@@ -178,14 +178,23 @@ describe('formatCount —— 数字展示', () => {
 
 describe('validatePdfFile —— 上传前本地预校验（与后端同文案）', () => {
   it('没选文件', () => {
-    expect(validatePdfFile('', 0)).toBe('请选择要体检的 PDF 文件')
-    expect(validatePdfFile('   ', 10)).toBe('请选择要体检的 PDF 文件')
+    expect(validatePdfFile('', 0)).toBe('请选择要体检的文件')
+    expect(validatePdfFile('   ', 10)).toBe('请选择要体检的文件')
   })
 
-  it('非 PDF 给出「先导出再上传」的可操作指引', () => {
+  it('v2.2.7（M04）：非 PDF/HTML/MD/TXT 格式给出可操作指引', () => {
     const msg = validatePdfFile('resume.docx', 1024)
-    expect(msg).toContain('只支持 PDF')
-    expect(msg).toContain('导出 PDF')
+    expect(msg).toContain('支持 PDF / HTML / MD / TXT')
+    expect(msg).toContain('docx')
+  })
+
+  it('v2.2.7（M04）：HTML / MD / TXT / 大写后缀都放行', () => {
+    expect(validatePdfFile('resume.html', 1024)).toBeNull()
+    expect(validatePdfFile('resume.HTM', 1024)).toBeNull()
+    expect(validatePdfFile('resume.md', 1024)).toBeNull()
+    expect(validatePdfFile('resume.markdown', 1024)).toBeNull()
+    expect(validatePdfFile('resume.txt', 1024)).toBeNull()
+    expect(validatePdfFile('简历.PDF', 1024)).toBeNull()
   })
 
   it('大小写后缀都算 PDF', () => {

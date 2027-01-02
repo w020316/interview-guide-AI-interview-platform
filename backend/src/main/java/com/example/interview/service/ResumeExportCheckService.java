@@ -85,7 +85,7 @@ public class ResumeExportCheckService {
                                     List<CheckItem> checks) {}
 
     /**
-     * 对上传的 PDF 做确定性体检。
+     * 对上传的导出产物做确定性体检（v2.2.7 起 PDF / HTML / MD / TXT 皆可）。
      *
      * <p>不抛异常：文件损坏 / 加密 / 读不出来都表达为 {@code verdict=fail} 的报告，
      * 这样前端只需要渲染一份报告，不必为每种坏文件单独写提示。
@@ -105,6 +105,24 @@ public class ResumeExportCheckService {
             return blocked("文件读取失败，请重试");
         }
 
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        // v2.2.7（体验审计 M04）：HTML / MD / TXT 是纯文本格式，直接读文本做同一套内容检查——
+        // 此前「导出体检只支持 PDF」导致用户下载的 HTML/MD 版本无法体检
+        if (name.endsWith(".html") || name.endsWith(".htm")) {
+            return checkTextDoc(bytes, "HTML", true);
+        }
+        if (name.endsWith(".md") || name.endsWith(".markdown")) {
+            return checkTextDoc(bytes, "Markdown", false);
+        }
+        if (name.endsWith(".txt")) {
+            return checkTextDoc(bytes, "纯文本", false);
+        }
+
+        return checkPdf(bytes);
+    }
+
+    /** PDF 专属流程（结构解析 + 页数 + 文字层 + 内容检查） */
+    private ExportCheckReport checkPdf(byte[] bytes) {
         PDDocument document;
         try {
             document = Loader.loadPDF(bytes);
@@ -139,6 +157,55 @@ public class ResumeExportCheckService {
         checks.add(checkGlyphs(text, charCount));
 
         return summarize(checks, pageCount, charCount);
+    }
+
+    /**
+     * 纯文本类导出（HTML / Markdown / TXT）的体检流程（v2.2.7，体验审计 M04）。
+     *
+     * <p>纯文本格式天然「可复制、可检索」，不存在截图 PDF 那类文字层问题，
+     * 因此跳过页数/文字层检查，保留内容类检查；HTML 额外提示部分招聘系统
+     * 对非 PDF 格式兼容性差（如实提醒，不武断判 fail）。
+     */
+    private ExportCheckReport checkTextDoc(byte[] bytes, String kind, boolean isHtml) {
+        String raw = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        String text = isHtml ? stripHtml(raw) : raw;
+
+        int charCount = countNonWhitespace(text);
+        List<CheckItem> checks = new ArrayList<>();
+        checks.add(pass("format-open", "文件结构", kind + " 为纯文本格式，内容可直接读取与检索"));
+        if (charCount < TEXT_FAIL) {
+            checks.add(fail("text-layer", "内容量",
+                    "只提取到 " + charCount + " 个字：文件可能基本为空，请导出完整简历后再体检"));
+        } else {
+            checks.add(pass("text-layer", "内容量", "提取到 " + charCount + " 个字"));
+        }
+        checks.add(checkContact(text));
+        checks.add(checkSections(text));
+        checks.add(checkTimeline(text));
+        if (isHtml) {
+            checks.add(warn("format-ats", "ATS 兼容性",
+                    "部分招聘系统对 HTML/网页格式兼容性不佳：投递前建议同时准备一份 PDF 版本（编辑器点「打印 / 另存为 PDF」）"));
+        }
+        return summarize(checks, 1, charCount);
+    }
+
+    /**
+     * 极简 HTML 转文本：去掉 script/style 与全部标签、还原最常见实体。
+     *
+     * <p>体检只需要「可检索的文本」，不需要 DOM 级解析精度——块级标签统一替换为
+     * 空白，避免相邻文本粘连影响关键词/时间匹配。
+     */
+    static String stripHtml(String html) {
+        if (html == null) return "";
+        String t = html
+                .replaceAll("(?is)<script[^>]*>.*?</script>", " ")
+                .replaceAll("(?is)<style[^>]*>.*?</style>", " ")
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</(p|div|li|tr|h[1-6])>", "\n")
+                .replaceAll("<[^>]+>", " ")
+                .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ");
+        return t;
     }
 
     private CheckItem checkPages(int pageCount) {

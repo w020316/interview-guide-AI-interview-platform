@@ -144,14 +144,21 @@ export function formatCount(n: number | null): string {
 /**
  * 上传前的本地预校验（与后端同一套规则与文案）。
  *
+ * <p>v2.2.7（体验审计 M04）：体检对象从「仅 PDF」扩展到 PDF / HTML / MD / TXT——
+ * 用户下载的 HTML/MD 版本同样是导出产物，此前只能拿到「只支持 PDF」的拦截而非结论。
+ *
  * @returns 错误文案；null 表示可以上传
  */
-export function validatePdfFile(name: string, size: number): string | null {
-  if (!name.trim()) return '请选择要体检的 PDF 文件'
-  if (!/\.pdf$/i.test(name.trim())) {
-    return '导出体检只支持 PDF：请先在编辑器点「导出 PDF」，再把保存下来的文件上传'
+export function validateExportCheckFile(name: string, size: number): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return '请选择要体检的文件'
+  if (!/\.(pdf|html?|md|markdown|txt)$/i.test(trimmed)) {
+    return '导出体检支持 PDF / HTML / MD / TXT：请上传编辑器导出的文件（docx 请先转 PDF）'
   }
   if (size > PDF_MAX_BYTES) return '文件大小不能超过 10MB'
   if (size <= 0) return '这个文件是空的，请重新导出后再试'
   return null
 }
+
+/** 兼容旧名称：体检文件预校验 */
+export const validatePdfFile = validateExportCheckFile

@@ -390,12 +390,13 @@ public class ResumeController {
     }
 
     /**
-     * 导出体检：检查「导出的 PDF 能不能被招聘系统读出来」（v1.85.0）
+     * 导出体检：检查「导出的简历文件能不能被招聘系统读出来」（v1.85.0；v2.2.7 扩 HTML/MD）
      * POST /api/resume/export-check
-     * Form-data: file=&lt;导出的 PDF&gt;
+     * Form-data: file=&lt;导出的 PDF / HTML / MD / TXT&gt;
      *
-     * <p>只接受 PDF：这项能力的检查对象是**导出产物**（浏览器打印生成的 PDF），
-     * 不是源文件。粘贴文本/上传 docx 分析那条链路已有独立入口。
+     * <p>检查对象是**导出产物**。PDF 走 PDFBox 结构解析；HTML / MD / TXT 为纯文本格式，
+     * 服务端直接读文本执行同一套内容检查（联系方式 / 关键板块 / 时间信息 / 字符完整度），
+     * 并就「部分招聘系统对非 PDF 格式兼容性差」给出建议。粘贴文本分析那条链路已有独立入口。
      *
      * <p>结果是一份确定性报告（页数 / 文字层 / 联系方式 / 关键板块 / 时间信息 / 字符完整度），
      * 同样的文件永远得到同样的结论；不经过任何 AI，简历原文也不会离开服务端。
@@ -404,7 +405,7 @@ public class ResumeController {
     public Result<ResumeExportCheckService.ExportCheckReport> exportCheck(
             @RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            return Result.error(400, "请上传导出的 PDF 文件");
+            return Result.error(400, "请上传导出的简历文件（PDF / HTML / MD）");
         }
         if (file.getSize() > ResumeExportCheckService.MAX_FILE_BYTES) {
             return Result.error(400, "文件大小不能超过 10MB");
@@ -413,15 +414,20 @@ public class ResumeController {
         if (originalFilename == null || originalFilename.isBlank()) {
             return Result.error(400, "文件名不能为空");
         }
-        if (!originalFilename.toLowerCase().endsWith(".pdf")) {
-            return Result.error(400, "导出体检只支持 PDF：请先点「导出 PDF」，再把保存下来的文件上传体检");
+        String lower = originalFilename.toLowerCase();
+        boolean isPdf = lower.endsWith(".pdf");
+        boolean isTextDoc = lower.endsWith(".html") || lower.endsWith(".htm")
+                || lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".txt");
+        if (!isPdf && !isTextDoc) {
+            return Result.error(400, "导出体检支持 PDF / HTML / MD / TXT：请上传编辑器导出的文件（docx 请先转 PDF）");
         }
         String contentType = file.getContentType();
         if (contentType != null && !contentType.toLowerCase().startsWith("application/pdf")
-                && !"application/octet-stream".equalsIgnoreCase(contentType)) {
+                && !"application/octet-stream".equalsIgnoreCase(contentType)
+                && !contentType.toLowerCase().startsWith("text/")) {
             return Result.error(400, "文件类型不受支持");
         }
-        if (!hasPdfMagic(file)) {
+        if (isPdf && !hasPdfMagic(file)) {
             return Result.error(400, "文件内容不是合法的 PDF");
         }
         if (!exportCheckLimiter.allow(currentUserId())) {

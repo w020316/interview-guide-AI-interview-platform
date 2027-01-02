@@ -21,7 +21,8 @@
     "markdown-it": "^14.1.0",
     "read-excel-file": "^5.8.0",
     "vue": "^3.4.21",
-    "vue-router": "^4.3.3"
+    "vue-router": "^4.3.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",

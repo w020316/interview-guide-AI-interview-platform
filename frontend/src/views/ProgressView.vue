@@ -552,6 +552,8 @@ function emptySnapshot(): Omit<ReadinessInput, 'manual'> {
     answeredQuestionCount: null,
     questionTotal: null,
     storyCount: null,
+    jdHistoryCount: null,
+    coverLetterHistoryCount: null,
   }
 }
 
@@ -587,11 +589,14 @@ async function loadReadiness(categories: CategoryStat[]) {
     base.questionTotal = categories.reduce((s, c) => s + (Number.isFinite(c.total) ? c.total : 0), 0)
   }
   try {
-    const [dash, favs, apps, stories] = await Promise.all([
+    const [dash, favs, apps, stories, jdHist, letterHist] = await Promise.all([
       api.get('/api/stats/dashboard').catch(() => null),
       api.get('/api/jobs/favorite').catch(() => null),
       api.get('/api/application/list').catch(() => null),
       api.get('/api/story-bank').catch(() => null),
+      // v2.2.7（M08）：工具历史自动核验「完成 JD 拆解」「准备求职信」（单点失败 → null，不影响其余）
+      api.get('/api/tool-history?tool=JD_ANALYZE').catch(() => null),
+      api.get('/api/tool-history?tool=LETTER').catch(() => null),
     ])
 
     const d = dash as { resumeCount?: unknown; avgResumeScore?: unknown; finishedSessionCount?: unknown; avgInterviewScore?: unknown } | null
@@ -616,6 +621,10 @@ async function loadReadiness(categories: CategoryStat[]) {
     }
 
     base.storyCount = Array.isArray(stories) ? stories.length : null
+
+    // v2.2.7（M08）：自述项的自动核验——工具历史有记录即达成（与本地自述取「或」）
+    base.jdHistoryCount = Array.isArray(jdHist) ? jdHist.length : null
+    base.coverLetterHistoryCount = Array.isArray(letterHist) ? letterHist.length : null
   } catch (e: unknown) {
     // 理论上 .catch 已吸收单点失败；此处兜底防未预期异常中断整块
     ElMessage.error(getErrMessage(e, '加载准备度失败'))

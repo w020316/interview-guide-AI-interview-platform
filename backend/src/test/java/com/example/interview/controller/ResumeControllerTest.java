@@ -731,11 +731,11 @@ class ResumeControllerTest {
                             .file(new MockMultipartFile("file", "empty.pdf", "application/pdf", new byte[0])))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(400))
-                    .andExpect(jsonPath("$.message").value("请上传导出的 PDF 文件"));
+                    .andExpect(jsonPath("$.message").value("请上传导出的简历文件（PDF / HTML / MD）"));
         }
 
         @Test
-        @DisplayName("非 PDF 扩展名返回 400，并引导先导出")
+        @DisplayName("不支持的扩展名（docx）返回 400，引导使用导出产物格式")
         void exportCheck_nonPdf_returns400() throws Exception {
             mockMvc.perform(multipart("/api/resume/export-check")
                             .file(new MockMultipartFile("file", "resume.docx", "application/pdf",
@@ -743,7 +743,20 @@ class ResumeControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(400))
                     .andExpect(jsonPath("$.message").value(
-                            "导出体检只支持 PDF：请先点「导出 PDF」，再把保存下来的文件上传体检"));
+                            "导出体检支持 PDF / HTML / MD / TXT：请上传编辑器导出的文件（docx 请先转 PDF）"));
+        }
+
+        @Test
+        @DisplayName("v2.2.7（M04）：HTML / MD 导出文件放行进入体检服务")
+        void exportCheck_textDocs_accepted() throws Exception {
+            for (String name : new String[]{"resume.html", "resume.md", "resume.txt"}) {
+                mockMvc.perform(multipart("/api/resume/export-check")
+                                .file(new MockMultipartFile("file", name, "text/plain",
+                                        "# 张三".getBytes())))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200));
+            }
+            verify(resumeExportCheckService, times(3)).check(any(MultipartFile.class));
         }
 
         @Test

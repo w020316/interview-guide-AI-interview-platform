@@ -31,6 +31,8 @@ function emptyInput(): ReadinessInput {
     answeredQuestionCount: null,
     questionTotal: null,
     storyCount: null,
+    jdHistoryCount: null,
+    coverLetterHistoryCount: null,
     manual: defaultManual(),
   }
 }
@@ -48,6 +50,8 @@ function fullInput(): ReadinessInput {
     answeredQuestionCount: 10,
     questionTotal: 20,
     storyCount: 3,
+    jdHistoryCount: null,
+    coverLetterHistoryCount: null,
     manual: { jdAnalysis: true, selfIntro: true, coverLetter: true },
   }
 }
@@ -179,6 +183,28 @@ describe('readiness · 规则细节', () => {
     expect(r.achievedCount).toBe(1)
     expect(r.grade).toBe('C')
     expect(r.items.find((i) => i.id === 'jd_analysis')!.manualKey).toBe('jdAnalysis')
+  })
+
+  it('v2.2.7（M08）：工具历史自动核验 JD 拆解与求职信——历史 ≥1 即达成，无需自述', () => {
+    const r = buildReadiness({
+      ...emptyInput(),
+      jdHistoryCount: 2,
+      coverLetterHistoryCount: 1,
+    })
+    const jd = r.items.find((i) => i.id === 'jd_analysis')!
+    const letter = r.items.find((i) => i.id === 'cover_letter')!
+    expect(jd.achieved).toBe(true)
+    expect(jd.evidence).toBe('已自动核验：历史记录 2 次')
+    expect(letter.achieved).toBe(true)
+    expect(letter.evidence).toBe('已自动核验：历史记录 1 次')
+    expect(r.achievedCount).toBe(2)
+    // 自动核验与自述是「或」关系：历史 0 次时自述仍生效
+    const r2 = buildReadiness({ ...emptyInput(), manual: { jdAnalysis: true, selfIntro: false, coverLetter: false } })
+    expect(r2.items.find((i) => i.id === 'jd_analysis')!.evidence).toBe('已自述完成')
+    // 历史接口失败（null）：不自动核验也不臆造，回落引导文案
+    const r3 = buildReadiness(emptyInput())
+    expect(r3.items.find((i) => i.id === 'jd_analysis')!.evidence).toBe('可在「JD 拆解」完成一次')
+    expect(r3.items.find((i) => i.id === 'cover_letter')!.evidence).toBe('为心仪岗位准备一封求职信')
   })
 
   it('清单覆盖 6 维度共 14 项', () => {

@@ -105,6 +105,9 @@
               </button>
             </div>
           </div>
+          <!-- v2.2.7（体验审计 C06）：锁定规则前置——此前只藏在「登录遇到问题」折叠与 FAQ 里，
+               连续输错触发临时锁定时用户没有任何预期。规则与后端同源（5 次 → 锁 5 分钟）。 -->
+          <p class="login-lock-hint">安全提示：同一账号连续输错 5 次密码将临时锁定 5 分钟；记不清密码可用「忘记密码」自助重置。</p>
           <!-- 安全提示（v1.91.4 · 安全审计 S5 修正）：**无条件**常驻，不做任何账号相关判断。
                为什么必须无条件：无发信能力时，这是受害者在「旧密码登不进去」这个必经位置
                唯一能看到的东西。上面的 resetNotice 只出现在**执行重置的那个浏览器**里，
@@ -1435,6 +1438,14 @@ async function handleRegister() {
 }
 .oauth-degraded .link-btn {
   margin-left: 4px;
+}
+
+/* v2.2.7：登录锁定规则前置提示 */
+.login-lock-hint {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-tertiary);
 }
 
 /* ── 响应式 ── */
